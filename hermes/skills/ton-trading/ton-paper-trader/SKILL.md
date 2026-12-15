@@ -27,9 +27,9 @@ For each open position in `paper_portfolio_report`:
    - If a simulated `make_offer` would reasonably have expired without acceptance, close as `expired`.
 
 ## Step 3 — Discover & Audit New Candidates
-1. Follow `/ton-gift-hunter` to find 1–3 concrete candidates on live mainnet (either underpriced marketplace listings or active unlisted holders with clear historical entry prices).
-2. Follow `/ton-offer-safety` on every candidate (`ton_check_offer` + `ton_nft_history` as needed).
-3. Never open a position without checking fees/royalties and confirming sufficient virtual cash in `paper_portfolio_report`.
+1. Follow `/ton-gift-hunter` to find 2–3 concrete candidates: start with `ton_market_search(scope="underpriced", max_price_gram=<up to 30% of available GRAM>, driver="auto", limit=10)` to scan all 122 Telegram Gift collections instantly, or scan unlisted active holders when targeting offers.
+2. Follow `/ton-offer-safety` on every candidate: call `ton_check_offer` on the candidate's `contract` address (live on-chain check + auto-refresh of that collection's floor) and `ton_nft_history` on the `nft` address to check real sales liquidity and wash-trading signals.
+3. Never open a position if `ton_check_offer` shows the listing is already sold/cancelled, if fees+royalties erase the edge, if the trait has zero real sales history to support the asking premium, or if virtual cash in `paper_portfolio_report` is insufficient.
 
 ## Step 4 — Record Structured L1 Decision
 Call `paper_record_decision` for every audited candidate:

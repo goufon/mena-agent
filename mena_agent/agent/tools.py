@@ -16,7 +16,7 @@ from ..tools.gifts.patterns import PATTERNS
 from ..tools.gifts.search import ORDERS
 from ..tools.jetton import get_jetton
 from ..tools.jetton.card import card as jetton_card
-from ..tools.market import DEAL_KINDS, MARKETPLACES, SCOPES, get_market_search
+from ..tools.market import DEAL_KINDS, DRIVERS, MARKETPLACES, SCOPES, get_market_search
 from ..tools.market.card import card as market_card
 from ..tools.nft_history import get_nft_history
 from ..tools.nft_history.card import card as nft_card
@@ -298,16 +298,19 @@ TOOLS = {
     MARKET: Tool(
         MARKET,
         _function(MARKET, (
-            "Сканер рынка NFT и держателей в блокчейне TON (Getgems, Marketapp, Fragment, Mena). Три режима (scope): "
+            "Сканер рынка NFT и держателей в блокчейне TON (Getgems, Marketapp, Fragment, Mena). Четыре режима (scope): "
+            "underpriced (быстрый локальный скан недооценённых подарков Telegram с фиксированной ценой по ВСЕМ 122 "
+            "индексированным коллекциям или по одной коллекции — ищет лоты ниже 2-го конкурента в том же трейте/флоре "
+            "с защитой от стенок китов; кандидатов обязательно перепроверять вживую через ton_check_offer), "
             "listings (активные продажи и аукционы КОНКРЕТНОЙ коллекции — обязательно передай collection: название из "
             "реестра или адрес), deals (живая лента свежих активных продаж, аукционов и P2P-обменов по всему рынку "
-            "без указания коллекции — вызывай, если коллекция не названа), holders (активные кошельки-держатели "
-            "невыставленных NFT конкретной коллекции с балансом GRAM и датой активности). Для поиска подарков Telegram "
-            "по признакам (модель/фон/символ/паттерн) используй ton_gift_search. Только чтение."),
-            {"scope": {"type": ["string", "null"], "enum": [*SCOPES, None], "description": "listings | deals | holders."},
-             "collection": {**_NULLABLE, "description": "Название коллекции из реестра или её адрес (обязательно для listings и holders) или null."},
+            "без указания коллекции), holders (активные кошельки-держатели невыставленных NFT конкретной коллекции с "
+            "балансом GRAM и датой активности). Для поиска подарков по признакам используй ton_gift_search. Только чтение."),
+            {"scope": {"type": ["string", "null"], "enum": [*SCOPES, None], "description": "underpriced | listings | deals | holders."},
+             "collection": {**_NULLABLE, "description": "Название коллекции из реестра или её адрес (обязательно для listings и holders; опционально для underpriced/deals) или null."},
              "marketplace": {"type": ["string", "null"], "enum": [*MARKETPLACES, None], "description": "Фильтр площадки или null."},
              "deal_kind": {"type": ["string", "null"], "enum": [*DEAL_KINDS, None], "description": "all | sale | auction | swap."},
+             "driver": {"type": ["string", "null"], "enum": [*DRIVERS, None], "description": "Для underpriced: auto (model+backdrop+collection) | model | backdrop | symbol | collection | all, или null."},
              "min_price_gram": {"type": ["number", "null"], "description": "Мин. цена в GRAM или null."},
              "max_price_gram": {"type": ["number", "null"], "description": "Макс. цена в GRAM или null."},
              "owner_active_days": {"type": ["integer", "null"], "description": "Для holders: активность владельца за N дней (1–365) или null."},
@@ -315,12 +318,12 @@ TOOLS = {
              "limit": {"type": ["integer", "null"], "description": "Сколько позиций вернуть (1–20, по умолчанию 10)."},
              "response_format": _FORMAT}),
         {"scope": "market_scope", "collection": "market_collection", "marketplace": "marketplace",
-         "deal_kind": "deal_kind", "min_price_gram": "price", "max_price_gram": "price",
+         "deal_kind": "deal_kind", "driver": "market_driver", "min_price_gram": "price", "max_price_gram": "price",
          "owner_active_days": "days", "min_nfts_in_collection": "min_count", "limit": "market_limit",
          "response_format": "format"},
         lambda a: get_market_search(
             scope=a["scope"], collection=a["collection"], marketplace=a["marketplace"],
-            deal_kind=a["deal_kind"], min_price_gram=a["min_price_gram"], max_price_gram=a["max_price_gram"],
+            deal_kind=a["deal_kind"], driver=a["driver"], min_price_gram=a["min_price_gram"], max_price_gram=a["max_price_gram"],
             owner_active_days=a["owner_active_days"], min_nfts_in_collection=a["min_nfts_in_collection"],
             limit=a["limit"], response_format=a["response_format"],
         ),
