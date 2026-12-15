@@ -1,0 +1,290 @@
+"""Fact card for the offer analysis tool: printed by code above the model's answer (spec 07)."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from mena_agent.agent.labels import Labels
+
+KIND_RU = {"swap": "Обмен", "sale": "Покупка", "auction": "Аукцион", "offer": "Оффер (предложение цены)"}
+MAX_TEXT = 80
+
+
+def _side_line(label: str, side: dict, labels: Labels) -> str:
+    who = labels.tag(side["wallet"]) if side.get("wallet") else "не указан"
+    parts = []
+    if side.get("gram") and side["gram"] != "0":
+        parts.append(f"{side['gram']} GRAM")
+    if side.get("nfts_count"):
+        parts.append(f"NFT: {side['nfts_count']}")
+    if side.get("jettons_count"):
+        parts.append(f"жетонов: {side['jettons_count']}")
+    gives = ", ".join(parts) or "ничего"
+    return f"  {label} ({who}): отдаёт {gives}"
+
+
+def card(result: dict, labels: Labels) -> list[str]:
+    if "offer" not in result:
+        return ["Оффер: данных нет — " + "; ".join(result.get("errors") or ["причина неизвестна"])]
+
+    o = result["offer"]
+    kind = KIND_RU.get(o["kind"], o["kind"])
+    state = "данные полные" if result.get("complete") else "ДАННЫЕ НЕПОЛНЫЕ"
+    status = f", статус {o['status']}" if o.get("status") else ""
+    lines = [f"{kind} ({o['platform']}{status}) — {state}, на {result.get('as_of') or '—'}"]
+
+    viewer = o.get("viewer")
+    l1 = "Вы (сторона 1)" if viewer == "side1" else "Контрагент (сторона 1)" if viewer == "side2" else "Сторона 1"
+    l2 = "Вы (сторона 2)" if viewer == "side2" else "Контрагент (сторона 2)" if viewer == "side1" else "Сторона 2"
+    lines.append(_side_line(l1, result["sides"]["side1"], labels))
+    lines.append(_side_line(l2, result["sides"]["side2"], labels))
+
+    c = result.get("contract") or {}
+    if not c.get("deployed"):
+        lines.append(f"  Контракт: {c.get('note') or 'не развёрнут'}")
+    else:
+        prog = c.get("program") or c.get("kind") or "неизвестный код"
+        phase = f", фаза {c['phase']}" if c.get("phase") else ""
+        fees_parts = []
+        if c.get("fee_percent") is not None:
+            fees_parts.append(f"комиссия {c['fee_percent']}")
+        if c.get("royalty_percent") is not None:
+            fees_parts.append(f"роялти {c['royalty_percent']}")
+        fees_txt = f" ({', '.join(fees_parts)})" if fees_parts else ""
+        lines.append(f"  Контракт {labels.tag(c['address'])}: {prog}{phase}{fees_txt}")
+        if c.get("kind") == "mena_escrow" and (mterms := c.get("terms")):
+            r1, q1 = mterms.get("received1_count"), mterms.get("required1_count")
+            r2, q2 = mterms.get("received2_count"), mterms.get("required2_count")
+            if q1 is not None and q2 is not None:
+                m_parts = [f"внесено активов: сторона 1 — {r1}/{q1}, сторона 2 — {r2}/{q2}"]
+                if mterms.get("pending_wallets"):
+                    m_parts.append(f"ожидается кошельков жетонов: {mterms['pending_wallets']}")
+                lines.append("  Эскроу Mena: " + "; ".join(m_parts))
+        if auc := c.get("auction"):
+            auc_parts = []
+            if auc.get("primary_mint"):
+                auc_parts.append("первичный аукцион")
+            if auc.get("last_bid_gram"):
+                auc_parts.append(f"текущая ставка {auc['last_bid_gram']} GRAM")
+            if auc.get("min_bid_gram"):
+                auc_parts.append(f"мин. ставка {auc['min_bid_gram']} GRAM")
+            if auc.get("max_bid_gram"):
+                auc_parts.append(f"выкуп {auc['max_bid_gram']} GRAM")
+            if auc.get("min_step"):
+                auc_parts.append(f"шаг {auc['min_step']}")
+            if auc.get("end_time"):
+                auc_parts.append(f"окончание {auc['end_time']}")
+            if auc.get("last_bidder"):
+                auc_parts.append(f"лидер {labels.tag(auc['last_bidder'])}")
+            if auc.get("beneficiary"):
+                auc_parts.append(f"получатель {labels.tag(auc['beneficiary'])}")
+            if auc_parts:
+                lines.append("  Аукцион: " + "; ".join(auc_parts))
+        if frag := c.get("fragment"):
+            if frag.get("mode") == "buy_now":
+                bn_parts = [f"цена {frag['price_gram']} GRAM"]
+                if frag.get("end_time"):
+                    bn_parts.append(f"до {frag['end_time']}")
+                if frag.get("beneficiary"):
+                    bn_parts.append(f"получатель {labels.tag(frag['beneficiary'])}")
+                lines.append("  Покупка Fragment (фиксированная цена): " + "; ".join(bn_parts))
+            elif frag.get("mode") == "not_on_sale":
+                lines.append("  Fragment: сейчас не выставлен на продажу или аукцион")
+        if noff := c.get("nft_offer"):
+            off_parts = [f"предложено {noff['price_gram']} GRAM"]
+            if noff.get("finish_at"):
+                off_parts.append(f"до {noff['finish_at']}")
+            lines.append("  Предложение цены: " + "; ".join(off_parts))
+        if mswap := c.get("marketapp_swap"):
+            ms_parts = [
+                f"внесено NFT: сторона 1 — {mswap['side1_nfts_deposited']}, сторона 2 — {mswap['side2_nfts_deposited']}",
+            ]
+            if mswap.get("side1_deposited_gram") is not None:
+                ms_parts.append(f"внесено GRAM стороной 1: {mswap['side1_deposited_gram']}")
+            if mswap.get("side2_deposited_gram") is not None:
+                ms_parts.append(f"внесено GRAM стороной 2: {mswap['side2_deposited_gram']}")
+            if mswap.get("expires_at"):
+                ms_parts.append(f"истекает {mswap['expires_at']}")
+            lines.append("  Обмен: " + "; ".join(ms_parts))
+        if bnd := c.get("bundle_sale"):
+            b_parts = [f"NFT в контракте {bnd['nfts_received']}/{bnd['nfts_total']}", f"цена {bnd['price_gram']} GRAM"]
+            if bnd.get("expires_at"):
+                b_parts.append(f"истекает {bnd['expires_at']}")
+            lines.append("  Набор NFT: " + "; ".join(b_parts))
+        if nsw := c.get("nft_swap"):
+            sw_parts = [
+                f"внесено NFT: сторона 1 — {nsw['side1_nfts_deposited']}, сторона 2 — {nsw['side2_nfts_deposited']}",
+            ]
+            if nsw.get("side1_commission_gram"):
+                sw_parts.append(f"комиссия стороны 1: {nsw['side1_commission_gram']} GRAM")
+            if nsw.get("side2_commission_gram"):
+                sw_parts.append(f"комиссия стороны 2: {nsw['side2_commission_gram']} GRAM")
+            if nsw.get("supervisor"):
+                sw_parts.append(f"супервизор {labels.tag(nsw['supervisor'])}")
+            lines.append("  Обмен (NftSwap): " + "; ".join(sw_parts))
+        if coff := c.get("collection_offer"):
+            co_parts = [
+                f"цена {coff['price_per_item_gram']} GRAM за NFT",
+                f"исполнено {coff['filled_count']}/{coff['total_count']}",
+            ]
+            if coff.get("collection_registry_name"):
+                co_parts.append(f"коллекция {coff['collection_registry_name']}")
+            elif coff.get("collection"):
+                co_parts.append(f"коллекция {labels.tag(coff['collection'])}")
+            if coff.get("finish_at"):
+                co_parts.append(f"до {coff['finish_at']}")
+            lines.append("  Коллекционный оффер: " + "; ".join(co_parts))
+
+    # Gift price guides (Level B — peers excluding self + model/collection baseline + own sales stats)
+    for n in result.get("nfts") or []:
+        gf = n.get("gift_price_guide")
+        if gf:
+            traits = ", ".join(f"{k}={v}" for k, v in (gf.get("traits") or {}).items())
+            price = f"от {gf['min_gram']} GRAM" if gf.get("min_gram") else "на продаже с видимой ценой не найдены"
+            if gf.get("sampled"):
+                scope = f"выборка {gf['checked']} из {gf['total']} (не полный флор)"
+            else:
+                scope = f"проверены все {gf['checked']}"
+            extras = [f"{price}; {scope}"]
+            if cp := gf.get("combo_peers"):
+                ct = ", ".join(f"{k}={v}" for k, v in (cp.get("traits") or {}).items())
+                extras.append(f"других в связке ({ct}): {cp['total']} шт., на продаже с ценой: {cp['on_sale_priced']}")
+            for field_name, trait_key, label_ru in (
+                ("model_floor", "model", "по модели"),
+                ("backdrop_floor", "backdrop", "по фону"),
+                ("symbol_floor", "symbol", "по символу"),
+            ):
+                tf = gf.get(field_name)
+                if tf and tf.get("min_gram"):
+                    rx = f", {tf['vs_collection']} к коллекции" if tf.get("vs_collection") else ""
+                    med = f", медиана {tf['median_gram']} GRAM" if tf.get("median_gram") else ""
+                    extras.append(f"{label_ru} {tf[trait_key]}: от {tf['min_gram']} GRAM{med}{rx} (на продаже {tf['on_sale_priced']}/{tf['total']})")
+            if dom := gf.get("dominant_driver"):
+                t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ"}.get(dom["trait"], dom["trait"])
+                extras.append(f"главный драйвер наценки: {t_ru} {dom['value']} ({dom['vs_collection']}, от {dom['min_gram']} GRAM)")
+            if pats := gf.get("patterns"):
+                extras.append("паттерны: " + ", ".join(pats))
+            if (cf := gf.get("collection_floor")) and cf.get("min_gram"):
+                if cf.get("source") == "listing_index" and not cf.get("sampled"):
+                    extras.append(f"истинный флор коллекции (по всем {cf['total']}): от {cf['min_gram']} GRAM")
+                else:
+                    extras.append(f"базовый срез коллекции ({cf['checked']} шт.): от {cf['min_gram']} GRAM")
+            lines.append(
+                f"  Ориентир цены подарка {labels.tag(n['address'])} ({gf['collection']}, {traits}): "
+                + "; ".join(extras)
+            )
+        if ss := n.get("sales_stats"):
+            s_parts = [f"последняя {ss['last_sale_gram']} GRAM"]
+            if ss.get("gram_sales_count", 0) >= 2:
+                s_parts.append(f"средняя {ss['avg_sale_gram']} GRAM (по {ss['gram_sales_count']} продажам)")
+            if ss.get("wash_trade_warning"):
+                s_parts.append("⚠ был круговой оборот")
+            lines.append(f"  История продаж NFT {labels.tag(n['address'])}: " + "; ".join(s_parts))
+
+    # Side valuation summary (printed when there is priced NFT/jetton/fee/risk-exclusion info)
+    if (v := result.get("valuation")) and "side1" in v and "side2" in v:
+        v1, v2 = v["side1"], v["side2"]
+        has_floor_info = (
+            v1.get("nfts_floor_priced", 0) > 0 or v2.get("nfts_floor_priced", 0) > 0
+            or v1.get("jettons_priced", 0) > 0 or v2.get("jettons_priced", 0) > 0
+        )
+        has_ls_info = v1.get("nfts_last_sale_priced", 0) > 0 or v2.get("nfts_last_sale_priced", 0) > 0
+        has_excl = any(
+            s.get("jettons_excluded_risk") or s.get("nfts_excluded_risk") or s.get("nfts_wash_excluded")
+            for s in (v1, v2)
+        )
+        persp_ru = "стороны 2" if v.get("perspective") == "side2" else "стороны 1"
+
+        def _fmt_side_val(s: dict, total_key: str, complete_key: str, priced_key: str) -> str:
+            if s.get(complete_key):
+                has_non_gram = bool(s.get("nfts_total") or s.get("jettons_total"))
+                return f"~{s[total_key]} GRAM" if has_non_gram else f"{s[total_key]} GRAM"
+            notes = []
+            if s.get("nfts_total"):
+                notes.append(f"NFT {s.get(priced_key, 0)}/{s['nfts_total']}")
+            if s.get("jettons_total"):
+                notes.append(f"жетоны {s.get('jettons_priced', 0)}/{s['jettons_total']}")
+            detail = f" ({', '.join(notes)})" if notes else ""
+            if s.get(total_key, "0") != "0":
+                return f"от {s[total_key]} GRAM{detail}"
+            return f"нет оценки{detail}"
+
+        if has_floor_info:
+            tag = "неполная, по флору" if v.get("partial_floor") else "ориентир по флору"
+            parts = [
+                f"сторона 1 — {_fmt_side_val(v1, 'known_floor_gram', 'complete_floor', 'nfts_floor_priced')}",
+                f"сторона 2 — {_fmt_side_val(v2, 'known_floor_gram', 'complete_floor', 'nfts_floor_priced')}",
+            ]
+            if v.get("fees_gram"):
+                fee_txt = f"комиссии ~{v['fees_gram']} GRAM"
+                if v.get("seller_net_gram") is not None:
+                    fee_txt += f" (продавцу нетто ~{v['seller_net_gram']} GRAM)"
+                parts.append(fee_txt)
+            if v.get("delta_floor_gram") is not None:
+                pct = f" ({v['delta_floor_percent']})" if v.get("delta_floor_percent") else ""
+                parts.append(f"разница для {persp_ru}: {v['delta_floor_gram']} GRAM{pct}")
+            lines.append(f"  Оценка сторон ({tag}): " + "; ".join(parts))
+        elif v.get("fees_gram"):
+            fee_txt = f"~{v['fees_gram']} GRAM"
+            if v.get("seller_net_gram") is not None:
+                fee_txt += f" (продавцу нетто ~{v['seller_net_gram']} GRAM)"
+            lines.append(f"  Комиссии контракта: {fee_txt}")
+
+        if has_ls_info:
+            partial_ls = v.get("partial_last_sale")
+            if partial_ls is None:
+                partial_ls = v.get("delta_last_sale_gram") is None
+            tag_ls = "неполная" if partial_ls else "полная"
+            ls_parts = [
+                f"сторона 1 — {_fmt_side_val(v1, 'known_last_sale_gram', 'complete_last_sale', 'nfts_last_sale_priced')}",
+                f"сторона 2 — {_fmt_side_val(v2, 'known_last_sale_gram', 'complete_last_sale', 'nfts_last_sale_priced')}",
+            ]
+            if v.get("delta_last_sale_gram") is not None:
+                pct = f" ({v['delta_last_sale_percent']})" if v.get("delta_last_sale_percent") else ""
+                ls_parts.append(f"разница для {persp_ru}: {v['delta_last_sale_gram']} GRAM{pct}")
+            lines.append(f"  По последней чистой продаже NFT ({tag_ls}): " + "; ".join(ls_parts))
+
+        if has_excl:
+            excl_parts = []
+            for label_s, s in (("стороны 1", v1), ("стороны 2", v2)):
+                if s.get("jettons_excluded_risk"):
+                    excl_parts.append(f"жетоны {label_s} ({s['jettons_excluded_risk']} шт.)")
+                if s.get("nfts_excluded_risk"):
+                    excl_parts.append(f"NFT {label_s} ({s['nfts_excluded_risk']} шт.)")
+                if s.get("nfts_wash_excluded"):
+                    excl_parts.append(f"последние продажи с круговым владением {label_s} ({s['nfts_wash_excluded']} шт.)")
+            lines.append("  Исключено из оценки из-за рисков: " + ", ".join(excl_parts))
+
+    # Untrusted offer messages
+    u = result.get("untrusted") or {}
+    for field, title in (("offer_message", "Сообщение оффера"), ("response_message", "Ответ"), ("listing_comment", "Комментарий листинга")):
+        block = u.get(field) or {}
+        text = block.get("text")
+        if text:
+            shown = text if len(text) <= MAX_TEXT else text[:MAX_TEXT] + "…"
+            warn = " ⚠ похоже на команду агенту" if "instruction_like" in (block.get("flags") or []) else ""
+            lines.append(f"  {title} (текст участника): «{shown}»{warn}")
+
+    # Risk signals
+    sigs = result.get("signals") or []
+    if sigs:
+        lines.append("  Сигналы риска:")
+        for s in sigs:
+            mark = "⚠ КРИТИЧНО" if s.get("severity") == "critical" else "⚠"
+            lines.append(f"    - {mark}: {s['text']}")
+    else:
+        lines.append("  Сигналы риска: не найдены среди выполненных проверок")
+
+    if result.get("notes"):
+        for note in result["notes"]:
+            lines.append(f"  Важно: {note}")
+
+    om = result.get("omitted") or {}
+    if om.get("nfts_without_deep_history"):
+        lines.append(f"  Без полной истории NFT: {len(om['nfts_without_deep_history'])} шт. (проверены владение и коллекция)")
+    if om.get("jettons_not_checked"):
+        lines.append(f"  Не проверены жетоны (лимит): {len(om['jettons_not_checked'])} шт.")
+    if result.get("checks_run"):
+        lines.append("  Выполненные проверки: " + "; ".join(result["checks_run"]))
+    return lines

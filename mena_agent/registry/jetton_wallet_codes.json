@@ -1,0 +1,148 @@
+{
+ "_about": "Коды кошельков жетона, которые используют не меньше 5 жетонов из списка Tonkeeper: общий (стандартный) код. Редкий код — не доказательство ловушки, а повод проверить продажу.",
+ "source": "https://raw.githubusercontent.com/tonkeeper/ton-assets/main/jettons.json + Toncenter /jetton/masters",
+ "built": "2026-11-19",
+ "listed_jettons": 3449,
+ "codes": [
+  {
+   "code_hash": "iUaPAseOVwgC45l5yFFvw43wfqdqSDV+BTbyuns+43s=",
+   "jettons": 1526
+  },
+  {
+   "code_hash": "vrBoPr64kn/p/I7AoYvH3ReJlomCWhIeq0bFo6hg0M4=",
+   "jettons": 597
+  },
+  {
+   "code_hash": "p2DWKdU0PnbQRQF9ncIW/IoweoN3gV/rKwpcSQ5zNIY=",
+   "jettons": 210
+  },
+  {
+   "code_hash": "ImgwVG3JqxaH3HK8il7cxgIQORp8YGmMT+ImYY13jWg=",
+   "jettons": 141
+  },
+  {
+   "code_hash": "d5f/FvOJOtGPCGOj8gN8SxB4WH1gji3Qd8w3pq4J7/k=",
+   "jettons": 94
+  },
+  {
+   "code_hash": "4tqIBw3PnRsu1KuQebjEc2Jb8yDzhCPthu4D71wyaFg=",
+   "jettons": 81
+  },
+  {
+   "code_hash": "nbIhmy8qr5opEioRY/o0LHTdpMh5J6myPvt4nCiNuFc=",
+   "jettons": 70
+  },
+  {
+   "code_hash": "pG74dG9OpmnCzpRVvhKbaTzRxjjLAh+qrFjH3wHgoWM=",
+   "jettons": 56
+  },
+  {
+   "code_hash": "IQl65tFa+ICZ2wjrSbcd+TOQXIagnDgj/V8OGotqza4=",
+   "jettons": 39
+  },
+  {
+   "code_hash": "jSjqQht36AX+pSrPM1KWSZ8Drsjp/SHdtfJWSqZcSN4=",
+   "jettons": 30
+  },
+  {
+   "code_hash": "eqG3vmgENk7aC/453lGY0t2R9O7/XrVy7gSz6mqogdk=",
+   "jettons": 28
+  },
+  {
+   "code_hash": "42sdsEY+IzsX+KrdsLl788oCHIDj3q88dn4iYLBZUfM=",
+   "jettons": 24
+  },
+  {
+   "code_hash": "eeGzC+gQRpL7IW7TQiwXlIgUd7meqjfRaFvjcYjiqm8=",
+   "jettons": 24
+  },
+  {
+   "code_hash": "wSJ1CF7H3SGSXDOpGWgBhgIsbypM7UXbzj0+FNQ43A8=",
+   "jettons": 22
+  },
+  {
+   "code_hash": "5jBjBgkm5u8sbRf/rn9f4pqRZ4AgxBnRZ+Df82OOJ2E=",
+   "jettons": 22
+  },
+  {
+   "code_hash": "aDyLlRNLZZTsMK9L7ZqYXcGlkQc65HP1pK4vBK50qsA=",
+   "jettons": 19
+  },
+  {
+   "code_hash": "vxMEF1DyvutoiFnHVoniwYuckL146XsZeq161rxSDIQ=",
+   "jettons": 19
+  },
+  {
+   "code_hash": "e/pTvOkM4mzTaOwpieuivRXShhBHQvDgRln0haAwEro=",
+   "jettons": 19
+  },
+  {
+   "code_hash": "ngbKMOUIptn7IRZ8u49mOZ7dEZCwsB4LvRTFRsyXpys=",
+   "jettons": 17
+  },
+  {
+   "code_hash": "rx/LgHJzissAP1YmNnHZc0IO7ZdB5ANMUVlhylimHIU=",
+   "jettons": 12
+  },
+  {
+   "code_hash": "Cs2UTKw0yNlOCGbavCMpi74bW8DbSBwsTusWRVGxFE8=",
+   "jettons": 12
+  },
+  {
+   "code_hash": "OWJoy1JSCLJ0QvJmrlZ5Btx+Ey2VoKqN/NvVtRU1RHU=",
+   "jettons": 12
+  },
+  {
+   "code_hash": "dky6Vu9YxO6HX9W9kw6N/u42PzXYTtpJ8aCpexGtj+M=",
+   "jettons": 11
+  },
+  {
+   "code_hash": "5ERvmSuv7+DB++bo2+5Hz+ypOQ4yGkPuT63ehAu0JBE=",
+   "jettons": 10
+  },
+  {
+   "code_hash": "8Tx0hZ7u4Ro/n7qdUsMYpf8YXchYQGo+HQLziQlyg8I=",
+   "jettons": 9
+  },
+  {
+   "code_hash": "St9IE1y1da267Udnmch/8pBCabH5Sa2k0EeekQS28hc=",
+   "jettons": 8
+  },
+  {
+   "code_hash": "vAngdba0TQDB4OzTlbK+YFYwEY7ZBnqZgLoMPa6jFME=",
+   "jettons": 7
+  },
+  {
+   "code_hash": "o9rFnLFsZIKo0quLPswz8MSecOHvzyAcWHOa2+weDjA=",
+   "jettons": 7
+  },
+  {
+   "code_hash": "yZwADp+4h6ARMSEYJFZnsSUfRhoN7vK0qY62SG7GaEM=",
+   "jettons": 7
+  },
+  {
+   "code_hash": "3si+HqD75z8+oSYS6Qgx8FL4UQoS5ARlBsOtvCTh7AM=",
+   "jettons": 7
+  },
+  {
+   "code_hash": "4X+m31cYCPWGJYx9cxwx2Bt2XJeImpKW1HC04A51TgQ=",
+   "jettons": 6
+  },
+  {
+   "code_hash": "c9JVo8HZ+BVm3NxZjuTVqhN8LF2ADzD3bfFFeEbIXQA=",
+   "jettons": 6
+  },
+  {
+   "code_hash": "uikYyJR+myWvmsG4gzV3VBc+WBL4B6PW5kKhRwlZU5U=",
+   "jettons": 5
+  },
+  {
+   "code_hash": "DfcKuWJvkbDeooCM5XBHzhF8aN9aOcG1EseqZBlAPeU=",
+   "jettons": 5
+  },
+  {
+   "code_hash": "0WJ5WQPjrDnrHtrBToewtFNzaWlZyxUuBP1knQDclAw=",
+   "jettons": 5
+  }
+ ]
+}

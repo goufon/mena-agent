@@ -1,0 +1,191 @@
+{
+  "_about": "Реестр площадок. Эскроу Mena узнаём по отпечатку кода контракта (code hash); продажи через контракты продаж — по адресу, на который при выставлении уходит комиссия (fee_wallets). confirmed=false — кандидат: в выводе площадка остаётся «не определена», пока владелец не подтвердит.",
+  "marketplaces": [
+    {
+      "name": "Fragment",
+      "detect": "аукцион Fragment (действия teleitem_*) у продавца перед покупкой, первичная продажа коллекции с primary_market=Fragment, или комиссия на подтверждённую казну Telegram Gifts / Fragment",
+      "source": "Toncenter /actions, проверено на ccckkkkkkkkkkkkk.t.me 2026-10-29; казна Telegram Gifts проверена 2026-12-14",
+      "fee_wallets": [
+        {
+          "address": "0:68f3a076d3451a18fd41e05c71b4c020545d46b2757064e65825ded0c49bf02c",
+          "user_friendly": "EQBo86B200UaGP1B4FxxtMAgVF1GsnVwZOZYJd7QxJvwLHL0",
+          "confirmed": true,
+          "source": "создан 2025-01-23 адресом Fragment Gift Minter (EQAVgTYjmtsV3VnfkMZB-e_TEs_rhmTyGPTD5fzp2V5sBwm6); принимает роялти Teleitem gifts_v1/v2 (79% поступлений) и 2% комиссию новых контрактов фиксированной продажи подарков gift_v1 8k0Y8Bj2… (21% поступлений); проверено и подтверждено владельцем 2026-12-14"
+        }
+      ]
+    },
+    {
+      "name": "Mena",
+      "detect": "площадку называем, только если код контракта-посредника — одна из актуальных версий ниже, в данных контракта feeWallet — подтверждённый кошелёк Mena и (у версий с супервизором) supervisor — подтверждённый супервизор Mena. Данные задаёт создатель эскроу, а создают их пользователи, поэтому проверяем данные, а не только код (ADR-0009, 2026-11-03)",
+      "fee_wallets": [
+        {
+          "address": "0:c1b10f73614ffd13374c8ff8b1a5e630599599a62f3c3adc7f7fe4768b8c6590",
+          "user_friendly": "UQDBsQ9zYU_9EzdMj_ixpeYwWZWZpi88Otx_f-R2i4xlkB-d",
+          "confirmed": true,
+          "source": "подтверждено владельцем 2026-11-01: кошелёк комиссии Mena; на наборе v2 эскроу кодов с 2026-03 платят на него в 223 из 224 сделок; старые коды (2025-09…2026-02) — ни в одной"
+        }
+      ],
+      "escrow_code_hashes": [
+        {
+          "code_hash": "2PV6xv24FhchV6oJiBjM98mIPv0qbo4mmbBINGG3x+o=",
+          "name": "SwapEscrowV2",
+          "version": "2.0.0-beta",
+          "supervised": true,
+          "confirmed": true,
+          "example_contract": "0:379e31070dd3510527d81d0077f50d907b77ba4cf0a430a6a48f971179611c6c",
+          "source": "хеш D8F57AC6…C7EA опубликован в README github.com/menabarter/contract (раздел Verifying the build), проверено 2026-11-03; актуальная версия Mena — подтверждено владельцем 2026-11-03"
+        },
+        {
+          "code_hash": "QfeIL+REUUfaxJB/9q62DDLE96X0O/5TV0M8GNQUGNM=",
+          "name": "SwapEscrow",
+          "version": "2.0.0-stage2",
+          "supervised": true,
+          "confirmed": true,
+          "example_contract": "0:59e1f7731c30e55f6aa8a14b180d8a86c9df1f3cf44fbf42f4ac6b979473ebeb",
+          "source": "хеш 41F7882F…18D3 (Acton 1.2.0) опубликован в README github.com/menabarter/contract (раздел Verifying the build), проверено 2026-11-03; актуальная версия Mena — подтверждено владельцем 2026-11-03"
+        },
+        {
+          "code_hash": "UWTXTraJ/n8BJATrkxtgKlrYB8j+ExMWJxO/nw6RPSY=",
+          "name": "SwapEscrowNosup",
+          "version": "1.0.0-beta",
+          "supervised": false,
+          "confirmed": true,
+          "example_contract": "0:6fcafe9794412b98bb4003985b5efdba03893dad12f00e6663666da66f27fabc",
+          "source": "хеш 5164D74E…3D26 опубликован в README github.com/menabarter/contract (раздел Verifying the build), проверено 2026-11-03; актуальная версия Mena — подтверждено владельцем 2026-11-03"
+        }
+      ],
+      "fee_wallet": {
+        "address": "0:c1b10f73614ffd13374c8ff8b1a5e630599599a62f3c3adc7f7fe4768b8c6590",
+        "user_friendly": "UQDBsQ9zYU_9EzdMj_ixpeYwWZWZpi88Otx_f-R2i4xlkB-d",
+        "source": "владелец подтвердил 2026-11-01; на него платят эскроу всех 11 кодов (154 контракта кошельков владельца)"
+      },
+      "supervisors": [
+        {
+          "address": "0:28e70a7c24d3d98150de678653dcb9ce23a21670ef865564804b2e04fa19437b",
+          "user_friendly": "EQAo5wp8JNPZgVDeZ4ZT3LnOI6IWcO-GVWSASy4E-hlDe9Xw",
+          "confirmed": true,
+          "source": "getter supervisor() у эскроу V2 и поле данных у SwapEscrow (2026-11-03); подтверждено владельцем 2026-11-03"
+        }
+      ]
+    },
+    {
+      "name": "Getgems",
+      "detect": "площадку называем только по ПОДТВЕРЖДЁННОМУ адресу комиссии или заводу (listing_address) выставления; код контракта продажи — открытый (contract_codes.json) и площадку не доказывает",
+      "fee_wallets": [
+        {
+          "address": "0:a3935861f79daf59a13d6d182e1640210c02f98e3df18fda74b8f5ab141abf18",
+          "user_friendly": "UQCjk1hh952vWaE9bRguFkAhDAL5jj3xj9p0uPWrFBq_GB7X",
+          "confirmed": true,
+          "source": "TonAPI /accounts подписывает адрес как «Getgems Marketplace»; адрес комиссии в nft_put_on_sale у Toncenter (2026-11-01). Подтверждено владельцем 2026-11-10 по списку Tonkeeper ton-assets (accounts.json называет адрес так же)."
+        },
+        {
+          "address": "0:bee7a3d7b8c06f9552032c3880a56a74b702ad8b224f42bfb1ac1c33bd719080",
+          "confirmed": false,
+          "source": "мультисиг; комиссия выставлений через завод Getgems Deployer (160 выставлений набора, 2025–2026), 2026-11-02. 2026-11-11: 170 выставлений набора (2025-05…2026-11), все через подтверждённые заводы Getgems (156 Getgems Deployer, 14 EQBhUTAX…); за 10.11 в сети — 51 перевод «Marketplace fee», в основном от контрактов открытого кода Getgems. Владелец 2026-11-11: метка «вероятно Getgems, не подтверждено» — «так мы точно не соврём».",
+          "user_friendly": "EQC-56PXuMBvlVIDLDiApWp0twKtiyJPQr-xrBwzvXGQgPYM",
+          "likely": true
+        },
+        {
+          "address": "0:173483f80abb76929e98c5555ed53a0a4a4dda4e37a2a294af2c74826da8b678",
+          "confirmed": false,
+          "source": "мультисиг; комиссия выставлений через завод Getgems Deployer (16 выставлений набора), 2026-11-02. 2026-11-11: 16 выставлений набора (2025-10…2026-10) через подтверждённые заводы Getgems (10 Getgems Deployer, 6 EQBhUTAX…); входящие — от контрактов продаж открытого кода Getgems, без комментария. Владелец 2026-11-11: метка «вероятно Getgems, не подтверждено».",
+          "user_friendly": "EQAXNIP4Crt2kp6YxVVe1ToKSk3aTjeiopSvLHSCbai2eFw0",
+          "likely": true
+        }
+      ],
+      "factories": [
+        {
+          "address": "0:584ee61b2dff0837116d0fcb5078d93964bcbe9c05fd6a141b1bfca5d6a43e18",
+          "user_friendly": "EQBYTuYbLf8INxFtD8tQeNk5ZLy-nAX9ahQbG_yl1qQ-GEMS",
+          "role": "корень: создал заводы 39d63083…, 61513017…, 0816e9c0…",
+          "confirmed": true,
+          "source": "TonAPI /accounts подписывает адрес как «Getgems Sales»; создатели заводов найдены по первой транзакции, 2026-11-02. Подтверждено владельцем 2026-11-10 по списку Tonkeeper ton-assets (accounts.json называет адрес так же)."
+        },
+        {
+          "address": "0:39d63083e48f46452ff8a04cd0d3733a90c8be299aa5951b62741759b2c17e0e",
+          "user_friendly": "EQA51jCD5I9GRS_4oEzQ03M6kMi-KZqllRtidBdZssF-DjDh",
+          "role": "завод (listing_address выставлений), создан корнем 584ee61b…",
+          "confirmed": true,
+          "source": "TonAPI /accounts подписывает адрес как «Getgems Deployer». Подтверждено владельцем 2026-11-10 по списку Tonkeeper ton-assets (accounts.json называет адрес так же)."
+        },
+        {
+          "address": "0:61513017507c629555aee8610f1454b888c11531a4752f8bce35ace59088545f",
+          "user_friendly": "EQBhUTAXUHxilVWu6GEPFFS4iMEVMaR1L4vONazlkIhUX1mW",
+          "role": "завод (создаёт контракты продаж и аукционов при выставлениях), создан корнем 584ee61b…",
+          "confirmed": true,
+          "source": "код t4TXf34E…; создан 2025-02-13 корнем Getgems Sales EQBYTuYb…-GEMS (первое сообщение несло код); с первых минут создаёт контракты при nft_put_on_sale / nft_put_on_auction; нет ни в TonAPI, ни в ton-assets (TonAPI показывает только .ton-домен — текст владельца). Разобрано 2026-11-11. Подтверждено владельцем 2026-11-11 («да норм»)."
+        }
+      ]
+    },
+    {
+      "name": "Marketapp",
+      "detect": "площадку называем только по ПОДТВЕРЖДЁННОМУ адресу комиссии или заводу (listing_address) выставления; код контракта продажи — открытый (contract_codes.json) и площадку не доказывает",
+      "fee_wallets": [
+        {
+          "address": "0:9a9cb80adfbd1662f5108766d73355ac2c03304fda1d25a479670e34efcd72b3",
+          "user_friendly": "UQCanLgK370WYvUQh2bXM1WsLAMwT9odJaR5Zw40781ys0BL",
+          "confirmed": true,
+          "source": "TonAPI и ton-assets: «Marketapp Marketplace». Проверено 2026-11-10: адрес комиссии в 44 выставлениях набора (31 через Marketapp Deployer EQBTGRpX…, 13 через контракт EQBCgLjW…, созданный этим же адресом); создал Marketapp Deployer. Подтверждено владельцем 2026-11-10 (сам считает адресом комиссии, «не точно» — данные это подтверждают)."
+        },
+        {
+          "address": "0:3718704898d8c4e29f609426864626f43a07f014a2b25a91b8732caf6c0165b0",
+          "confirmed": true,
+          "source": "комиссия выставлений через завод Marketapp Deployer (43 выставления набора, 2026), 2026-11-02. 2026-11-11: сюда же идёт «Market fee» контрактов сделок обмена, созданных Marketapp Deployer EQBTGRpX… и деплоером сделок EQDuAH9r… (NFT EQB5qPPA…YwXZ: 11.08.2026 — 61,47 GRAM, 30.10.2026 — 8,12 GRAM). Подтверждено владельцем 2026-11-11 («да норм»).",
+          "user_friendly": "UQA3GHBImNjE4p9glCaGRib0OgfwFKKyWpG4cyyvbAFlsKX2"
+        }
+      ],
+      "factories": [
+        {
+          "address": "0:53191a57801de242aef8a4735c9cacc553f4b88f85869ee6ce89860b53924538",
+          "user_friendly": "EQBTGRpXgB3iQq74pHNcnKzFU_S4j4WGnubOiYYLU5JFOHwU",
+          "role": "завод (listing_address выставлений), создан адресом комиссии 9a9cb80a…",
+          "confirmed": true,
+          "source": "TonAPI /accounts подписывает адрес как «Marketapp Deployer»; создатель найден по первой транзакции, 2026-11-02. Подтверждено владельцем 2026-11-10 по списку Tonkeeper ton-assets (accounts.json называет адрес так же)."
+        },
+        {
+          "address": "0:972a76f260b4fb256e8800fdba51f2fe3585d6e2c4359e197a16e1e6dad034a4",
+          "user_friendly": "EQCXKnbyYLT7JW6IAP26UfL-NYXW4sQ1nhl6FuHm2tA0pFFw",
+          "role": "завод (второй Marketapp Deployer)",
+          "confirmed": true,
+          "source": "ton-assets accounts.json: «Marketapp Deployer»; в нашем реестре не было. Подтверждено владельцем 2026-11-10 по списку Tonkeeper ton-assets (accounts.json называет адрес так же)."
+        },
+        {
+          "address": "0:4280b8d68dba69ec381df3a274ceac51f0d5166c33ebfd32b181b4636ca4bae6",
+          "user_friendly": "EQBCgLjWjbpp7Dgd86J0zqxR8NUWbDPr_TKxgbRjbKS65m8V",
+          "role": "кандидат: возможно, ранний завод Marketapp — создан адресом комиссии Marketapp 2023-11-08, listing_address в 13 выставлениях набора, комиссия уходит Marketapp",
+          "confirmed": false,
+          "source": "код fYdXvxoQ… нет ни в нашем реестре, ни в ton-assets; TonAPI имени не даёт. Не подтверждён, 2026-11-10"
+        },
+        {
+          "address": "0:ee007f6b7bf272a50821e2558373fb1c0c64eaa62951e008eac7f3451a516e46",
+          "user_friendly": "EQDuAH9re_JypQgh4lWDc_scDGTqpilR4Ajqx_NFGlFuRjXl",
+          "role": "деплоер сделок обмена (NFT + GRAM на NFT): принимает NFT и GRAM и в той же секунде создаёт контракт сделки",
+          "confirmed": true,
+          "source": "код 7Jj1I3I5…; создан 2026-08-05 кошельком комиссии Marketapp UQCanLgK… (первое сообщение несло код); создаёт сделки операцией 0x664c0905, как Marketapp Deployer; нет ни в TonAPI, ни в ton-assets. Разобрано 2026-11-11. Подтверждено владельцем 2026-11-11 («да норм»)."
+        }
+      ],
+      "escrow_code_hashes": [
+        {
+          "code_hash": "Sxbn1Q4x6zzEbNttTrCERxgzVmhG+imEXzABbriMNnk=",
+          "name": "сделка обмена Marketapp",
+          "version": "v2",
+          "supervised": false,
+          "data_layout": "marketapp_v2",
+          "confirmed": true,
+          "example_contract": "0:7c27ff93697cc134ae5af4874124983120a1729ed84022ef45291126c5442d01",
+          "source": "контракты создаёт деплоером сделок EQDuAH9r…; сделка: стороны кладут NFT и GRAM или жетоны, контракт меняет; отмена возвращает всё; комиссия «Market fee» — на кошелёк комиссии Marketapp UQA3GHBI…. Разметка c4 и get_deal_data (87036) разобраны через Fift Disasm.fif и проверены без остатка бит на живых сделках 2026-12-11 (в т.ч. активная 0:97e779c9…). Подтверждено владельцем 2026-11-11."
+        },
+        {
+          "code_hash": "ezbvqhIgJR7+HR105EgJiSHXrK18UFGm767F1mRnXck=",
+          "name": "сделка обмена Marketapp",
+          "version": "v1",
+          "supervised": false,
+          "data_layout": "marketapp_v1",
+          "confirmed": true,
+          "example_contract": "0:498fc9c3288357760e0fe259df26a27ec99609445df00e95d77191ae56902512",
+          "source": "контракты создаёт Marketapp Deployer EQBTGRpX…; сделка: стороны кладут NFT и GRAM, контракт меняет; отмена возвращает всё; комиссия «Market fee» — на кошелёк комиссии Marketapp UQA3GHBI…. Разметка c4 разобрана через Fift Disasm.fif и проверена без остатка бит на сделке 0:498fc9c3… (2026-12-11). Подтверждено владельцем 2026-11-11."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,466 @@
+"""SQLite store for L1 paper-trading decisions and L2 distilled lessons (Stage 3).
+
+Pure local state: never touches the TON network. All GRAM amounts are stored as exact
+integer nanoTONs (10**9) and formatted via `mena_agent.chain.units.fmt` so there is
+never floating-point drift or LLM arithmetic in PnL calculations.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from fractions import Fraction
+from pathlib import Path
+
+from mena_agent.chain.units import GRAM_DECIMALS, fmt, iso_time
+from mena_agent.ton.address import AddressError, normalize
+
+DEFAULT_PATH = Path(__file__).resolve().parents[2] / ".cache" / "paper_journal.sqlite"
+DEFAULT_BANKROLL_GRAM = 500
+_UNIT = 10**GRAM_DECIMALS
+
+ACTIONS = ("buy", "make_offer", "swap", "list_for_sale", "skip")
+CAPITAL_RESERVE_ACTIONS = frozenset({"buy", "make_offer"})
+OUTCOMES = ("sold", "offer_accepted", "offer_rejected", "expired", "cancelled", "mark_to_market")
+LESSON_CATEGORIES = ("pricing", "liquidity", "pattern", "risk", "execution", "marketplace")
+CONFIDENCES = ("hypothesis", "validated", "retired")
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    action TEXT NOT NULL,
+    status TEXT NOT NULL,
+    asset_address TEXT,
+    collection TEXT,
+    marketplace TEXT,
+    contract_address TEXT,
+    entry_nano INTEGER NOT NULL,
+    target_exit_nano INTEGER,
+    est_fee_nano INTEGER NOT NULL DEFAULT 0,
+    offer_checked INTEGER NOT NULL DEFAULT 0,
+    thesis TEXT NOT NULL,
+    signals_json TEXT NOT NULL DEFAULT '[]',
+    closed_at TEXT,
+    outcome TEXT,
+    exit_nano INTEGER,
+    actual_fee_nano INTEGER,
+    pnl_nano INTEGER,
+    close_notes TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_decisions_status ON decisions(status);
+CREATE INDEX IF NOT EXISTS idx_decisions_collection ON decisions(collection);
+CREATE TABLE IF NOT EXISTS lessons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    category TEXT NOT NULL,
+    collection TEXT,
+    rule TEXT NOT NULL,
+    evidence_ids TEXT NOT NULL DEFAULT '[]',
+    confidence TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_lessons_cat_conf ON lessons(category, confidence);
+"""
+
+
+def _to_nano(val: float | int | str | None, *, allow_none: bool = False) -> int | None:
+    if val is None:
+        if allow_none:
+            return None
+        raise ValueError("сумма в GRAM не указана")
+    if isinstance(val, bool):
+        raise ValueError("сумма в GRAM должна быть числом")
+    try:
+        frac = Fraction(str(val).strip())
+    except (ValueError, ZeroDivisionError) as exc:
+        raise ValueError(f"некорректная сумма в GRAM: {val!r}") from exc
+    if frac < 0:
+        raise ValueError("сумма в GRAM не может быть отрицательной")
+    return int(round(frac * _UNIT))
+
+
+def _gram(nano: int | None) -> str | None:
+    if nano is None:
+        return None
+    return fmt(Fraction(nano, _UNIT))
+
+
+def _opt_address(addr: str | None, label: str) -> str | None:
+    if addr is None or not str(addr).strip():
+        return None
+    try:
+        return normalize(str(addr).strip())
+    except AddressError as exc:
+        raise ValueError(f"неверный адрес TON ({label}): {addr}") from exc
+
+
+def _row_to_decision(r: sqlite3.Row) -> dict:
+    out = {
+        "id": r["id"],
+        "created_at": r["created_at"],
+        "action": r["action"],
+        "status": r["status"],
+        "asset_address": r["asset_address"],
+        "collection": r["collection"],
+        "marketplace": r["marketplace"],
+        "contract_address": r["contract_address"],
+        "entry_gram": _gram(r["entry_nano"]),
+        "target_exit_gram": _gram(r["target_exit_nano"]),
+        "est_fee_gram": _gram(r["est_fee_nano"]),
+        "offer_checked": bool(r["offer_checked"]),
+        "thesis": r["thesis"],
+        "signals": json.loads(r["signals_json"] or "[]"),
+    }
+    if r["closed_at"] is not None:
+        out["closed_at"] = r["closed_at"]
+        out["outcome"] = r["outcome"]
+        out["exit_gram"] = _gram(r["exit_nano"])
+        out["actual_fee_gram"] = _gram(r["actual_fee_nano"])
+        out["pnl_gram"] = _gram(r["pnl_nano"])
+        out["close_notes"] = r["close_notes"]
+    return out
+
+
+def _row_to_lesson(r: sqlite3.Row) -> dict:
+    return {
+        "id": r["id"],
+        "created_at": r["created_at"],
+        "updated_at": r["updated_at"],
+        "category": r["category"],
+        "collection": r["collection"],
+        "rule": r["rule"],
+        "evidence_ids": json.loads(r["evidence_ids"] or "[]"),
+        "confidence": r["confidence"],
+    }
+
+
+class PaperJournal:
+    """Two-level local Shadow Mode journal (L1 decisions + L2 lessons)."""
+
+    def __init__(self, path: Path | str = DEFAULT_PATH, *, starting_bankroll_gram: int | float = DEFAULT_BANKROLL_GRAM) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(self.path, check_same_thread=False)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=NORMAL")
+        self._db.executescript(_SCHEMA)
+        bankroll_nano = _to_nano(starting_bankroll_gram)
+        with self._db:
+            self._db.execute(
+                "INSERT OR IGNORE INTO meta(key, value) VALUES('starting_bankroll_nano', ?)",
+                (str(bankroll_nano),),
+            )
+
+    def close(self) -> None:
+        self._db.close()
+
+    def __enter__(self) -> PaperJournal:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def starting_bankroll_nano(self) -> int:
+        row = self._db.execute("SELECT value FROM meta WHERE key = 'starting_bankroll_nano'").fetchone()
+        return int(row["value"]) if row else DEFAULT_BANKROLL_GRAM * _UNIT
+
+    def _cash_state(self) -> tuple[int, int, int]:
+        """Return (starting_nano, reserved_open_nano, realized_pnl_nano)."""
+        starting = self.starting_bankroll_nano()
+        reserved_row = self._db.execute(
+            "SELECT COALESCE(SUM(entry_nano + est_fee_nano), 0) AS s FROM decisions "
+            "WHERE status = 'open' AND action IN ('buy', 'make_offer')"
+        ).fetchone()
+        pnl_row = self._db.execute(
+            "SELECT COALESCE(SUM(pnl_nano), 0) AS s FROM decisions WHERE status = 'closed' AND pnl_nano IS NOT NULL"
+        ).fetchone()
+        return starting, int(reserved_row["s"]), int(pnl_row["s"])
+
+    def available_cash_nano(self) -> int:
+        starting, reserved, realized = self._cash_state()
+        return starting + realized - reserved
+
+    # --- L1: raw trade / offer / skip decisions ---
+
+    def record_decision(
+        self,
+        *,
+        action: str,
+        entry_gram: float | int | str,
+        thesis: str,
+        asset_address: str | None = None,
+        collection: str | None = None,
+        marketplace: str | None = None,
+        contract_address: str | None = None,
+        target_exit_gram: float | int | str | None = None,
+        est_fee_gram: float | int | str = 0,
+        offer_checked: bool = False,
+        signals: list[str] | None = None,
+        now_ts: int | None = None,
+    ) -> dict:
+        if action not in ACTIONS:
+            raise ValueError(f"action должен быть одним из {ACTIONS}")
+        thesis_clean = (thesis or "").strip()
+        if not thesis_clean:
+            raise ValueError("thesis не может быть пустым: укажи причину решения")
+
+        entry_nano = _to_nano(entry_gram)
+        target_nano = _to_nano(target_exit_gram, allow_none=True)
+        fee_nano = _to_nano(est_fee_gram)
+        asset_norm = _opt_address(asset_address, "asset_address")
+        contract_norm = _opt_address(contract_address, "contract_address")
+
+        sigs = [str(s).strip() for s in (signals or []) if str(s).strip()]
+        warnings: list[str] = []
+        if action in ("buy", "make_offer", "swap") and not offer_checked:
+            w = "сделка записана без предварительной проверки ton_check_offer"
+            sigs.append(w)
+            warnings.append(w)
+
+        status = "skipped" if action == "skip" else "open"
+        if action in CAPITAL_RESERVE_ACTIONS:
+            need = entry_nano + fee_nano
+            avail = self.available_cash_nano()
+            if need > avail:
+                raise ValueError(
+                    f"недостаточно виртуального баланса: нужно {_gram(need)} GRAM, доступно {_gram(avail)} GRAM"
+                )
+
+        ts = iso_time(now_ts if now_ts is not None else int(time.time()))
+        with self._db:
+            cur = self._db.execute(
+                """INSERT INTO decisions(
+                    created_at, action, status, asset_address, collection, marketplace,
+                    contract_address, entry_nano, target_exit_nano, est_fee_nano,
+                    offer_checked, thesis, signals_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    ts, action, status, asset_norm,
+                    (collection or "").strip() or None,
+                    (marketplace or "").strip() or None,
+                    contract_norm, entry_nano, target_nano, fee_nano,
+                    1 if offer_checked else 0, thesis_clean, json.dumps(sigs, ensure_ascii=False),
+                ),
+            )
+            row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (cur.lastrowid,)).fetchone()
+        out = _row_to_decision(row)
+        out["available_cash_gram"] = _gram(self.available_cash_nano())
+        if warnings:
+            out["warnings"] = warnings
+        return out
+
+    def close_position(
+        self,
+        decision_id: int,
+        *,
+        outcome: str,
+        exit_gram: float | int | str | None = None,
+        actual_fee_gram: float | int | str | None = None,
+        notes: str | None = None,
+        now_ts: int | None = None,
+    ) -> dict:
+        if outcome not in OUTCOMES:
+            raise ValueError(f"outcome должен быть одним из {OUTCOMES}")
+        row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+        if row is None:
+            raise ValueError(f"запись #{decision_id} не найдена в журнале")
+        if row["status"] != "open":
+            raise ValueError(f"запись #{decision_id} уже имеет статус '{row['status']}'")
+
+        fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
+        if outcome in ("offer_rejected", "expired", "cancelled"):
+            exit_nano = _to_nano(exit_gram, allow_none=True)
+            # Cancelled/expired offer or listing: only gas/fees paid (default 0 if not spent)
+            pnl_nano = -fee_nano if actual_fee_gram is not None else 0
+            if actual_fee_gram is None:
+                fee_nano = 0
+        else:
+            if exit_gram is None:
+                raise ValueError(f"для исхода '{outcome}' нужно указать exit_gram")
+            exit_nano = _to_nano(exit_gram)
+            entry_nano = int(row["entry_nano"])
+            pnl_nano = exit_nano - entry_nano - fee_nano
+
+        ts = iso_time(now_ts if now_ts is not None else int(time.time()))
+        with self._db:
+            self._db.execute(
+                """UPDATE decisions
+                   SET status = 'closed', closed_at = ?, outcome = ?,
+                       exit_nano = ?, actual_fee_nano = ?, pnl_nano = ?, close_notes = ?
+                   WHERE id = ?""",
+                (ts, outcome, exit_nano, fee_nano, pnl_nano, (notes or "").strip() or None, decision_id),
+            )
+            updated = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+        out = _row_to_decision(updated)
+        out["available_cash_gram"] = _gram(self.available_cash_nano())
+        return out
+
+    def list_decisions(self, *, status: str | None = None, collection: str | None = None, limit: int = 20) -> list[dict]:
+        clauses, params = [], []
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        if collection:
+            clauses.append("LOWER(collection) = LOWER(?)")
+            params.append(collection.strip())
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        rows = self._db.execute(
+            f"SELECT * FROM decisions {where} ORDER BY id DESC LIMIT ?",
+            (*params, max(1, min(limit, 100))),
+        ).fetchall()
+        return [_row_to_decision(r) for r in rows]
+
+    def portfolio_report(self) -> dict:
+        starting, reserved, realized = self._cash_state()
+        available = starting + realized - reserved
+        equity = starting + realized
+
+        open_rows = self._db.execute("SELECT * FROM decisions WHERE status = 'open' ORDER BY id DESC").fetchall()
+        closed_rows = self._db.execute("SELECT * FROM decisions WHERE status = 'closed' ORDER BY id DESC").fetchall()
+        skipped_count = int(self._db.execute("SELECT COUNT(*) FROM decisions WHERE status = 'skipped'").fetchone()[0])
+
+        wins = losses = breakeven = 0
+        by_coll: dict[str, dict[str, int]] = {}
+        by_mp: dict[str, dict[str, int]] = {}
+        for r in closed_rows:
+            pnl = int(r["pnl_nano"] or 0)
+            if pnl > 0:
+                wins += 1
+            elif pnl < 0:
+                losses += 1
+            else:
+                breakeven += 1
+            c = r["collection"] or "без коллекции"
+            by_coll.setdefault(c, {"closed": 0, "pnl_nano": 0})
+            by_coll[c]["closed"] += 1
+            by_coll[c]["pnl_nano"] += pnl
+            m = r["marketplace"] or "не указана"
+            by_mp.setdefault(m, {"closed": 0, "pnl_nano": 0})
+            by_mp[m]["closed"] += 1
+            by_mp[m]["pnl_nano"] += pnl
+
+        settled = wins + losses
+        win_rate = fmt(Fraction(round((wins / settled) * 1000), 10)) + "%" if settled else None
+        roi_pct = fmt(Fraction(round((realized / starting) * 1000), 10)) + "%" if starting > 0 else None
+
+        lessons_count = int(
+            self._db.execute("SELECT COUNT(*) FROM lessons WHERE confidence != 'retired'").fetchone()[0]
+        )
+
+        return {
+            "mode": "shadow_paper_trading",
+            "real_funds_at_risk": False,
+            "starting_bankroll_gram": _gram(starting),
+            "available_cash_gram": _gram(available),
+            "reserved_in_open_gram": _gram(reserved),
+            "realized_pnl_gram": _gram(realized),
+            "realized_roi_pct": roi_pct,
+            "virtual_equity_gram": _gram(equity),
+            "counts": {
+                "open": len(open_rows),
+                "closed": len(closed_rows),
+                "skipped": skipped_count,
+                "wins": wins,
+                "losses": losses,
+                "breakeven": breakeven,
+                "active_lessons": lessons_count,
+            },
+            "win_rate_pct": win_rate,
+            "open_positions": [_row_to_decision(r) for r in open_rows[:15]],
+            "recent_closed": [_row_to_decision(r) for r in closed_rows[:10]],
+            "by_collection": [
+                {"collection": k, "closed": v["closed"], "pnl_gram": _gram(v["pnl_nano"])}
+                for k, v in sorted(by_coll.items(), key=lambda kv: -kv[1]["pnl_nano"])
+            ],
+            "by_marketplace": [
+                {"marketplace": k, "closed": v["closed"], "pnl_gram": _gram(v["pnl_nano"])}
+                for k, v in sorted(by_mp.items(), key=lambda kv: -kv[1]["pnl_nano"])
+            ],
+        }
+
+    # --- L2: distilled reflection lessons ---
+
+    def add_lesson(
+        self,
+        *,
+        category: str,
+        rule: str,
+        evidence_ids: list[int] | None = None,
+        collection: str | None = None,
+        confidence: str = "hypothesis",
+        lesson_id: int | None = None,
+        now_ts: int | None = None,
+    ) -> dict:
+        if category not in LESSON_CATEGORIES:
+            raise ValueError(f"category должен быть одним из {LESSON_CATEGORIES}")
+        if confidence not in CONFIDENCES:
+            raise ValueError(f"confidence должен быть одним из {CONFIDENCES}")
+        rule_clean = (rule or "").strip()
+        if not rule_clean:
+            raise ValueError("rule не может быть пустым")
+
+        ev_clean: list[int] = []
+        for eid in evidence_ids or []:
+            if not isinstance(eid, int) or isinstance(eid, bool) or eid <= 0:
+                raise ValueError(f"evidence_ids должны быть положительными ID записей L1, получено: {eid!r}")
+            exists = self._db.execute("SELECT 1 FROM decisions WHERE id = ?", (eid,)).fetchone()
+            if exists is None:
+                raise ValueError(f"запись L1 #{eid} не найдена в журнале")
+            if eid not in ev_clean:
+                ev_clean.append(eid)
+
+        ts = iso_time(now_ts if now_ts is not None else int(time.time()))
+        coll_clean = (collection or "").strip() or None
+        with self._db:
+            if lesson_id is not None:
+                existing = self._db.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+                if existing is None:
+                    raise ValueError(f"урок L2 #{lesson_id} не найден")
+                self._db.execute(
+                    """UPDATE lessons
+                       SET updated_at = ?, category = ?, collection = ?, rule = ?, evidence_ids = ?, confidence = ?
+                       WHERE id = ?""",
+                    (ts, category, coll_clean, rule_clean, json.dumps(ev_clean), confidence, lesson_id),
+                )
+                row = self._db.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+            else:
+                cur = self._db.execute(
+                    """INSERT INTO lessons(created_at, updated_at, category, collection, rule, evidence_ids, confidence)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (ts, ts, category, coll_clean, rule_clean, json.dumps(ev_clean), confidence),
+                )
+                row = self._db.execute("SELECT * FROM lessons WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return _row_to_lesson(row)
+
+    def get_lessons(
+        self,
+        *,
+        category: str | None = None,
+        collection: str | None = None,
+        include_retired: bool = False,
+        limit: int = 20,
+    ) -> list[dict]:
+        clauses, params = [], []
+        if not include_retired:
+            clauses.append("confidence != 'retired'")
+        if category:
+            if category not in LESSON_CATEGORIES:
+                raise ValueError(f"category должен быть одним из {LESSON_CATEGORIES}")
+            clauses.append("category = ?")
+            params.append(category)
+        if collection:
+            clauses.append("(collection IS NULL OR LOWER(collection) = LOWER(?))")
+            params.append(collection.strip())
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        rows = self._db.execute(
+            f"SELECT * FROM lessons {where} ORDER BY CASE confidence WHEN 'validated' THEN 0 WHEN 'hypothesis' THEN 1 ELSE 2 END, id DESC LIMIT ?",
+            (*params, max(1, min(limit, 100))),
+        ).fetchall()
+        return [_row_to_lesson(r) for r in rows]

@@ -1,0 +1,60 @@
+{
+ "_note": "failed jetton_swap from /actions on STON.fi v2 USDT/GRAM pool",
+ "_date": "2026-11-19",
+ "response": {
+  "actions": [
+   {
+    "trace_id": "3sSWtxw+LJMvkuuKniEdremGqSYzdevK5R+w8u+6xOg=",
+    "action_id": "BZs/BDg/I9ppYH/EeSk4vVnYjPR4DlxjkL8ac6xg3H4=",
+    "start_lt": "117746738000034",
+    "end_lt": "117746738000049",
+    "start_utime": 1795113490,
+    "end_utime": 1795113490,
+    "trace_end_lt": "117746738000049",
+    "trace_end_utime": 1795113490,
+    "trace_mc_seqno_end": 106494794,
+    "transactions": [
+     "HAiM+bPzO+CSnd0RXIocmfseTdjBopAVYaRknxriMDM=",
+     "3sSWtxw+LJMvkuuKniEdremGqSYzdevK5R+w8u+6xOg=",
+     "/K3lhK9C1cqPNYCvAhhqG0KRoTchT0cRq92If56IjWU=",
+     "BrqEWhVslMt9T1UHmH0QemzaSKEDjm7BbgflhgNtC8I=",
+     "/ceFLPpeVC5TcNypIdb/7FmzyyjG+zi3M3Zf1Fpr7iI=",
+     "h6Q+TTmuL2ia4jDgfJLKvYR3kMYzTrjmy07U68AVYdU=",
+     "bspU3aBitT201G2neXncZOrSg6sCVwBvHhXA+M67imM=",
+     "XATWxQdE0Namjq8HdHm3NdtGbyJZ7PSDe3Iu49zzNi0=",
+     "on1YTCg2Hfa8DUfwWqNCLccdn0SQkcBSedXB4AsFmYA=",
+     "NRoaEzHXW6Wt5e3AkXW2aNgkLTSO3cGSrBz/y466vj0="
+    ],
+    "success": false,
+    "type": "jetton_swap",
+    "details": {
+     "dex": "stonfi_v2",
+     "sender": "0:B7F6D83B736DC011C8AA756027218005DADDC74AE7FDBCBBF6DB40C646C620BF",
+     "asset_in": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+     "asset_out": null,
+     "dex_incoming_transfer": {
+      "asset": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+      "source": "0:B7F6D83B736DC011C8AA756027218005DADDC74AE7FDBCBBF6DB40C646C620BF",
+      "destination": "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1",
+      "source_jetton_wallet": "0:7B56403B7D6E4CD1341384A75495A004118570596D78DF0DB31C880DA3EEA72E",
+      "destination_jetton_wallet": "0:922D627D7D8EDBD00E4E23BDB0C54A76EE5E1F46573A1AF4417857FA3E23E91F",
+      "amount": "899854865"
+     },
+     "dex_outgoing_transfer": {
+      "asset": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+      "source": "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1",
+      "destination": "0:B7F6D83B736DC011C8AA756027218005DADDC74AE7FDBCBBF6DB40C646C620BF",
+      "source_jetton_wallet": "0:922D627D7D8EDBD00E4E23BDB0C54A76EE5E1F46573A1AF4417857FA3E23E91F",
+      "destination_jetton_wallet": "0:7B56403B7D6E4CD1341384A75495A004118570596D78DF0DB31C880DA3EEA72E",
+      "amount": "899854865"
+     },
+     "peer_swaps": []
+    },
+    "trace_external_hash": "KuGnBKZJUbh5iCKt5V9t4HJLrJSMfIzGO/Yhm6lX1Po=",
+    "trace_external_hash_norm": "KVMq7oHVLF0onWi/jhdHhKsCC4qJLPwjNphOW1qVl2Y=",
+    "finality": "finalized"
+   }
+  ],
+  "address_book": {}
+ }
+}

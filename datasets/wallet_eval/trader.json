@@ -1,0 +1,931 @@
+{
+ "addresses": [
+  "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead"
+ ],
+ "result": {
+  "wallet": "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+  "window": {
+   "actions": 500,
+   "from": "2025-05-24T17:47:58Z"
+  },
+  "deals": {
+   "bought": 101,
+   "sold": 67,
+   "swaps": 0,
+   "owner_changes": 0
+  },
+  "collections": [
+   {
+    "collection": "0:58b22ef862a9e6412d427026d443e918728069d84a482f8621fc1e7dd304d6f5",
+    "bought": 35,
+    "sold": 28
+   },
+   {
+    "collection": "0:06d811f426598591b32b2c49f29f66c821368e4acb1de16762b04e0174532465",
+    "bought": 24,
+    "sold": 12
+   },
+   {
+    "collection": "0:f25992284d7b8451a33a44eb672acd259ad909556120d6f5cc8a69bf03fadd30",
+    "bought": 23,
+    "sold": 9
+   },
+   {
+    "collection": "0:4510bc1d75d6733455e1899c44d62ff8ef4d0a1bb5e68834cb6333bb50923e62",
+    "bought": 11,
+    "sold": 10
+   },
+   {
+    "collection": "0:06540e96e7824e969d98dbefceea6823268312aca60fc5e8fcaa562a3d28c5c2",
+    "bought": 4,
+    "sold": 2
+   },
+   {
+    "collection": "0:368252836ef7b3474299b2d02a3661cb12990e1c8775458006c336b4e972c238",
+    "sold": 6
+   },
+   {
+    "collection": "0:182ec26c73cbb6d9cc2da1f7505eca6afb561a9a911307f6307e0fc101275298",
+    "bought": 4
+   }
+  ],
+  "collections_total": 7,
+  "marketplaces": {
+   "Getgems": 161,
+   "не определена": 4,
+   "Marketapp": 2,
+   "вероятно Getgems (не подтверждено)": 1
+  },
+  "buy_prices_gram": {
+   "count": 101,
+   "total": "227.788",
+   "median": "2",
+   "min": "0.12",
+   "max": "10"
+  },
+  "sell_prices_gram": {
+   "count": 66,
+   "total": "167.18",
+   "median": "0.47",
+   "min": "0.17",
+   "max": "22"
+  },
+  "paid_not_in_gram": 1,
+  "realized": {
+   "closed": 56,
+   "profit_gram": "23.910227895",
+   "won": 55,
+   "lost": 1,
+   "even": 0,
+   "fees_unknown": 0,
+   "median_hours_held": 504.9,
+   "sold_but_bought_before_window": 10,
+   "not_in_gram": 1,
+   "still_held_or_moved": 44,
+   "trades": [
+    {
+     "nft": "0:f249cf6e0dbab7cc9544a2043cc7ad24c4442f4fa2ef899dc181c1a91c8e15f9",
+     "bought": {
+      "time": "2025-07-02T18:57:02Z",
+      "gram": "0.8"
+     },
+     "sold": {
+      "time": "2025-08-12T15:04:17Z",
+      "gram": "1.75",
+      "got_gram": "1.564150366"
+     },
+     "profit_gram": "0.764150366",
+     "fees_known": true,
+     "hours_held": 980.1
+    },
+    {
+     "nft": "0:2a494e0d673d0d5a4e20792a682889f856feb56ab3d8a1fbf0043c052b6d32f9",
+     "bought": {
+      "time": "2025-07-24T19:38:13Z",
+      "gram": "1"
+     },
+     "sold": {
+      "time": "2025-11-27T23:47:59Z",
+      "gram": "1.9",
+      "got_gram": "1.251937529"
+     },
+     "profit_gram": "0.251937529",
+     "fees_known": true,
+     "hours_held": 3028.2
+    },
+    {
+     "nft": "0:dbe0218cda597c737053cccd8f459f08583b188d10c443d7bb7756ea8c6aaafb",
+     "bought": {
+      "time": "2025-08-15T13:28:44Z",
+      "gram": "1.1"
+     },
+     "sold": {
+      "time": "2025-12-20T15:56:38Z",
+      "gram": "2.39",
+      "got_gram": "1.5535"
+     },
+     "profit_gram": "0.4535",
+     "fees_known": true,
+     "hours_held": 3050.5
+    },
+    {
+     "nft": "0:264b13cabde8b43a76f14b4bbd7f4cb15e6159c070504f06a26353bc5eaaf7be",
+     "bought": {
+      "time": "2025-07-24T19:39:32Z",
+      "gram": "1.1"
+     },
+     "sold": {
+      "time": "2025-12-27T17:03:27Z",
+      "gram": "2.49",
+      "got_gram": "1.6185"
+     },
+     "profit_gram": "0.5185",
+     "fees_known": true,
+     "hours_held": 3741.4
+    },
+    {
+     "nft": "0:8c8f5812830d1844c1125234b54c3cf0479d53d9a42d7007a807710d3498681f",
+     "bought": {
+      "time": "2025-07-02T07:53:11Z",
+      "gram": "1.4"
+     },
+     "sold": {
+      "time": "2026-01-22T19:32:23Z",
+      "gram": "3",
+      "got_gram": "1.95"
+     },
+     "profit_gram": "0.55",
+     "fees_known": true,
+     "hours_held": 4907.7
+    },
+    {
+     "nft": "0:20e9c6a2acf74c93aed3691a9c1881ce72e9b2d7f441d7c56655bdf9a45b3154",
+     "bought": {
+      "time": "2025-08-15T13:28:44Z",
+      "gram": "1.1"
+     },
+     "sold": {
+      "time": "2026-01-22T19:32:23Z",
+      "gram": "3.23",
+      "got_gram": "2.0995"
+     },
+     "profit_gram": "0.9995",
+     "fees_known": true,
+     "hours_held": 3846.1
+    },
+    {
+     "nft": "0:57f50f7dc10d7e0bd6a2daa1fe11c2415178369ecab193d5465d40f96a96f575",
+     "bought": {
+      "time": "2025-08-15T13:28:44Z",
+      "gram": "1.2"
+     },
+     "sold": {
+      "time": "2026-02-15T07:13:37Z",
+      "gram": "3.39",
+      "got_gram": "2.2035"
+     },
+     "profit_gram": "1.0035",
+     "fees_known": true,
+     "hours_held": 4409.7
+    },
+    {
+     "nft": "0:2610aed751600641ca39906871df18a8c0e7e7189ea6616e2b93b9e23e917f16",
+     "bought": {
+      "time": "2026-01-23T05:34:46Z",
+      "gram": "3"
+     },
+     "sold": {
+      "time": "2026-02-24T08:49:24Z",
+      "gram": "3.68",
+      "got_gram": "3.496"
+     },
+     "profit_gram": "0.496",
+     "fees_known": true,
+     "hours_held": 771.2
+    },
+    {
+     "nft": "0:430260fb7546b52dfd7ad03e0e22fce899761e3aa75df00924e504469feab29f",
+     "bought": {
+      "time": "2026-01-06T01:43:15Z",
+      "gram": "4"
+     },
+     "sold": {
+      "time": "2026-02-27T13:50:46Z",
+      "gram": "6.59",
+      "got_gram": "6.11552"
+     },
+     "profit_gram": "2.11552",
+     "fees_known": true,
+     "hours_held": 1260.1
+    },
+    {
+     "nft": "0:a3dedf56e8f3c57b5248057f02fb877e26b6bb00bc335f3ce53ea2c0ea2d1621",
+     "bought": {
+      "time": "2026-02-27T15:27:49Z",
+      "gram": "3.7"
+     },
+     "sold": {
+      "time": "2026-04-11T13:13:29Z",
+      "gram": "4.49",
+      "got_gram": "4.2655"
+     },
+     "profit_gram": "0.5655",
+     "fees_known": true,
+     "hours_held": 1029.8
+    },
+    {
+     "nft": "0:0b827b9132b2bd503fbe55685482076ff35666acb63aa753f4706b6bce691925",
+     "bought": {
+      "time": "2026-02-27T15:28:38Z",
+      "gram": "3.9"
+     },
+     "sold": {
+      "time": "2026-04-11T13:13:29Z",
+      "gram": "4.74",
+      "got_gram": "4.503"
+     },
+     "profit_gram": "0.603",
+     "fees_known": true,
+     "hours_held": 1029.7
+    },
+    {
+     "nft": "0:9fbedf53b2ace5560a49b141c27824ac42909c59b38490de9b77399e8ad38131",
+     "bought": {
+      "time": "2026-06-13T19:37:26Z",
+      "gram": "3.5"
+     },
+     "sold": {
+      "time": "2026-06-21T10:14:06Z",
+      "gram": "4.21",
+      "got_gram": "3.9995"
+     },
+     "profit_gram": "0.4995",
+     "fees_known": true,
+     "hours_held": 182.6
+    },
+    {
+     "nft": "0:5eb3884ef35b1722fde55722c31f49f2737b36223b21138cf4438c57d6025b20",
+     "bought": {
+      "time": "2026-06-23T20:21:59Z",
+      "gram": "3.4"
+     },
+     "sold": {
+      "time": "2026-06-26T08:56:32Z",
+      "gram": "4.8",
+      "got_gram": "4.4544"
+     },
+     "profit_gram": "1.0544",
+     "fees_known": true,
+     "hours_held": 60.6
+    },
+    {
+     "nft": "0:cbbf011f5a2f3d308ac2d3693e69512ea7d1328d795677d62816db9dfb485464",
+     "bought": {
+      "time": "2026-06-30T02:57:43Z",
+      "gram": "3.8"
+     },
+     "sold": {
+      "time": "2026-07-26T06:15:44Z",
+      "gram": "4.2",
+      "got_gram": "3.99"
+     },
+     "profit_gram": "0.19",
+     "fees_known": true,
+     "hours_held": 627.3
+    },
+    {
+     "nft": "0:3cbd18d9878aac65f0335e26cd35224a03af88f691cdf3f79a8d14e2247ef023",
+     "bought": {
+      "time": "2026-06-13T19:37:26Z",
+      "gram": "3.99"
+     },
+     "sold": {
+      "time": "2026-07-26T06:16:46Z",
+      "gram": "4.6",
+      "got_gram": "4.37"
+     },
+     "profit_gram": "0.38",
+     "fees_known": true,
+     "hours_held": 1018.7
+    },
+    {
+     "nft": "0:ba79c4fb0173fd622342600fb2be93ecd9ac2873d3ec912eb03a336b91c4f12b",
+     "bought": {
+      "time": "2026-07-31T19:59:10Z",
+      "gram": "0.19"
+     },
+     "sold": {
+      "time": "2026-08-02T19:13:33Z",
+      "gram": "0.24",
+      "got_gram": "0.216"
+     },
+     "profit_gram": "0.026",
+     "fees_known": true,
+     "hours_held": 47.2
+    },
+    {
+     "nft": "0:a3a13d9a574806e923fb1ff5faae964088b1b18e8a4d3628570d1928c69b6ac1",
+     "bought": {
+      "time": "2026-07-31T03:47:05Z",
+      "gram": "0.2"
+     },
+     "sold": {
+      "time": "2026-08-07T08:06:41Z",
+      "gram": "0.25",
+      "got_gram": "0.225"
+     },
+     "profit_gram": "0.025",
+     "fees_known": true,
+     "hours_held": 172.3
+    },
+    {
+     "nft": "0:150367e6defca1f96f15189e05be68362df311ea1f40c7bcfd782816ae44e1ef",
+     "bought": {
+      "time": "2026-07-30T05:47:26Z",
+      "gram": "6.6"
+     },
+     "sold": {
+      "time": "2026-08-09T12:11:35Z",
+      "gram": "7.55",
+      "got_gram": "7.0064"
+     },
+     "profit_gram": "0.4064",
+     "fees_known": true,
+     "hours_held": 246.4
+    },
+    {
+     "nft": "0:8bc01c9af54203906d2440d60593614dc6c9561d66abbf7e432e97417104befd",
+     "bought": {
+      "time": "2026-08-09T20:21:21Z",
+      "gram": "0.18"
+     },
+     "sold": {
+      "time": "2026-08-20T15:45:56Z",
+      "gram": "0.22",
+      "got_gram": "0.198"
+     },
+     "profit_gram": "0.018",
+     "fees_known": true,
+     "hours_held": 259.4
+    },
+    {
+     "nft": "0:e33e5ae7fc2515fb8bebbf9068c9e59af18ccee54aaf51eb2f30f580c4c53039",
+     "bought": {
+      "time": "2026-04-13T13:43:40Z",
+      "gram": "7.333"
+     },
+     "sold": {
+      "time": "2026-08-23T14:42:29Z",
+      "gram": "11.9",
+      "got_gram": "11.0432"
+     },
+     "profit_gram": "3.7102",
+     "fees_known": true,
+     "hours_held": 3169.0
+    },
+    {
+     "nft": "0:293f41c466203467d8161ce9c960567807b981396c26dd4676bff939292bff40",
+     "bought": {
+      "time": "2026-08-08T03:12:23Z",
+      "gram": "0.2"
+     },
+     "sold": {
+      "time": "2026-08-26T13:43:28Z",
+      "gram": "0.24",
+      "got_gram": "0.216"
+     },
+     "profit_gram": "0.016",
+     "fees_known": true,
+     "hours_held": 442.5
+    },
+    {
+     "nft": "0:a1c56d5389590c0e7d90e87d306c7999916d48209029f8b1819cf526f89cbaea",
+     "bought": {
+      "time": "2026-07-30T05:49:57Z",
+      "gram": "0.22"
+     },
+     "sold": {
+      "time": "2026-08-27T20:36:50Z",
+      "gram": "0.25",
+      "got_gram": "0.225"
+     },
+     "profit_gram": "0.005",
+     "fees_known": true,
+     "hours_held": 686.8
+    },
+    {
+     "nft": "0:a9ac8667d40fa046773b7dcc7c06a0c8571034e9de6f057ba0dca6eebdc14fea",
+     "bought": {
+      "time": "2026-09-02T01:56:56Z",
+      "gram": "0.15"
+     },
+     "sold": {
+      "time": "2026-09-03T07:53:39Z",
+      "gram": "0.2",
+      "got_gram": "0.18"
+     },
+     "profit_gram": "0.03",
+     "fees_known": true,
+     "hours_held": 29.9
+    },
+    {
+     "nft": "0:a8aefa1dc3486edb7dce708eea9e8ab54c3d2c726bf72a6f90d828bb2cb9ad4e",
+     "bought": {
+      "time": "2026-09-02T01:56:56Z",
+      "gram": "0.15"
+     },
+     "sold": {
+      "time": "2026-09-03T20:44:27Z",
+      "gram": "0.21",
+      "got_gram": "0.189"
+     },
+     "profit_gram": "0.039",
+     "fees_known": true,
+     "hours_held": 42.8
+    },
+    {
+     "nft": "0:5d9d4c53281edb61bce7a3c9086206fdba67a6bec4313650ab9377fbed0b0819",
+     "bought": {
+      "time": "2026-08-30T16:01:46Z",
+      "gram": "0.16"
+     },
+     "sold": {
+      "time": "2026-09-03T21:46:27Z",
+      "gram": "0.22",
+      "got_gram": "0.198"
+     },
+     "profit_gram": "0.038",
+     "fees_known": true,
+     "hours_held": 101.7
+    },
+    {
+     "nft": "0:c11956d975e620e026391482c671adba025c40cdf768d86936c32c42dac063bb",
+     "bought": {
+      "time": "2026-09-02T01:56:56Z",
+      "gram": "0.15"
+     },
+     "sold": {
+      "time": "2026-09-04T03:50:27Z",
+      "gram": "0.22",
+      "got_gram": "0.198"
+     },
+     "profit_gram": "0.048",
+     "fees_known": true,
+     "hours_held": 49.9
+    },
+    {
+     "nft": "0:dff1db6414b2582e933727865369fce7757beff1958572ce2b8288ac388ada34",
+     "bought": {
+      "time": "2026-09-05T11:05:00Z",
+      "gram": "0.15"
+     },
+     "sold": {
+      "time": "2026-09-05T13:32:27Z",
+      "gram": "0.2",
+      "got_gram": "0.18"
+     },
+     "profit_gram": "0.03",
+     "fees_known": true,
+     "hours_held": 2.5
+    },
+    {
+     "nft": "0:e43022380ae79e98dd44bbb27e21a888252b9e4a2d6473024e27eeafcb65d26f",
+     "bought": {
+      "time": "2026-09-04T16:19:29Z",
+      "gram": "0.15"
+     },
+     "sold": {
+      "time": "2026-09-05T13:38:03Z",
+      "gram": "0.21",
+      "got_gram": "0.189"
+     },
+     "profit_gram": "0.039",
+     "fees_known": true,
+     "hours_held": 21.3
+    },
+    {
+     "nft": "0:0ead0b18ceaffbb2410bf512a336ff4c985e5aef0c3ef730e148d5fb12ca916b",
+     "bought": {
+      "time": "2026-08-30T15:29:54Z",
+      "gram": "0.17"
+     },
+     "sold": {
+      "time": "2026-09-05T14:49:54Z",
+      "gram": "0.23",
+      "got_gram": "0.207"
+     },
+     "profit_gram": "0.037",
+     "fees_known": true,
+     "hours_held": 143.3
+    },
+    {
+     "nft": "0:1dcae0beeb5d2d91e7395055bf7fa6aae39517995742a4d7ba87676b41e47800",
+     "bought": {
+      "time": "2026-09-06T19:23:06Z",
+      "gram": "0.17"
+     },
+     "sold": {
+      "time": "2026-09-06T20:16:02Z",
+      "gram": "0.21",
+      "got_gram": "0.189"
+     },
+     "profit_gram": "0.019",
+     "fees_known": true,
+     "hours_held": 0.9
+    },
+    {
+     "nft": "0:5b66e5fe4e3eba81513b0d9759d77c092d9c2b021dc5119d366d28419cab4857",
+     "bought": {
+      "time": "2026-09-06T19:23:06Z",
+      "gram": "0.17"
+     },
+     "sold": {
+      "time": "2026-09-06T20:18:14Z",
+      "gram": "0.22",
+      "got_gram": "0.198"
+     },
+     "profit_gram": "0.028",
+     "fees_known": true,
+     "hours_held": 0.9
+    },
+    {
+     "nft": "0:cd65afd5c0a0037a8a122edc74ecd4902198ca159435d04b259921eb41a40aae",
+     "bought": {
+      "time": "2026-07-30T05:53:33Z",
+      "gram": "0.23"
+     },
+     "sold": {
+      "time": "2026-09-07T16:15:52Z",
+      "gram": "0.25",
+      "got_gram": "0.225"
+     },
+     "profit_gram": "-0.005",
+     "fees_known": true,
+     "hours_held": 946.4
+    },
+    {
+     "nft": "0:2822c93d6cf98cac875f42bf76cfdc03de463ecfc685af51ba9f4f3b96427940",
+     "bought": {
+      "time": "2026-07-30T05:49:57Z",
+      "gram": "0.22"
+     },
+     "sold": {
+      "time": "2026-09-07T16:15:52Z",
+      "gram": "0.25",
+      "got_gram": "0.225"
+     },
+     "profit_gram": "0.005",
+     "fees_known": true,
+     "hours_held": 946.4
+    },
+    {
+     "nft": "0:c3451be0f935d3749014a40c6f2bd4678a70c9c2adbeafa2e08c17a2b30703f0",
+     "bought": {
+      "time": "2026-07-30T05:53:33Z",
+      "gram": "0.23"
+     },
+     "sold": {
+      "time": "2026-09-07T16:17:34Z",
+      "gram": "0.26",
+      "got_gram": "0.234"
+     },
+     "profit_gram": "0.004",
+     "fees_known": true,
+     "hours_held": 946.4
+    },
+    {
+     "nft": "0:1cad5ea8dfc9550bbca313c13516b241b5eb6c5f1208a186c79260cc7d621b7c",
+     "bought": {
+      "time": "2026-07-30T05:51:02Z",
+      "gram": "0.22"
+     },
+     "sold": {
+      "time": "2026-09-07T16:17:34Z",
+      "gram": "0.26",
+      "got_gram": "0.234"
+     },
+     "profit_gram": "0.014",
+     "fees_known": true,
+     "hours_held": 946.4
+    },
+    {
+     "nft": "0:309639b1b01bd1df4b7c961213354dc787ea16f2bec01e3e95cc264ffc3dcd99",
+     "bought": {
+      "time": "2026-07-30T05:49:57Z",
+      "gram": "0.22"
+     },
+     "sold": {
+      "time": "2026-09-07T16:17:34Z",
+      "gram": "0.27",
+      "got_gram": "0.243"
+     },
+     "profit_gram": "0.023",
+     "fees_known": true,
+     "hours_held": 946.5
+    },
+    {
+     "nft": "0:ad61294e760982abf94918eea2f3656e46a35007bd67e0e8f7e88de8ee62fb2d",
+     "bought": {
+      "time": "2026-07-30T05:53:33Z",
+      "gram": "0.23"
+     },
+     "sold": {
+      "time": "2026-09-07T16:18:38Z",
+      "gram": "0.27",
+      "got_gram": "0.243"
+     },
+     "profit_gram": "0.013",
+     "fees_known": true,
+     "hours_held": 946.4
+    },
+    {
+     "nft": "0:7646dae2a13da85a233564accd5e2a81fbb4425cb9fc8595057cf2d20ecb4cf7",
+     "bought": {
+      "time": "2026-09-08T12:59:28Z",
+      "gram": "0.35"
+     },
+     "sold": {
+      "time": "2026-09-08T16:56:43Z",
+      "gram": "0.43",
+      "got_gram": "0.387"
+     },
+     "profit_gram": "0.037",
+     "fees_known": true,
+     "hours_held": 4.0
+    },
+    {
+     "nft": "0:b79de167d480eacb25007de39337c58146dfb5587226deb119080aa8f6473586",
+     "bought": {
+      "time": "2026-07-30T05:49:57Z",
+      "gram": "0.22"
+     },
+     "sold": {
+      "time": "2026-09-08T17:03:17Z",
+      "gram": "0.44",
+      "got_gram": "0.396"
+     },
+     "profit_gram": "0.176",
+     "fees_known": true,
+     "hours_held": 971.2
+    },
+    {
+     "nft": "0:40cf0e0bd136c685de4e75263f609c798fc27c980a9b274d71fb43660d259a70",
+     "bought": {
+      "time": "2026-09-14T18:09:26Z",
+      "gram": "0.2"
+     },
+     "sold": {
+      "time": "2026-09-16T20:14:52Z",
+      "gram": "0.27",
+      "got_gram": "0.243"
+     },
+     "profit_gram": "0.043",
+     "fees_known": true,
+     "hours_held": 50.1
+    },
+    {
+     "nft": "0:76b810e95cdb134dc2e4051ce4bfbb41879907fa1691867d50f8ef052e511694",
+     "bought": {
+      "time": "2026-09-18T18:14:16Z",
+      "gram": "3.8"
+     },
+     "sold": {
+      "time": "2026-09-22T09:12:00Z",
+      "gram": "5.7",
+      "got_gram": "5.2896"
+     },
+     "profit_gram": "1.4896",
+     "fees_known": true,
+     "hours_held": 87.0
+    },
+    {
+     "nft": "0:0b5b3fcca75c17cf3d1c73d7afaec3f7c72f338ce7946a95f24d1d1e0b9f872c",
+     "bought": {
+      "time": "2026-09-23T05:12:38Z",
+      "gram": "0.125"
+     },
+     "sold": {
+      "time": "2026-10-05T12:08:43Z",
+      "gram": "0.17",
+      "got_gram": "0.153"
+     },
+     "profit_gram": "0.028",
+     "fees_known": true,
+     "hours_held": 294.9
+    },
+    {
+     "nft": "0:2e3eed4de9c91fe85c1e6b7f7cb1d8e9ed6bb3a4221d8de6053eb3ef017eb838",
+     "bought": {
+      "time": "2026-10-07T11:44:05Z",
+      "gram": "3.5"
+     },
+     "sold": {
+      "time": "2026-10-09T13:21:57Z",
+      "gram": "3.91",
+      "got_gram": "3.62848"
+     },
+     "profit_gram": "0.12848",
+     "fees_known": true,
+     "hours_held": 49.6
+    },
+    {
+     "nft": "0:cc4e27ff8a8265a0a83d654cf465ffbe9072912dd0384d35001b6923eb6b54ed",
+     "bought": {
+      "time": "2026-10-09T12:30:03Z",
+      "gram": "0.15"
+     },
+     "sold": {
+      "time": "2026-10-12T16:13:13Z",
+      "gram": "0.17",
+      "got_gram": "0.153"
+     },
+     "profit_gram": "0.003",
+     "fees_known": true,
+     "hours_held": 75.7
+    },
+    {
+     "nft": "0:7f370df020a39b64574b892add882be3ffe01ca22e7392a48e8b569ae65170a5",
+     "bought": {
+      "time": "2026-10-07T11:44:05Z",
+      "gram": "3.7"
+     },
+     "sold": {
+      "time": "2026-10-13T01:12:34Z",
+      "gram": "4.32",
+      "got_gram": "4.00896"
+     },
+     "profit_gram": "0.30896",
+     "fees_known": true,
+     "hours_held": 133.5
+    },
+    {
+     "nft": "0:7ba8022163d97fe4d0ff291ae395698cc22decb5424b7f659b2a1c2a2795b5f8",
+     "bought": {
+      "time": "2026-06-16T10:56:14Z",
+      "gram": "4"
+     },
+     "sold": {
+      "time": "2026-10-13T01:16:49Z",
+      "gram": "4.7",
+      "got_gram": "4.3616"
+     },
+     "profit_gram": "0.3616",
+     "fees_known": true,
+     "hours_held": 2846.3
+    },
+    {
+     "nft": "0:0005aacd1d6da6f3eeb00d0576039e0113d1b0c1ba02d6989623e3837016a6a3",
+     "bought": {
+      "time": "2026-10-09T12:32:54Z",
+      "gram": "2.99"
+     },
+     "sold": {
+      "time": "2026-10-14T13:35:14Z",
+      "gram": "3.49",
+      "got_gram": "3.3155"
+     },
+     "profit_gram": "0.3255",
+     "fees_known": true,
+     "hours_held": 121.0
+    },
+    {
+     "nft": "0:c32622fa1331f09d3aa8b73932a1e379bb23b9e000d3d6692662c2fadad49333",
+     "bought": {
+      "time": "2026-10-09T12:30:03Z",
+      "gram": "0.14"
+     },
+     "sold": {
+      "time": "2026-10-14T13:56:50Z",
+      "gram": "0.18",
+      "got_gram": "0.162"
+     },
+     "profit_gram": "0.022",
+     "fees_known": true,
+     "hours_held": 121.4
+    },
+    {
+     "nft": "0:57a5ee45b8dbcd8062057ac5bcc3e3e44d11d1e25fdbd63c6e81cf77bf43a4e5",
+     "bought": {
+      "time": "2026-10-09T12:30:03Z",
+      "gram": "0.15"
+     },
+     "sold": {
+      "time": "2026-10-14T15:43:47Z",
+      "gram": "0.19",
+      "got_gram": "0.171"
+     },
+     "profit_gram": "0.021",
+     "fees_known": true,
+     "hours_held": 123.2
+    },
+    {
+     "nft": "0:35dc2a4ed370df785b8f708410a1d59add29cac5d29ad2630b397dfe55f3cad6",
+     "bought": {
+      "time": "2026-09-23T18:10:31Z",
+      "gram": "2.9"
+     },
+     "sold": {
+      "time": "2026-10-17T09:29:51Z",
+      "gram": "3.5",
+      "got_gram": "3.248"
+     },
+     "profit_gram": "0.348",
+     "fees_known": true,
+     "hours_held": 567.3
+    },
+    {
+     "nft": "0:2dfd416187a121a80ec428f5120efb7dbb729755c357cb58c91124fabfc1d761",
+     "bought": {
+      "time": "2026-06-12T21:02:38Z",
+      "gram": "1.4"
+     },
+     "sold": {
+      "time": "2026-10-29T06:09:28Z",
+      "gram": "3.65",
+      "got_gram": "2.3725"
+     },
+     "profit_gram": "0.9725",
+     "fees_known": true,
+     "hours_held": 3321.1
+    },
+    {
+     "nft": "0:0c6756ad298e445bb1d47847630631fd14c6f6e36379ff251e4a0e9ef66c822d",
+     "bought": {
+      "time": "2026-06-08T18:27:22Z",
+      "gram": "2"
+     },
+     "sold": {
+      "time": "2026-10-29T08:53:01Z",
+      "gram": "4",
+      "got_gram": "2.6"
+     },
+     "profit_gram": "0.6",
+     "fees_known": true,
+     "hours_held": 3422.4
+    },
+    {
+     "nft": "0:99b0a0cc87f3681ea619604be7743c6f5b17412bc3116f89832b2e7aa01d907d",
+     "bought": {
+      "time": "2026-02-21T21:21:36Z",
+      "gram": "2.5"
+     },
+     "sold": {
+      "time": "2026-10-29T08:59:39Z",
+      "gram": "4.61",
+      "got_gram": "2.9965"
+     },
+     "profit_gram": "0.4965",
+     "fees_known": true,
+     "hours_held": 5987.6
+    },
+    {
+     "nft": "0:9b12ca235b4e8eda9a4635c8345d49ef37214d996f4b2cf9825da60d278e0568",
+     "bought": {
+      "time": "2026-03-08T21:31:26Z",
+      "gram": "2"
+     },
+     "sold": {
+      "time": "2026-10-30T21:30:44Z",
+      "gram": "5.99",
+      "got_gram": "3.8935"
+     },
+     "profit_gram": "1.8935",
+     "fees_known": true,
+     "hours_held": 5664.0
+    },
+    {
+     "nft": "0:bb50ddc61cf1d8532835b2ef39ad136b66af84327fb5d0ad5f6dd27453c78974",
+     "bought": {
+      "time": "2026-10-19T21:55:25Z",
+      "gram": "3.5"
+     },
+     "sold": {
+      "time": "2026-11-01T19:13:09Z",
+      "gram": "3.85",
+      "got_gram": "3.6575"
+     },
+     "profit_gram": "0.1575",
+     "fees_known": true,
+     "hours_held": 309.3
+    },
+    {
+     "nft": "0:2175c1e1798282a569444fd6bc72da17d8de3bb10badcb1df835d01c33d22457",
+     "bought": {
+      "time": "2026-10-21T03:52:56Z",
+      "gram": "4"
+     },
+     "sold": {
+      "time": "2026-11-01T19:31:35Z",
+      "gram": "5.91",
+      "got_gram": "5.48448"
+     },
+     "profit_gram": "1.48448",
+     "fees_known": true,
+     "hours_held": 279.6
+    }
+   ]
+  },
+  "note": "Только в просмотренном окне. Прибыль — то, что продавец получил на руки от контракта продажи (после комиссии площадки и роялти), минус цена покупки; где комиссии не видны (fees_unknown) — по цене сделки, и настоящая прибыль там меньше. Купленное до окна — прибыль неизвестна; оплата жетонами — не сравнивается без курса. Коллекция — как её указал Toncenter, подлинность не проверена.",
+  "errors": []
+ }
+}

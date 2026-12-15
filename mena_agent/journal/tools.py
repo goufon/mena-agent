@@ -1,0 +1,250 @@
+"""MCP-ready tool wrappers for the local Shadow Mode paper-trading journal (L1 + L2).
+
+Every tool here writes ONLY to local SQLite (`paper_journal.sqlite`). Zero network calls,
+zero blockchain transactions, zero signing.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+from .store import ACTIONS, CONFIDENCES, LESSON_CATEGORIES, OUTCOMES, PaperJournal
+
+JOURNAL_TOOLS = (
+    "paper_record_decision",
+    "paper_close_position",
+    "paper_portfolio_report",
+    "paper_add_lesson",
+    "paper_get_lessons",
+)
+
+
+@dataclass(frozen=True)
+class JournalToolSpec:
+    name: str
+    description: str
+    input_schema: dict
+    read_only: bool
+    handler: Callable[[dict], tuple[str, dict]]
+
+
+def _summary_decision(d: dict) -> str:
+    parts = [
+        f"Бумажная запись #{d['id']} ({d['action']}, статус: {d['status']}): вход {d['entry_gram']} GRAM",
+    ]
+    if d.get("collection"):
+        parts.append(f"коллекция: {d['collection']}")
+    if d.get("marketplace"):
+        parts.append(f"площадка: {d['marketplace']}")
+    if d.get("target_exit_gram"):
+        parts.append(f"цель выхода: {d['target_exit_gram']} GRAM")
+    if d.get("available_cash_gram"):
+        parts.append(f"свободно виртуально: {d['available_cash_gram']} GRAM")
+    lines = ["; ".join(parts)]
+    for w in d.get("warnings") or []:
+        lines.append(f"  ⚠ {w}")
+    return "\n".join(lines)
+
+
+def _summary_close(d: dict) -> str:
+    lines = [
+        f"Бумажная позиция #{d['id']} закрыта ({d['outcome']}): "
+        f"вход {d['entry_gram']} GRAM, выход {d.get('exit_gram') or '—'} GRAM, "
+        f"комиссии {d.get('actual_fee_gram') or '0'} GRAM, PnL: {d.get('pnl_gram') or '0'} GRAM; "
+        f"свободно виртуально: {d.get('available_cash_gram')} GRAM"
+    ]
+    return "\n".join(lines)
+
+
+def _summary_report(rep: dict) -> str:
+    c = rep["counts"]
+    roi = f" ({rep['realized_roi_pct']})" if rep.get("realized_roi_pct") else ""
+    wr = f", винрейт {rep['win_rate_pct']}" if rep.get("win_rate_pct") else ""
+    lines = [
+        "Бумажный портфель (Shadow Mode — без реальных средств):",
+        f"  Стартовый банк: {rep['starting_bankroll_gram']} GRAM; капитал: {rep['virtual_equity_gram']} GRAM; "
+        f"свободно: {rep['available_cash_gram']} GRAM; в открытых: {rep['reserved_in_open_gram']} GRAM",
+        f"  Реализованный PnL: {rep['realized_pnl_gram']} GRAM{roi}; "
+        f"открыто: {c['open']}, закрыто: {c['closed']} (плюс {c['wins']}, минус {c['losses']}, ноль {c['breakeven']}{wr}), "
+        f"пропущено: {c['skipped']}; активных уроков L2: {c['active_lessons']}",
+    ]
+    for pos in rep.get("open_positions") or []:
+        lines.append(
+            f"  - [OPEN #{pos['id']}] {pos['action']} {pos['entry_gram']} GRAM"
+            + (f" ({pos['collection']})" if pos.get("collection") else "")
+            + (f" @ {pos['marketplace']}" if pos.get("marketplace") else "")
+            + (f" цель {pos['target_exit_gram']} GRAM" if pos.get("target_exit_gram") else "")
+        )
+    return "\n".join(lines)
+
+
+def _summary_lesson(ls: dict) -> str:
+    scope = ls["collection"] or "общий"
+    return f"Урок L2 #{ls['id']} [{ls['category']} · {ls['confidence']} · {scope}]: {ls['rule']} (основа L1: {ls['evidence_ids']})"
+
+
+def _summary_lessons(items: list[dict]) -> str:
+    if not items:
+        return "Активных уроков L2 пока нет."
+    return "Активные уроки L2:\n" + "\n".join(f"  - {_summary_lesson(x)}" for x in items)
+
+
+def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
+    """Bind the 5 Shadow Mode paper-trading journal tools to a PaperJournal instance."""
+
+    def h_record(args: dict) -> tuple[str, dict]:
+        d = journal.record_decision(
+            action=args["action"],
+            entry_gram=args["entry_gram"],
+            thesis=args["thesis"],
+            asset_address=args.get("asset_address"),
+            collection=args.get("collection"),
+            marketplace=args.get("marketplace"),
+            contract_address=args.get("contract_address"),
+            target_exit_gram=args.get("target_exit_gram"),
+            est_fee_gram=args["est_fee_gram"] if args.get("est_fee_gram") is not None else 0,
+            offer_checked=bool(args.get("offer_checked", False)),
+            signals=args.get("signals"),
+        )
+        return _summary_decision(d), d
+
+    def h_close(args: dict) -> tuple[str, dict]:
+        d = journal.close_position(
+            int(args["decision_id"]),
+            outcome=args["outcome"],
+            exit_gram=args.get("exit_gram"),
+            actual_fee_gram=args.get("actual_fee_gram"),
+            notes=args.get("notes"),
+        )
+        return _summary_close(d), d
+
+    def h_report(_args: dict) -> tuple[str, dict]:
+        rep = journal.portfolio_report()
+        return _summary_report(rep), rep
+
+    def h_add_lesson(args: dict) -> tuple[str, dict]:
+        ls = journal.add_lesson(
+            category=args["category"],
+            rule=args["rule"],
+            evidence_ids=args.get("evidence_ids"),
+            collection=args.get("collection"),
+            confidence=args.get("confidence") or "hypothesis",
+            lesson_id=args.get("lesson_id"),
+        )
+        return _summary_lesson(ls), ls
+
+    def h_get_lessons(args: dict) -> tuple[str, dict]:
+        items = journal.get_lessons(
+            category=args.get("category"),
+            collection=args.get("collection"),
+            include_retired=bool(args.get("include_retired", False)),
+            limit=int(args.get("limit") or 20),
+        )
+        return _summary_lessons(items), {"lessons": items, "count": len(items)}
+
+    specs = [
+        JournalToolSpec(
+            name="paper_record_decision",
+            description=(
+                "Записать бумажное торговое решение (Shadow Mode, L1) в локальный SQLite-журнал БЕЗ отправки "
+                "транзакций в блокчейн. Используй после анализа рынка и проверки ton_check_offer, чтобы "
+                "эмулировать покупку, оффер, обмен, выставление или отказ (skip) с точной ценой в GRAM и тезисом."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | make_offer | swap | list_for_sale | skip"},
+                    "entry_gram": {"type": "number", "description": "Сумма входа или оценки в GRAM (>= 0)."},
+                    "thesis": {"type": "string", "description": "Короткое обоснование решения на основе данных TON-тулзов."},
+                    "asset_address": {"type": ["string", "null"], "description": "Адрес NFT/подарка или null."},
+                    "collection": {"type": ["string", "null"], "description": "Название коллекции или null."},
+                    "marketplace": {"type": ["string", "null"], "description": "Площадка (Getgems, Marketapp, Fragment, Mena) или null."},
+                    "contract_address": {"type": ["string", "null"], "description": "Адрес контракта сделки или null."},
+                    "target_exit_gram": {"type": ["number", "null"], "description": "Целевая цена продажи в GRAM или null."},
+                    "est_fee_gram": {"type": ["number", "null"], "description": "Ожидаемые комиссии/роялти в GRAM (по умолчанию 0)."},
+                    "offer_checked": {"type": "boolean", "description": "True только если перед записью вызван ton_check_offer."},
+                    "signals": {"type": ["array", "null"], "items": {"type": "string"}, "description": "Замеченные сигналы риска."},
+                },
+                "required": ["action", "entry_gram", "thesis"],
+                "additionalProperties": False,
+            },
+            read_only=False,
+            handler=h_record,
+        ),
+        JournalToolSpec(
+            name="paper_close_position",
+            description=(
+                "Закрыть открытую бумажную позицию L1 по её ID, зафиксировать реальный рыночный исход "
+                "(sold / offer_accepted / offer_rejected / expired / cancelled / mark_to_market) и точно "
+                "посчитать бумажный PnL в GRAM кодом."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "decision_id": {"type": "integer", "description": "ID открытой записи из paper_record_decision."},
+                    "outcome": {"type": "string", "enum": list(OUTCOMES)},
+                    "exit_gram": {"type": ["number", "null"], "description": "Фактическая или рыночная цена выхода в GRAM."},
+                    "actual_fee_gram": {"type": ["number", "null"], "description": "Фактические комиссии/роялти в GRAM (если null — берутся est_fee)."},
+                    "notes": {"type": ["string", "null"], "description": "Комментарий к исходу сделки."},
+                },
+                "required": ["decision_id", "outcome"],
+                "additionalProperties": False,
+            },
+            read_only=False,
+            handler=h_close,
+        ),
+        JournalToolSpec(
+            name="paper_portfolio_report",
+            description=(
+                "Отчёт по бумажному портфелю (Shadow Mode): виртуальный баланс GRAM, открытые позиции, "
+                "закрытые сделки, винрейт, реализованный PnL и разбивка по коллекциям и площадкам. Только чтение."
+            ),
+            input_schema={"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+            read_only=True,
+            handler=h_report,
+        ),
+        JournalToolSpec(
+            name="paper_add_lesson",
+            description=(
+                "Записать или обновить урок/правило опыта (L2) на основе закрытых бумажных сделок L1 "
+                "(категория, коллекция, формулировка правила, ID подтверждающих сделок, статус уверенности)."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "category": {"type": "string", "enum": list(LESSON_CATEGORIES)},
+                    "rule": {"type": "string", "description": "Короткое проверяемое правило трейдера."},
+                    "evidence_ids": {"type": ["array", "null"], "items": {"type": "integer"}, "description": "Список ID записей L1."},
+                    "collection": {"type": ["string", "null"], "description": "Конкретная коллекция или null (общее правило)."},
+                    "confidence": {"type": ["string", "null"], "enum": [*CONFIDENCES, None]},
+                    "lesson_id": {"type": ["integer", "null"], "description": "Если указан — обновить существующий урок L2."},
+                },
+                "required": ["category", "rule"],
+                "additionalProperties": False,
+            },
+            read_only=False,
+            handler=h_add_lesson,
+        ),
+        JournalToolSpec(
+            name="paper_get_lessons",
+            description=(
+                "Прочитать активные уроки опыта (L2) перед принятием нового торгового решения. "
+                "Фильтруется по категории и коллекции. Только чтение."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "category": {"type": ["string", "null"], "enum": [*LESSON_CATEGORIES, None]},
+                    "collection": {"type": ["string", "null"], "description": "Вернёт общие уроки и уроки этой коллекции."},
+                    "include_retired": {"type": ["boolean", "null"]},
+                    "limit": {"type": ["integer", "null"]},
+                },
+                "required": [],
+                "additionalProperties": False,
+            },
+            read_only=True,
+            handler=h_get_lessons,
+        ),
+    ]
+    return {s.name: s for s in specs}

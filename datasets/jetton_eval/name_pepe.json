@@ -1,0 +1,31 @@
+{
+ "name": "PEPE",
+ "result": {
+  "candidates": [
+   {
+    "name": "Pepe",
+    "symbol": "PEPE",
+    "address": "0:0e3bad35992c48cab6b1dfb1e14afee6186daef3552b407edd8899efd4b4102d"
+   },
+   {
+    "name": "PEPE`S TON CLUB",
+    "symbol": "PEPE",
+    "address": "0:4ffe1859f853d31e7802de70ff01b146c1eed5595498a1f918afdbdb3e4d5e17"
+   },
+   {
+    "name": "PEPE TON",
+    "symbol": "PEPE",
+    "address": "0:97cceec78682b97c342e08e344e3797cf90b2b7aae73abcf5954d8449dadb878"
+   },
+   {
+    "name": "TonPepe",
+    "symbol": "PEPE",
+    "address": "0:cf74d1182a99f6e96f9f80d56dea7c8c82ddc515e110990c2d700146c6786cd6"
+   }
+  ],
+  "candidates_total": 4,
+  "errors": [
+   "пришли адрес мастера жетона; жетонов с таким именем может быть много поддельных"
+  ]
+ }
+}

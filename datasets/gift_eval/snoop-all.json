@@ -1,0 +1,19 @@
+{
+ "arguments": {
+  "collections": [
+   "Snoop Dogg"
+  ]
+ },
+ "result": {
+  "shown": [],
+  "total": 59640,
+  "errors": [],
+  "too_many_matches": 59640,
+  "max_fresh": 2000,
+  "wanted": {},
+  "collections": [
+   "Snoop Doggs"
+  ],
+  "next_step": "попроси пользователя назвать признак (модель, фон или символ) и не вызывай поиск снова: свои признаки не придумывай"
+ }
+}

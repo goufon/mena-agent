@@ -1,0 +1,262 @@
+{
+ "address": "0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe",
+ "result": {
+  "passport": {
+   "address": "0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe",
+   "in_tonkeeper_list": true,
+   "creator": "0:eb0b83bd6ceaeafe6d90ebebbc2ac09146513c53cbb323a58765bbd1ae101741",
+   "created": "2024-04-12T14:34:06Z"
+  },
+  "governance": {
+   "mintable": true,
+   "admin": "мультисиг",
+   "admin_address": "0:6440fe3c69410383963945173c4b11479bf0b9b4d7090e58777bda581c2f9998",
+   "wallet_code": "общий",
+   "wallet_code_jettons": 1526
+  },
+  "supply": {
+   "total": "1429976002.51",
+   "decimals": 6
+  },
+  "holders": {
+   "count": {
+    "exact": null,
+    "at_least": 20000,
+    "below": null,
+    "approximate": true,
+    "error": null
+   },
+   "top": [
+    {
+     "owner": "0:23fa979918f1fe702db9100bf843e87c7015eccd39a4721e9b6bac170bc04ce3",
+     "kind": "wallet",
+     "share_percent": "64.9793"
+    },
+    {
+     "owner": "0:aff83b4b03bdc45352cee2e228d24155071a9409c2d8bdeb1f6a7f7383dfa2a3",
+     "kind": "wallet",
+     "share_percent": "6.32619"
+    },
+    {
+     "owner": "0:8afbcb163358eb20be1ae9b610a2938038d84a1087e7f49cccbf8046f59c859f",
+     "kind": "wallet",
+     "share_percent": "2.31958"
+    },
+    {
+     "owner": "0:3b865f3176d329c18280bb36477a2ece4a726955ace73bb27014b5588d8e00b7",
+     "kind": "multisig",
+     "share_percent": "1.46994"
+    },
+    {
+     "owner": "0:f8b8635d0786b77f9da660e65fd31d670a675dd4302facba692f46b571eb5360",
+     "kind": "wallet",
+     "share_percent": "1.39862"
+    },
+    {
+     "owner": "0:9650baefe1a7d54893516da54ee8b709a118ac76715aba39c1429b4a497047d1",
+     "kind": "wallet",
+     "share_percent": "1.16852"
+    },
+    {
+     "owner": "0:8c397c43f9ff0b49659b5d0a302b1a93af7ccc63e5f5c0c4f25a9dc1f8b47ab3",
+     "kind": "wallet",
+     "share_percent": "1.07523"
+    },
+    {
+     "owner": "0:852443f8599fe6a5da34fe43049ac4e0beb3071bb2bfb56635ea9421287c283a",
+     "kind": "wallet",
+     "share_percent": "0.720426"
+    },
+    {
+     "owner": "0:6c53cd87cc0d33486db42c1c7fc03dfaeb2f7b815afc368ab1aee567edda3f72",
+     "kind": "wallet",
+     "share_percent": "0.67962"
+    },
+    {
+     "owner": "0:c8b0596f090b2415fe55ef2e0785f1c576992bfde436aeac75efcec3ab1f0fac",
+     "kind": "wallet",
+     "share_percent": "0.652832"
+    }
+   ]
+  },
+  "markets": {
+   "traded": true,
+   "dexes": [
+    "DeDust",
+    "STON.fi"
+   ],
+   "errors": []
+  },
+  "price": {
+   "now": {
+    "gram": "0.960079",
+    "usd": "0.996324",
+    "time": "2026-11-19T18:58:32Z",
+    "dex": "STON.fi v2"
+   },
+   "1h": {
+    "gram": "0.972883",
+    "usd": "0.995498",
+    "time": "2026-11-19T17:57:48Z",
+    "dex": "STON.fi v2"
+   },
+   "1d": {
+    "gram": "0.977025",
+    "usd": "1.00161",
+    "time": "2026-11-18T18:58:27Z",
+    "dex": "STON.fi v2"
+   },
+   "7d": {
+    "gram": "0.855872",
+    "usd": "0.994029",
+    "time": "2026-11-12T18:58:30Z",
+    "dex": "STON.fi v2"
+   },
+   "30d": {
+    "gram": "0.746777",
+    "usd": "0.996792",
+    "time": "2026-10-20T18:58:12Z",
+    "dex": "STON.fi v2"
+   }
+  },
+  "trading": {
+   "day": {
+    "swaps": 177,
+    "at_least": true,
+    "volume_gram": "50848.855236739",
+    "dexes": [
+     "STON.fi",
+     "STON.fi v2"
+    ]
+   },
+   "week": {
+    "swaps": 177,
+    "at_least": true,
+    "volume_gram": "50848.855236739",
+    "dexes": [
+     "STON.fi",
+     "STON.fi v2"
+    ]
+   }
+  },
+  "liquidity": [
+   {
+    "dex": "STON.fi",
+    "pool": "0:fc4c9f311160754a99d113877cf583b78e5d16d048819cd4b820168769499d7e",
+    "jetton": "2247577.359579",
+    "gram": "2172319.416401977",
+    "source": "STON.fi"
+   },
+   {
+    "dex": "STON.fi",
+    "pool": "0:8649cad97b5c5bc96a960ef748ea6ccff8601c01616fe995ee6893ae4aa7a6c6",
+    "jetton": "2197990.781032",
+    "gram": "2127271.465794977",
+    "source": "STON.fi"
+   },
+   {
+    "dex": "DeDust",
+    "pool": "0:3e5ffca8ddfcf36c36c9ff46f31562aab51b9914845ad6c26cbde649d58a5588",
+    "jetton": "328325.558036",
+    "gram": "224131.114239675",
+    "source": "DeDust"
+   },
+   {
+    "dex": "STON.fi",
+    "pool": "0:4e7714a51a18f18d5615c22e9b947c5f4b5b56b0e5deb0cac0d67a67ba259e38",
+    "jetton": "5.577212",
+    "gram": "5.449510707",
+    "source": "STON.fi"
+   },
+   {
+    "dex": "STON.fi",
+    "pool": "0:f08f67abdf65d26aa8562d4418c235b353a6fd24108ba1b605d1cc49885469d0",
+    "jetton": "1.483141",
+    "gram": "1.451074971",
+    "source": "STON.fi"
+   },
+   {
+    "dex": "STON.fi",
+    "pool": "0:8ac335ed909f946dc42accdf9591402a4dfe6db98c2be5758df375f483ffc9ac",
+    "jetton": "0.62704",
+    "gram": "0.611820392",
+    "source": "STON.fi"
+   },
+   {
+    "dex": "STON.fi",
+    "pool": "0:b5f2bceac459d538dbbd612931c6e917a7ec78609ed72f278af91c6ac66797a9",
+    "jetton": "0.098609",
+    "gram": "0.096505975",
+    "source": "STON.fi"
+   }
+  ],
+  "curve": null,
+  "labels": {
+   "stonfi": {
+    "source": "STON.fi",
+    "listed": true,
+    "tags": [
+     "asset:popular"
+    ],
+    "risk": [],
+    "error": null
+   },
+   "dedust": {
+    "source": "DeDust",
+    "listed": false,
+    "risk_score": null,
+    "error": null
+   }
+  },
+  "sell_check": {
+   "source": "STON.fi",
+   "units": 22475773595,
+   "ask_units": 21511068538281,
+   "error": null
+  },
+  "signals": [],
+  "checks": [
+   "список проверенных жетонов Tonkeeper (ton-assets): есть",
+   "мастер жетона и админ (Toncenter)",
+   "держатели (Toncenter)",
+   "пулы STON.fi и DeDust (API бирж)",
+   "метки STON.fi и оценка риска DeDust (мнение бирж)",
+   "проверка продажи: расчёт обмена STON.fi, без отправки транзакции"
+  ],
+  "untrusted": {
+   "name": {
+    "text": "Tether USD",
+    "flags": []
+   },
+   "symbol": {
+    "text": "USD₮",
+    "flags": []
+   },
+   "description": {
+    "text": "Tether Token for Tether USD",
+    "flags": []
+   }
+  },
+  "errors": [],
+  "roles": {
+   "кошелёк": [
+    "0:23fa979918f1fe702db9100bf843e87c7015eccd39a4721e9b6bac170bc04ce3",
+    "0:aff83b4b03bdc45352cee2e228d24155071a9409c2d8bdeb1f6a7f7383dfa2a3",
+    "0:8afbcb163358eb20be1ae9b610a2938038d84a1087e7f49cccbf8046f59c859f",
+    "0:f8b8635d0786b77f9da660e65fd31d670a675dd4302facba692f46b571eb5360",
+    "0:9650baefe1a7d54893516da54ee8b709a118ac76715aba39c1429b4a497047d1",
+    "0:8c397c43f9ff0b49659b5d0a302b1a93af7ccc63e5f5c0c4f25a9dc1f8b47ab3",
+    "0:852443f8599fe6a5da34fe43049ac4e0beb3071bb2bfb56635ea9421287c283a",
+    "0:6c53cd87cc0d33486db42c1c7fc03dfaeb2f7b815afc368ab1aee567edda3f72",
+    "0:c8b0596f090b2415fe55ef2e0785f1c576992bfde436aeac75efcec3ab1f0fac",
+    "0:408da3b28b6c065a593e10391269baaa9c5f8caebc0c69d9f0aabbab2a99256b",
+    "0:6a5a76a1538cf9596590ec3708470649c342624bf92e63a6a7a15254ededa904",
+    "0:c8bf49921e75f113a0bf0932195d192b89c189c2950d8393d753705a656d6716",
+    "0:d8e3e2ad5716b0654fd5bdaeca4ce865871f07a348c8d1a87279b613e58b8991",
+    "0:422ed218e151fe84a9fc33f8d9087a2aa45e8b0e5c7acc856caff9ab5eafc744",
+    "0:d04805962910549b456752b9f2fbd362fdd7a86e2b34682e97a44b5a971c65fd",
+    "0:9a94dcafe7ba1beca2b5afb9ec55a638562bd9bbbd7645396a8846007dfa0cde"
+   ]
+  }
+ }
+}

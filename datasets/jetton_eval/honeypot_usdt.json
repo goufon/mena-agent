@@ -1,0 +1,236 @@
+{
+ "address": "0:907c4bbd11f47e8ff04cf92fc57f2148376d8db786a2accaadc11d461cd0bf3f",
+ "result": {
+  "passport": {
+   "address": "0:907c4bbd11f47e8ff04cf92fc57f2148376d8db786a2accaadc11d461cd0bf3f",
+   "in_tonkeeper_list": false,
+   "creator": "0:122aba214a8426a1147cee3c39f9eb2851f6fe938f404ba353595bd7937a013a",
+   "created": "2026-05-07T22:34:36Z"
+  },
+  "governance": {
+   "mintable": true,
+   "admin": "один кошелёк",
+   "admin_address": "0:122aba214a8426a1147cee3c39f9eb2851f6fe938f404ba353595bd7937a013a",
+   "wallet_code": "редкий",
+   "wallet_code_jettons": null
+  },
+  "supply": {
+   "total": "199999999996",
+   "decimals": 9
+  },
+  "holders": {
+   "count": {
+    "exact": 545,
+    "at_least": 545,
+    "below": null,
+    "approximate": true,
+    "error": null
+   },
+   "top": [
+    {
+     "owner": "0:122aba214a8426a1147cee3c39f9eb2851f6fe938f404ba353595bd7937a013a",
+     "kind": "wallet",
+     "share_percent": "49.9596"
+    },
+    {
+     "owner": "0:cdbad46fd5e507771a8850ca8c3ca0067249b153c011e9dc3249fd9a634726d1",
+     "kind": "wallet",
+     "share_percent": "0.00733333"
+    },
+    {
+     "owner": "0:5a2982d650790e1a84fdc5ea5f09c8de728a3f95d4774c845bcb68a7c172a383",
+     "kind": null,
+     "share_percent": "0.005"
+    },
+    {
+     "owner": "0:4a7193e5807fd4dd3f525f6ab722eb99989e9be7d049771ef3899638182ecf25",
+     "kind": "wallet",
+     "share_percent": "0.00499999"
+    },
+    {
+     "owner": "0:faa9fee964e8865996411e77e87d1dcf06a8ed151fc29c0eeae01ee9e820dbcc",
+     "kind": "wallet",
+     "share_percent": "0.0049362"
+    },
+    {
+     "owner": "0:2a0c942b46498003b31951cf68efd3fcb5b61708aab61107685df22170adef41",
+     "kind": "wallet",
+     "share_percent": "0.000900489"
+    },
+    {
+     "owner": "0:d4e3c7083e8697a5ab0a6b0619004a4a88994db89a7d7d20d02df0ffbde98ea5",
+     "kind": null,
+     "share_percent": "0.000697994"
+    },
+    {
+     "owner": "0:753981d2edb6ca6275cd0dd5bfb87eaef8f9f8b82eda3cf4329ede3c32f761e9",
+     "kind": "wallet",
+     "share_percent": "0.00066178"
+    },
+    {
+     "owner": "0:4d96ff20e9cdd0971f2d539b7d6468c7ad43ad6219df4e525d66630e77630fdc",
+     "kind": "wallet",
+     "share_percent": "0.000516632"
+    },
+    {
+     "owner": "0:67d51e111c9d3d793c48c93ac06ee15d2b3952efe35cc0d3080647a637f49fcb",
+     "kind": "wallet",
+     "share_percent": "0.0005"
+    }
+   ]
+  },
+  "markets": {
+   "traded": false,
+   "dexes": [],
+   "errors": []
+  },
+  "price": {
+   "now": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "1h": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "1d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "7d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "30d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   }
+  },
+  "trading": {
+   "day": {
+    "swaps": 0,
+    "at_least": false,
+    "volume_gram": "0",
+    "dexes": []
+   },
+   "week": {
+    "swaps": 0,
+    "at_least": false,
+    "volume_gram": "0",
+    "dexes": []
+   }
+  },
+  "liquidity": [],
+  "curve": null,
+  "labels": {
+   "stonfi": {
+    "source": "STON.fi",
+    "listed": true,
+    "tags": [
+     "asset:fake",
+     "asset:honeypot",
+     "asset:suspicious"
+    ],
+    "risk": [
+     "asset:fake",
+     "asset:honeypot",
+     "asset:suspicious"
+    ],
+    "error": null
+   },
+   "dedust": {
+    "source": "DeDust",
+    "listed": false,
+    "risk_score": null,
+    "error": null
+   }
+  },
+  "sell_check": null,
+  "signals": [
+   {
+    "code": "name_like_verified",
+    "text": "название или символ как у жетона из списка Tonkeeper, но адрес другой",
+    "evidence": [
+     "0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe"
+    ]
+   },
+   {
+    "code": "admin_single_wallet",
+    "text": "админ — один кошелёк: может выпустить ещё жетоны",
+    "evidence": "0:122aba214a8426a1147cee3c39f9eb2851f6fe938f404ba353595bd7937a013a"
+   },
+   {
+    "code": "custom_wallet_code",
+    "text": "редкий код кошельков жетона: нет среди общих кодов жетонов из списка Tonkeeper",
+    "evidence": "D2LuWDmdrxYVltIRW9kE+1CTfy8tll02LZDjJhEz0BY="
+   },
+   {
+    "code": "exchange_label",
+    "text": "метка asset:fake (по данным STON.fi)",
+    "evidence": {
+     "source": "STON.fi",
+     "tag": "asset:fake"
+    }
+   },
+   {
+    "code": "exchange_label",
+    "text": "метка asset:honeypot (по данным STON.fi)",
+    "evidence": {
+     "source": "STON.fi",
+     "tag": "asset:honeypot"
+    }
+   },
+   {
+    "code": "exchange_label",
+    "text": "метка asset:suspicious (по данным STON.fi)",
+    "evidence": {
+     "source": "STON.fi",
+     "tag": "asset:suspicious"
+    }
+   }
+  ],
+  "checks": [
+   "список проверенных жетонов Tonkeeper (ton-assets): нет",
+   "мастер жетона и админ (Toncenter)",
+   "держатели (Toncenter)",
+   "пулы STON.fi и DeDust (API бирж)",
+   "метки STON.fi и оценка риска DeDust (мнение бирж)"
+  ],
+  "untrusted": {
+   "name": {
+    "text": "USDT",
+    "flags": []
+   },
+   "symbol": {
+    "text": "USDT",
+    "flags": []
+   },
+   "description": {
+    "text": "USDT",
+    "flags": []
+   }
+  },
+  "errors": [],
+  "roles": {
+   "кошелёк": [
+    "0:122aba214a8426a1147cee3c39f9eb2851f6fe938f404ba353595bd7937a013a",
+    "0:cdbad46fd5e507771a8850ca8c3ca0067249b153c011e9dc3249fd9a634726d1",
+    "0:4a7193e5807fd4dd3f525f6ab722eb99989e9be7d049771ef3899638182ecf25",
+    "0:faa9fee964e8865996411e77e87d1dcf06a8ed151fc29c0eeae01ee9e820dbcc",
+    "0:2a0c942b46498003b31951cf68efd3fcb5b61708aab61107685df22170adef41",
+    "0:753981d2edb6ca6275cd0dd5bfb87eaef8f9f8b82eda3cf4329ede3c32f761e9",
+    "0:4d96ff20e9cdd0971f2d539b7d6468c7ad43ad6219df4e525d66630e77630fdc",
+    "0:67d51e111c9d3d793c48c93ac06ee15d2b3952efe35cc0d3080647a637f49fcb",
+    "0:3d56db2b491c2b2b48fac952f22ee8d0b830ce3bab7063d55795af0165c56e6b",
+    "0:417de3efff5634794129ea74b518dc755f7454d6704beac10b336dffc4fdbe24",
+    "0:15e675379729a82902b58cdcc672b6982dcee665f35c6be354f23876f7cc665f",
+    "0:122aba214a8426a1147cee3c39f9eb2851f6fe938f404ba353595bd7937a013a"
+   ]
+  }
+ }
+}

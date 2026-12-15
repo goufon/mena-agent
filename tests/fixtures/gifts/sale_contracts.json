@@ -1,0 +1,358 @@
+[
+ {
+  "address": "0:352990514A64ECAF857EE63E4945F8BBC0CDC26FA944F768DAC278FB09F812F8",
+  "version": "v4r1",
+  "code_hash": "a5WmQYucnSNZBF0edVm41UmuDlBvJMqrWPowyPsf64Y=",
+  "data_boc": "te6ccgEBAgEAyAABq0AFhO5hst/wg3EW0Py1B42TlkvL6cBf1qFBsb/KXWpD4YgApfEf8iAG6WxTpO0zKASj0+OED4h1ntnXzZ2+WXgv66LAYQDI/kAAAAAAAAAAAAAAAAAIAQDZgBfc9Hr3GA3yqkBlhxAUrU6W4FWxZEnoV/Y1g4Z3rjIQEAGjzoHbTRRoY/UHgXHG0wCBUXUaydXBk5lgl3tDEm/AsAAAAACAAorR4NnShwJw3opSGwf4hZaGkUkmBYfwVgrcSGl56jZNKu11cA==",
+  "get_method": "get_fix_price_data_v4",
+  "stack": [
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x69576bab"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ALCdzDZb/hBuItoflqDxsnLJeX04C/rUKDY3+UutSHwxD3vKm+"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ACitHg2dKHAnDeilIbB/iFloaRSSYFh/BWCtxIaXnqNlB+bM9Z"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AKXxH/IgBulsU6TtMygEo9PjhA+IdZ7Z182dvll4L+ujAFDFXq"
+   },
+   {
+    "type": "num",
+    "value": "0x3080647f200"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AX3PR69xgN8qpAZYcQFK1OluBVsWRJ6Ff2NYOGd64yEBCgC23m"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ANHnQO2mijQx+oPAuONpgECouo1k6uDJzLBLvaGJN+BZCGu2d+"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "list",
+    "value": []
+   }
+  ],
+  "exit_code": 0
+ },
+ {
+  "address": "0:214A59BEBA5230FD9200F3AF733943A9E9CC340EE9AA78BF9040900592756CBA",
+  "version": "v4r1",
+  "code_hash": "a5WmQYucnSNZBF0edVm41UmuDlBvJMqrWPowyPsf64Y=",
+  "data_boc": "te6ccgECAwEAAQ0AAp9ABYTuYbLf8INxFtD8tQeNk5ZLy+nAX9ahQbG/yl1qQ+GIANA3LVhXugtYsHkxIDyjzn3wpsQIcffRjA7iTavoCH2sAAAAAAAAAAAAAAAAGAECANmAAuaQfwFXbtJT0xiqq9qnQUlJu0nG9FRSleWOkE21Fs8QAaPOgdtNFGhj9QeBccbTAIFRdRrJ1cGTmWCXe0MSb8CwAAAAAIALVjILpkLR2RMcikk67wnBcGZuYqnTYjR17OX7W6MECI0h5nOwAI+gEUFahNC0LPz6DcZk0N02qxGyYcQCr0i0GLFWgUKJJKeIX14QAQAsROplLUCShZxn2kTkyjrdZWWw4ol9ZAosUb+zcNiHf6A=",
+  "get_method": "get_fix_price_data_v4",
+  "stack": [
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x690f339d"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ALCdzDZb/hBuItoflqDxsnLJeX04C/rUKDY3+UutSHwxD3vKm+"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ALVjILpkLR2RMcikk67wnBcGZuYqnTYjR17OX7W6MECJD7RFma"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ANA3LVhXugtYsHkxIDyjzn3wpsQIcffRjA7iTavoCH2tCB4Z1X"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AC5pB/AVdu0lPTGKqr2qdBSUm7Scb0VFKV5Y6QTbUWzxCqea9S"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ANHnQO2mijQx+oPAuONpgECouo1k6uDJzLBLvaGJN+BZCGu2d+"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEASgAAj6ARQVqE0LQs/PoNxmTQ3TarEbJhxAKvSLQYsVaBQokkp4hfXhABACxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id/oKHnT1Y="
+   }
+  ],
+  "exit_code": 0
+ },
+ {
+  "address": "0:2B01FF603FDA3812C90740ADCD68E0AD920DB2135AA35437C4D792A2BBDE927A",
+  "version": "v4r1",
+  "code_hash": "a5WmQYucnSNZBF0edVm41UmuDlBvJMqrWPowyPsf64Y=",
+  "data_boc": "te6ccgEBAgEAyAABq0AFhO5hst/wg3EW0Py1B42TlkvL6cBf1qFBsb/KXWpD4YgBbD53ZMX60jt1/L1+ntHxm7/bs4NuJr1wySCx/b2SrkzAzwP600AAAAAAAAAAAAAAAAAIAQDZgBfc9Hr3GA3yqkBlhxAUrU6W4FWxZEnoV/Y1g4Z3rjIQEAGjzoHbTRRoY/UHgXHG0wCBUXUaydXBk5lgl3tDEm/AsAAAAACAEAOhkSLF0admj1GZG2Vd6lQVtxKMPO47Mtr+wNRR2keNIbkL8A==",
+  "get_method": "get_fix_price_data_v4",
+  "stack": [
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x690dc85f"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ALCdzDZb/hBuItoflqDxsnLJeX04C/rUKDY3+UutSHwxD3vKm+"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AQA6GRIsXRp2aPUZkbZV3qVBW3Eow87jsy2v7A1FHaR5DTRixV"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AWw+d2TF+tI7dfy9fp7R8Zu/27ODbia9cMkgsf29kq5NCv0gOl"
+   },
+   {
+    "type": "num",
+    "value": "0x6781fd69a00"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AX3PR69xgN8qpAZYcQFK1OluBVsWRJ6Ff2NYOGd64yEBCgC23m"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ANHnQO2mijQx+oPAuONpgECouo1k6uDJzLBLvaGJN+BZCGu2d+"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "list",
+    "value": []
+   }
+  ],
+  "exit_code": 0
+ },
+ {
+  "address": "0:8E1E2DF581631E940DB2028B2633E5EF78AA54356FFF1568BBB12B452E4C7127",
+  "version": "v3r3",
+  "code_hash": "JCIfpXHlQuBVx3vt/b9SfHr0YM/cfzRMRQeHtM+h600=",
+  "data_boc": "te6ccgEBAgEAxAAB9TReHdHABYTuYbLf8INxFtD8tQeNk5ZLy+nAX9ahQbG/yl1qQ+GIAZiMvlrqmZ/Gfme1AH6iOGTQBgiYcXu/1PR21qUHpVtFAB4FJV5X2pUG4PaTbmaDgVOiSTY9S+V+R4gylcQ+ey3WWAkYTnKgAAAAAAAAAAAAAAAAAgEAh4AX3PR69xgN8qpAZYcQFK1OluBVsWRJ6Ff2NYOGd64yEAEAGjzoHbTRRoY/UHgXHG0wCBUXUaydXBk5lgl3tDEm/AsC",
+  "get_method": "get_sale_data",
+  "stack": [
+   {
+    "type": "num",
+    "value": "0x46495850"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x68bc3ba3"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ALCdzDZb/hBuItoflqDxsnLJeX04C/rUKDY3+UutSHwxD3vKm+"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AZiMvlrqmZ/Gfme1AH6iOGTQBgiYcXu/1PR21qUHpVtFD1vZnT"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4APApKvK+1Kg3B7SbczQcCp0SSbHqXyvyPEGUriHz2W6zBoQZJ/"
+   },
+   {
+    "type": "num",
+    "value": "0x246139ca800"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AX3PR69xgN8qpAZYcQFK1OluBVsWRJ6Ff2NYOGd64yEBCgC23m"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ANHnQO2mijQx+oPAuONpgECouo1k6uDJzLBLvaGJN+BZCGu2d+"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   }
+  ],
+  "exit_code": 0
+ },
+ {
+  "address": "0:9CDDF899844DE6642982EB29B9DF35B544424B779C8A38CDF31C7C12DD21EDDC",
+  "version": "v3r3",
+  "code_hash": "JCIfpXHlQuBVx3vt/b9SfHr0YM/cfzRMRQeHtM+h600=",
+  "data_boc": "te6ccgEBAgEAxAAB9TQoeSXABYTuYbLf8INxFtD8tQeNk5ZLy+nAX9ahQbG/yl1qQ+GIAAh3w+Re7sqh6nW6IpbdzOhn2shXc+ZUjwgGK9P4WWz5ACR2Ak3KmqSs4AdQ96UcrIaNwQKqvXD3VkRHbNnzkuROGAV0+95gAAAAAAAAAAAAAAAAAgEAh4AX3PR69xgN8qpAZYcQFK1OluBVsWRJ6Ff2NYOGd64yEAEAGjzoHbTRRoY/UHgXHG0wCBUXUaydXBk5lgl3tDEm/AsC",
+  "get_method": "get_sale_data",
+  "stack": [
+   {
+    "type": "num",
+    "value": "0x46495850"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x6850f24b"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ALCdzDZb/hBuItoflqDxsnLJeX04C/rUKDY3+UutSHwxD3vKm+"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AAh3w+Re7sqh6nW6IpbdzOhn2shXc+ZUjwgGK9P4WWz5BuCK1x"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ASOwEm5U1SVnADqHvSjlZDRuCBVV64e6siI7Zs+clyJxDiZOx8"
+   },
+   {
+    "type": "num",
+    "value": "0x15d3ef79800"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AX3PR69xgN8qpAZYcQFK1OluBVsWRJ6Ff2NYOGd64yEBCgC23m"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ANHnQO2mijQx+oPAuONpgECouo1k6uDJzLBLvaGJN+BZCGu2d+"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   }
+  ],
+  "exit_code": 0
+ },
+ {
+  "address": "0:97593DDE927A7BC67BC5EB9D826D5964661ABA71C89A4E594685A9F1A22B5427",
+  "version": "v4r1",
+  "code_hash": "a5WmQYucnSNZBF0edVm41UmuDlBvJMqrWPowyPsf64Y=",
+  "data_boc": "te6ccgECAwEAAQ4AAp9ABYTuYbLf8INxFtD8tQeNk5ZLy+nAX9ahQbG/yl1qQ+GIAHY7YJgnZdzQxoPZ4sRmhNv5s1CfwmzYBVuL7fJxcC4KAAAAAAAAAAAAAAAAGAECANmAAuaQfwFXbtJT0xiqq9qnQUlJu0nG9FRSleWOkE21Fs8QAaPOgdtNFGhj9QeBccbTAIFRdRrJ1cGTmWCXe0MSb8CwB9AAAIAFaBOQNqCz3l5Xh3jY1k5YvjjI35DPAqI/IcjS+V98dA0x57oQAJGgGybJODP8Pq3TxnbrAv770TcEFCuPJLyWsBQi/83BgpaqF0h26AEALETqZS1AkoWcZ9pE5Mo63WVlsOKJfWQKLFG/s3DYh3+g",
+  "get_method": "get_fix_price_data_v4",
+  "stack": [
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x698f3dd0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ALCdzDZb/hBuItoflqDxsnLJeX04C/rUKDY3+UutSHwxD3vKm+"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AFaBOQNqCz3l5Xh3jY1k5YvjjI35DPAqI/IcjS+V98dBCFgnH2"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AHY7YJgnZdzQxoPZ4sRmhNv5s1CfwmzYBVuL7fJxcC4LDlMYF4"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4AC5pB/AVdu0lPTGKqr2qdBSUm7Scb0VFKV5Y6QTbUWzxCqea9S"
+   },
+   {
+    "type": "num",
+    "value": "0x3e8"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ANHnQO2mijQx+oPAuONpgECouo1k6uDJzLBLvaGJN+BZCGu2d+"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEASwAAkaAbJsk4M/w+rdPGdusC/vvRNwQUK48kvJawFCL/zcGClqoXSHboAQAsROplLUCShZxn2kTkyjrdZWWw4ol9ZAosUb+zcNiHf6CpnyS/"
+   }
+  ],
+  "exit_code": 0
+ }
+]

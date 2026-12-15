@@ -1,0 +1,183 @@
+{
+ "arguments": {
+  "collections": [
+   "Durov's Cap"
+  ],
+  "backdrop": "чёрный"
+ },
+ "result": {
+  "collections": [
+   "Durov’s Caps"
+  ],
+  "wanted": {
+   "backdrop": "Black"
+  },
+  "order": "cheapest",
+  "page": 1,
+  "shown": [
+   {
+    "kind": "page",
+    "address": "0:b77c37fad523c024bcf26dfebd4133684c4832760b0457185030130ceb49abb9",
+    "number": 1530,
+    "collection": "Durov’s Caps",
+    "owner": "0:f36918352034e3f37f47d2d373f8ed0d5a58373aa8fe2780d15dcc47ec2008c1",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #1530",
+      "flags": []
+     },
+     "model": {
+      "text": "Macintosh",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Top Hat",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "2500"
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:2d56fc79d701f0d673af965fedad5399533dfc689b73e7762400a92f8eef4613",
+    "number": 1129,
+    "collection": "Durov’s Caps",
+    "owner": "0:8bc91c1bbe91fa55ae582712bcaafa88d92f7dc8326b6c1878e485022ecc4f0c",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #1129",
+      "flags": []
+     },
+     "model": {
+      "text": "Sepium",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Inguz Rune",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "2555"
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:3a426a9e91fd99bae3eb12c1453a189c849fbab393a90057751ddd3fd239584e",
+    "number": 2758,
+    "collection": "Durov’s Caps",
+    "owner": "0:8bc91c1bbe91fa55ae582712bcaafa88d92f7dc8326b6c1878e485022ecc4f0c",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #2758",
+      "flags": []
+     },
+     "model": {
+      "text": "Sepium",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Totem Bear",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "2555"
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:a717815e6d16161f539a1c1ab5a18d8f323e44f267d7a7cb35554cae0be49d28",
+    "number": 2165,
+    "collection": "Durov’s Caps",
+    "owner": "0:00b1b56ef2ed27038acc61bb4fb71c05570daeb0e02ab128d9877dcdfdf0784a",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #2165",
+      "flags": []
+     },
+     "model": {
+      "text": "Sea Sunset",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "High Heels",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "2888"
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:a005c93df3848c51a4d82df6ca56d926c21094110bc9588edc82ed057362e821",
+    "number": 4704,
+    "collection": "Durov’s Caps",
+    "owner": "0:179eba938d7476bb62fe7be00c913b4b06595be18f79556ee211a14c9890397a",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #4704",
+      "flags": []
+     },
+     "model": {
+      "text": "Toxic Guy",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Ring",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "2971"
+    }
+   }
+  ],
+  "total": 76,
+  "on_sale_total": 17,
+  "price_hidden": 4,
+  "no_state": 0,
+  "too_many_for_order": null,
+  "history_limit": 20,
+  "traits_as_of": "2026-11-16T22:36:47Z",
+  "other_orders": [
+   "recent",
+   "on_sale",
+   "not_on_sale"
+  ],
+  "not_visible": [
+   "подарки, которые не выведены из Telegram в блокчейн",
+   "продажи и цены внутри Telegram: там подарок может стоить иначе",
+   "цены на площадках, которые держат подарок у себя без открытого контракта продажи"
+  ],
+  "errors": []
+ }
+}

@@ -1,0 +1,33 @@
+{
+  "_about": "Шлюзы подарков Telegram: служебные адреса площадок, через которые подарок выводят из Telegram в блокчейн или заводят обратно. Возврат NFT через шлюз — факт «уходил в Telegram и вернулся», не сигнал риска (ADR-0070). Источник — открытый список Tonkeeper github.com/tonkeeper/ton-assets, accounts.json (2026-11-10); утверждён владельцем 2026-11-10 целиком.",
+  "gateways": [
+    {
+      "address": "0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07",
+      "user_friendly": "EQAVgTYjmtsV3VnfkMZB-e_TEs_rhmTyGPTD5fzp2V5sBwm6",
+      "name": "Fragment Gift Minter",
+      "confirmed": true,
+      "source": "ton-assets accounts.json; в наших данных: NFT 0:7c7cc46b, 2026-10-29 — ввод в Telegram (комментарий Ref#…) и вывод через 3 минуты"
+    },
+    {
+      "address": "0:c708deda737561ae355fca014b23a274d47278da0832cd542f94d2dddbe1de96",
+      "user_friendly": "UQDHCN7ac3VhrjVfygFLI6J01HJ42ggyzVQvlNLd2-HeliqS",
+      "name": "Getgems Gift Minter",
+      "confirmed": true,
+      "source": "ton-assets accounts.json; в наших данных не встречался"
+    },
+    {
+      "address": "0:3b06ded9a845f2a6a92c151fa511d03fa01d317fa78f9bd1fb68169c257083a1",
+      "user_friendly": "EQA7Bt7ZqEXypqksFR-lEdA_oB0xf6ePm9H7aBacJXCDoW9u",
+      "name": "Marketapp Gift Minter",
+      "confirmed": true,
+      "source": "ton-assets accounts.json; в наших данных не встречался"
+    },
+    {
+      "address": "0:e58d0685ac8e90a05c34bef9fa18375bb7ea090b7834197061a2cfaf4b6aa0e4",
+      "user_friendly": "EQDljQaFrI6QoFw0vvn6GDdbt-oJC3g0GXBhos-vS2qg5HZk",
+      "name": "Marketapp Gift Sender",
+      "confirmed": true,
+      "source": "ton-assets accounts.json; в наших данных не встречался"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+ "_note": "POST /runGetMethod 68631 on stonks jetton (masters.json key a): exit_code 11, layout not confirmed",
+ "_date": "2026-11-19",
+ "response": {
+  "gas_used": 570,
+  "exit_code": 11,
+  "stack": [
+   {
+    "type": "num",
+    "value": "0x10c17"
+   }
+  ]
+ }
+}

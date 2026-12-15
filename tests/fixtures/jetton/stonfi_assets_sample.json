@@ -1,0 +1,175 @@
+{
+ "_note": "20-ish assets cut from GET https://api.ston.fi/v1/assets (19.5 MB)",
+ "_date": "2026-11-19",
+ "response": {
+  "asset_list": [
+   {
+    "contract_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "symbol": "GRAM",
+    "display_name": "Gram",
+    "priority": 95,
+    "image_url": "https://asset.ston.fi/img/EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c/7e9ffa3a3fc433184f7f2dd80b2bb9bfb4371f9d505f33cae81a41b5e0a50107",
+    "decimals": 9,
+    "kind": "Ton",
+    "deprecated": false,
+    "community": false,
+    "blacklisted": false,
+    "default_symbol": true,
+    "taxable": false,
+    "popularity_index": 2147483647,
+    "tags": [
+     "asset:default_symbol",
+     "default_symbol",
+     "asset:essential"
+    ],
+    "third_party_usd_price": "1.025",
+    "third_party_price_usd": "1.025",
+    "dex_usd_price": "1.022",
+    "dex_price_usd": "1.022"
+   },
+   {
+    "contract_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "symbol": "USD₮",
+    "display_name": "Tether USD",
+    "priority": 100,
+    "image_url": "https://asset.ston.fi/img/EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs/1a87edfee9a28b05578853952e5effb8cc30af1e0fb90043aa2ce19dce490849",
+    "decimals": 6,
+    "kind": "Jetton",
+    "deprecated": false,
+    "community": false,
+    "blacklisted": false,
+    "default_symbol": true,
+    "taxable": false,
+    "popularity_index": 13.261059491,
+    "tags": [
+     "high_liquidity",
+     "asset:essential",
+     "asset:popular",
+     "default_symbol",
+     "asset:liquidity:very_high",
+     "asset:default_symbol"
+    ],
+    "third_party_usd_price": "0.999263",
+    "third_party_price_usd": "0.999263",
+    "dex_usd_price": "0.99926800000000005",
+    "dex_price_usd": "0.99926800000000005"
+   },
+   {
+    "contract_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "symbol": "USD₮",
+    "display_name": "Tether USD",
+    "priority": 100,
+    "image_url": "https://asset.ston.fi/img/EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs/1a87edfee9a28b05578853952e5effb8cc30af1e0fb90043aa2ce19dce490849",
+    "decimals": 6,
+    "kind": "Jetton",
+    "deprecated": false,
+    "community": false,
+    "blacklisted": false,
+    "default_symbol": true,
+    "taxable": false,
+    "popularity_index": 13.261059491,
+    "tags": [
+     "high_liquidity",
+     "asset:essential",
+     "asset:popular",
+     "default_symbol",
+     "asset:liquidity:very_high",
+     "asset:default_symbol"
+    ],
+    "third_party_usd_price": "0.999263",
+    "third_party_price_usd": "0.999263",
+    "dex_usd_price": "0.99926800000000005",
+    "dex_price_usd": "0.99926800000000005"
+   },
+   {
+    "contract_address": "EQDxnpzUaBsI9cvGPjuxRM3rHGTHDp92vGTKxPodiomXdtAa",
+    "symbol": "JCAT",
+    "display_name": "Jetton Cat",
+    "priority": 0,
+    "image_url": "https://asset.ston.fi/img/EQDxnpzUaBsI9cvGPjuxRM3rHGTHDp92vGTKxPodiomXdtAa/9ce4b9aac82243706d415bfadd661b19d27f70bacf3a6995f6cb87b13155c528",
+    "decimals": 9,
+    "kind": "Jetton",
+    "deprecated": false,
+    "community": true,
+    "blacklisted": false,
+    "default_symbol": true,
+    "taxable": true,
+    "popularity_index": 2.823329181,
+    "tags": [
+     "taxable",
+     "asset:liquidity:no",
+     "default_symbol",
+     "asset:taxable",
+     "asset:default_symbol",
+     "no_liquidity"
+    ]
+   },
+   {
+    "contract_address": "EQAsJwqsomF2RaNyz4kpZtO2bvTN919D2LqK-kA2lL43v9ER",
+    "symbol": "SAMSUNGUSDT",
+    "display_name": "SAMSUNG",
+    "priority": 0,
+    "image_url": "https://asset.ston.fi/img/EQAsJwqsomF2RaNyz4kpZtO2bvTN919D2LqK-kA2lL43v9ER/60ea798c27b40a95494eee0f0f0459c0012266744ee2b83db59820b0bf945f5b",
+    "decimals": 9,
+    "kind": "Jetton",
+    "deprecated": false,
+    "community": true,
+    "blacklisted": false,
+    "default_symbol": false,
+    "taxable": false,
+    "popularity_index": 1.321623502,
+    "tags": [
+     "asset:liquidity:low",
+     "asset:suspicious",
+     "low_liquidity"
+    ],
+    "dex_usd_price": "146.41038193420727",
+    "dex_price_usd": "146.41038193420727"
+   },
+   {
+    "contract_address": "EQAi4Zk5ne5eNLukrzH3r0Qs0s56rrFP7Om_9-DKkEdzg-pw",
+    "symbol": "GRAM",
+    "display_name": "GRAM",
+    "priority": 0,
+    "image_url": "https://asset.ston.fi/img/EQAi4Zk5ne5eNLukrzH3r0Qs0s56rrFP7Om_9-DKkEdzg-pw/3a8f7a6fc175601307ce5efa672126d5ca1779ac5131674b5f9c6ec327b0b9a1",
+    "decimals": 9,
+    "kind": "Jetton",
+    "deprecated": false,
+    "community": true,
+    "blacklisted": false,
+    "default_symbol": false,
+    "taxable": false,
+    "popularity_index": 1.064086618,
+    "tags": [
+     "asset:fake",
+     "asset:liquidity:low",
+     "low_liquidity"
+    ],
+    "dex_usd_price": "0.0000077627819095964636",
+    "dex_price_usd": "0.0000077627819095964636"
+   },
+   {
+    "contract_address": "EQCQfEu9EfR-j_BM-S_FfyFIN22Nt4airMqtwR1GHNC_P6pQ",
+    "symbol": "USDT",
+    "display_name": "USDT",
+    "priority": 0,
+    "image_url": "https://asset.ston.fi/img/EQCQfEu9EfR-j_BM-S_FfyFIN22Nt4airMqtwR1GHNC_P6pQ/ce191014435ed17e9573f659c7b7577ac1f4adc2d7a84f705cf1fcf79737313d",
+    "decimals": 9,
+    "kind": "Jetton",
+    "deprecated": false,
+    "community": true,
+    "blacklisted": false,
+    "default_symbol": false,
+    "taxable": false,
+    "popularity_index": 0.766667033,
+    "tags": [
+     "asset:fake",
+     "asset:liquidity:low",
+     "asset:honeypot",
+     "asset:suspicious",
+     "low_liquidity"
+    ]
+   }
+  ]
+ }
+}

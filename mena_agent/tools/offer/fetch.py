@@ -1,0 +1,593 @@
+"""Network collector for offer analysis (spec 07).
+
+Reuses the existing tools (wallet, nft_history, jetton, gifts) on one shared
+ToncenterClient and adds two small batched queries:
+- /nft/items for 100% of NFTs in the offer (ownership + collection + metadata);
+- /accountStates for the deal contract (code hash + data BOC), when deployed.
+
+Produces a plain JSON-serializable bundle; nothing here interprets the chain.
+"""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Callable
+
+import httpx
+
+from mena_agent.chain import toncenter as tc
+from mena_agent.chain.bundle_fetch import batched, raw_upper
+from mena_agent.registry import Registry
+from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
+from mena_agent.tools.gifts.fetch import fresh_states, sale_prices
+from mena_agent.tools.gifts.patterns import detect_patterns
+from mena_agent.tools.gifts.store import GiftStore
+from mena_agent.tools.jetton import get_jetton
+from mena_agent.tools.nft_history import get_nft_history
+from mena_agent.tools.wallet import get_wallets
+
+MAX_DEEP_NFTS = 5
+MAX_DEEP_JETTONS = 5
+MAX_GIFT_FLOORS = 5
+GIFT_FLOOR_SAMPLE = 200  # 4 batched /nft/items requests (50 each): fast, never refuses big collections
+NFT_BATCH = 50
+# TEP-85 SBT getter `get_authority_address` method id
+SBT_METHOD_ID = 84760
+EXIT_METHOD_NOT_FOUND = 11
+MAX_SBT_FALLBACK = 10
+
+
+def _prioritized_nfts(offer: dict) -> list[str]:
+    """Order unique NFTs so those the viewer receives are inspected deeply first."""
+    s1, s2 = offer["sides"]["side1"]["nfts"], offer["sides"]["side2"]["nfts"]
+    if offer.get("viewer") == "side1":
+        ordered = s2 + s1  # side1 receives side2's NFTs
+    elif offer.get("viewer") == "side2":
+        ordered = s1 + s2  # side2 receives side1's NFTs
+    else:
+        ordered = s1 + s2
+    return list(dict.fromkeys(ordered))
+
+
+def _unique_jettons(offer: dict) -> list[str]:
+    s1 = [j["minter"] for j in offer["sides"]["side1"]["jettons"]]
+    s2 = [j["minter"] for j in offer["sides"]["side2"]["jettons"]]
+    return list(dict.fromkeys(s1 + s2))
+
+
+def _batch_nft_items(client: ToncenterClient, addresses: list[str], errors: list[str]) -> dict[str, dict]:
+    """Batch /nft/items (50 per request) -> raw address -> normalized snapshot."""
+    out: dict[str, dict] = {}
+    for start in range(0, len(addresses), NFT_BATCH):
+        chunk = addresses[start:start + NFT_BATCH]
+        params = [("address", raw_upper(a)) for a in chunk] + [("limit", len(chunk))]
+        try:
+            answer = client.get("/nft/items", params)
+        except ToncenterError as exc:
+            errors.append(f"nft/items: {exc}")
+            continue
+        metadata = answer.get("metadata") or {}
+        for item in answer.get("nft_items") or []:
+            addr = tc.raw(item.get("address"))
+            if not addr:
+                continue
+            meta = metadata.get(item.get("address")) or metadata.get(raw_upper(addr)) or {}
+            token_info = next((t for t in (meta.get("token_info") or []) if isinstance(t, dict)), {})
+            coll = item.get("collection") or {}
+            coll_addr = tc.raw(item.get("collection_address") or coll.get("address"))
+            coll_content = coll.get("collection_content") or {}
+            content = item.get("content") or {}
+            out[addr] = {
+                "address": addr,
+                "owner": tc.raw(item.get("owner_address")),
+                "real_owner": tc.raw(item.get("real_owner")),
+                "on_sale": bool(item.get("sale_contract_address")),
+                "sale_contract": tc.raw(item.get("sale_contract_address")),
+                "collection_address": coll_addr,
+                "collection_name": coll_content.get("name"),
+                "name": token_info.get("name") or content.get("name"),
+                "description": token_info.get("description") or content.get("description"),
+                "init": item.get("init"),
+            }
+    return out
+
+
+def _batch_sbt_flags(client: ToncenterClient, addresses: list[str], errors: list[str]) -> dict[str, bool | None]:
+    """Check whether NFTs are Soulbound Tokens (TEP-85) via `get_authority_address` (method 84760).
+
+    Two-step check:
+    1. Batch /accountStates (include_boc=false): if `contract_methods` is present, check SBT_METHOD_ID.
+    2. If `contract_methods` is absent (e.g. Telegram gifts) on an active account, fallback to
+       /runGetMethod `get_authority_address` (capped at MAX_SBT_FALLBACK to bound latency):
+       exit_code == 0 -> True (SBT), exit_code == 11 -> False, anything else -> None (unknown).
+    """
+    out: dict[str, bool | None] = {}
+    need_fallback: list[str] = []
+    for start in range(0, len(addresses), NFT_BATCH):
+        chunk = addresses[start:start + NFT_BATCH]
+        params = [("address", raw_upper(a)) for a in chunk] + [("include_boc", "false")]
+        try:
+            answer = client.get("/accountStates", params)
+        except ToncenterError as exc:
+            errors.append(f"sbt accountStates: {exc}")
+            continue
+        for acc in answer.get("accounts") or []:
+            addr = tc.raw(acc.get("address"))
+            if not addr:
+                continue
+            methods = acc.get("contract_methods")
+            if isinstance(methods, list) and methods:
+                out[addr] = SBT_METHOD_ID in methods
+            elif acc.get("status") == "active":
+                need_fallback.append(addr)
+
+    for addr in need_fallback[:MAX_SBT_FALLBACK]:
+        try:
+            res = client.post("/runGetMethod", {"address": raw_upper(addr), "method": "get_authority_address", "stack": []})
+        except ToncenterError:
+            out[addr] = None
+            continue
+        exit_code = res.get("exit_code")
+        if exit_code == 0:
+            out[addr] = True
+        elif exit_code == EXIT_METHOD_NOT_FOUND:
+            out[addr] = False
+        else:
+            out[addr] = None
+    return out
+
+
+def _fetch_jetton_balances(client: ToncenterClient, offer: dict, errors: list[str]) -> dict[str, dict[str, int]]:
+    """Fetch exact jetton balances for each (side wallet, offered minter) pair."""
+    out: dict[str, dict[str, int]] = {}
+    for side_key in ("side1", "side2"):
+        side = offer["sides"][side_key]
+        wallet = side.get("wallet")
+        minters = list(dict.fromkeys(j["minter"] for j in side.get("jettons") or []))
+        if not wallet or not minters:
+            continue
+        params = (
+            [("owner_address", raw_upper(wallet))]
+            + [("jetton_address", raw_upper(m)) for m in minters]
+            + [("limit", max(len(minters), 10))]
+        )
+        try:
+            ans = client.get("/jetton/wallets", params)
+        except ToncenterError as exc:
+            errors.append(f"jetton/wallets ({side_key}): {exc}")
+            continue
+        w_map = out.setdefault(wallet, {})
+        for m in minters:
+            w_map.setdefault(m, 0)
+        for row in ans.get("jetton_wallets") or []:
+            minter = tc.raw(row.get("jetton"))
+            if minter and minter in w_map:
+                try:
+                    w_map[minter] = max(w_map[minter], int(row.get("balance") or 0))
+                except (TypeError, ValueError):
+                    pass
+    return out
+
+
+def _contract_state(client: ToncenterClient, address: str, errors: list[str]) -> dict | None:
+    try:
+        answer = client.get("/accountStates", [("address", raw_upper(address)), ("include_boc", "true")])
+    except ToncenterError as exc:
+        errors.append(f"contract accountStates: {exc}")
+        return None
+    accounts = answer.get("accounts") or []
+    if not accounts:
+        return None
+    acc = accounts[0]
+    return {
+        "address": tc.raw(acc.get("address")) or address,
+        "status": acc.get("status"),
+        "code_hash": acc.get("code_hash"),
+        "data_boc": acc.get("data_boc"),
+        "balance": acc.get("balance"),
+    }
+
+
+COLLECTION_FLOOR_SLICE = 100
+MAX_LISTING_INDEX_AGE = 86_400  # 24h: use local SQLite true-floor index when fresh, else live fallback
+
+
+def _gift_floor_from_index(
+    store: GiftStore,
+    registry: Registry,
+    nft_address: str,
+    collection_addr: str,
+    model: str | None,
+    backdrop: str | None,
+    *,
+    symbol: str | None = None,
+    number: int | None = None,
+    max_index_age_s: float = MAX_LISTING_INDEX_AGE,
+    now_ts: float | None = None,
+) -> dict | None:
+    """Instant (1ms, 0 network) multi-level true floor lookup from local SQLite `listing` index (excluding self!).
+
+    Evaluates combo `(model + backdrop)` as well as individual `model`, `backdrop`, `symbol`, and `collection`
+    floors. When no peers of the exact combo are on sale, picks the dominant (highest-floor) individual trait
+    instead of blindly falling back to model (e.g. Black backdrop 55 GRAM vs common model 8.9 GRAM)."""
+    coll = collection_addr.lower()
+    synced_at = store.listing_synced_at(coll)
+    if synced_at is None:
+        return None
+    ref_now = now_ts if now_ts is not None else time.time()
+    if max_index_age_s > 0 and (ref_now - synced_at) > max_index_age_s:
+        return None
+
+    coll_fl = store.collection_floor(coll, exclude_address=nft_address)
+    wanted = {k: v for k, v in (("model", model), ("backdrop", backdrop)) if v}
+    if not wanted:
+        return None
+
+    combo_fl = store.trait_floor(coll, model=model, backdrop=backdrop, exclude_address=nft_address)
+    if combo_fl is None:
+        return None
+
+    m_fl = store.trait_floor(coll, model=model, exclude_address=nft_address) if model else None
+    b_fl = store.trait_floor(coll, backdrop=backdrop, exclude_address=nft_address) if backdrop else None
+    s_fl = store.trait_floor(coll, symbol=symbol, exclude_address=nft_address) if symbol else None
+
+    def _trait_block(key: str, val: str, fl: dict | None) -> dict | None:
+        if fl is None:
+            return None
+        return {
+            key: val,
+            "checked": fl["checked"],
+            "total": fl["total"],
+            "sampled": False,
+            "on_sale_priced": fl["on_sale_priced"],
+            "min_nano": fl["min_nano"],
+            "median_nano": fl.get("median_nano"),
+        }
+
+    model_floor_info = _trait_block("model", model, m_fl) if model else None
+    backdrop_floor_info = _trait_block("backdrop", backdrop, b_fl) if backdrop else None
+    symbol_floor_info = _trait_block("symbol", symbol, s_fl) if symbol else None
+
+    chosen_fl = combo_fl
+    combo_peers_info: dict | None = None
+
+    if combo_fl["min_nano"] is None:
+        # No exact (model + backdrop) peers on sale: pick the strongest (highest-floor) single-trait driver!
+        candidates: list[tuple[str, str, dict]] = []
+        if model and m_fl is not None and m_fl.get("min_nano") is not None:
+            candidates.append(("model", model, m_fl))
+        if backdrop and b_fl is not None and b_fl.get("min_nano") is not None:
+            candidates.append(("backdrop", backdrop, b_fl))
+        if symbol and s_fl is not None and s_fl.get("min_nano") is not None:
+            candidates.append(("symbol", symbol, s_fl))
+        if candidates:
+            best_key, best_val, best_fl = max(candidates, key=lambda item: item[2]["min_nano"])
+            combo_peers_info = {
+                "traits": dict(wanted),
+                "checked": combo_fl["checked"],
+                "total": combo_fl["total"],
+                "on_sale_priced": combo_fl["on_sale_priced"],
+            }
+            wanted = {best_key: best_val}
+            chosen_fl = best_fl
+
+    patterns = detect_patterns(
+        number,
+        model,
+        backdrop,
+        combo_count=(combo_fl["total"] + 1) if (model and backdrop) else None,
+        collection_total=(coll_fl["total"] + 1) if coll_fl is not None else None,
+    )
+
+    entry = registry.collection(collection_addr)
+    out = {
+        "nft": nft_address,
+        "collection": entry.name if entry else collection_addr,
+        "traits": wanted,
+        "checked": chosen_fl["checked"],
+        "total": chosen_fl["total"],
+        "sampled": False,
+        "on_sale_priced": chosen_fl["on_sale_priced"],
+        "min_nano": chosen_fl["min_nano"],
+        "median_nano": chosen_fl.get("median_nano"),
+        "excludes_self": True,
+        "source": "listing_index",
+        "as_of": synced_at,
+    }
+    if combo_peers_info is not None:
+        out["combo_peers"] = combo_peers_info
+    if model_floor_info is not None:
+        out["model_floor"] = model_floor_info
+    if backdrop_floor_info is not None:
+        out["backdrop_floor"] = backdrop_floor_info
+    if symbol_floor_info is not None:
+        out["symbol_floor"] = symbol_floor_info
+    if coll_fl is not None:
+        out["collection_floor"] = coll_fl
+    if patterns:
+        out["patterns"] = patterns
+    return out
+
+
+def _collection_floor_slice(
+    client: ToncenterClient,
+    store: GiftStore,
+    registry: Registry,
+    collection_addr: str,
+    exclude_nft: str,
+    errors: list[str],
+    cache: dict[str, list[tuple[str, int]]] | None = None,
+) -> dict | None:
+    """Fast baseline floor slice of a gift collection (up to 100 items, 2 Toncenter calls, cached)."""
+    coll = collection_addr.lower()
+    excl = exclude_nft.lower()
+    if cache is not None and coll in cache:
+        entries, checked, coll_total = cache[coll]
+    else:
+        try:
+            data = client.get("/nft/items", [("collection_address", coll), ("limit", COLLECTION_FLOOR_SLICE)])
+        except ToncenterError as exc:
+            errors.append(f"срез флора коллекции: {exc}")
+            return None
+        raw_items = data.get("nft_items") or []
+        gateways = registry.gift_gateways
+        on_sale_items = []
+        for item in raw_items:
+            addr = tc.raw(item.get("address"))
+            if not addr:
+                continue
+            owner = tc.raw(item.get("owner_address"))
+            real_owner = tc.raw(item.get("real_owner"))
+            if (real_owner or owner) in gateways:
+                continue
+            on_sale = bool(item.get("on_sale"))
+            sale_c = tc.raw(item.get("sale_contract_address"))
+            if on_sale and sale_c:
+                on_sale_items.append({
+                    "address": addr,
+                    "on_sale": True,
+                    "sale_contract": sale_c,
+                    "owner": owner,
+                    "real_owner": real_owner,
+                })
+        prices, errs = sale_prices(client, on_sale_items, registry)
+        errors.extend(errs)
+        entries = [(a.lower(), p.nano) for a, p in prices.items() if not p.complete and p.nano > 0]
+        checked = len(raw_items)
+        coll_total = len(store.find([coll], {}))
+        if cache is not None:
+            cache[coll] = (entries, checked, coll_total)
+
+    peer_prices = [nano for a, nano in entries if a != excl]
+    if not checked:
+        return None
+    return {
+        "checked": checked,
+        "total": max(coll_total, checked),
+        "sampled": coll_total > checked,
+        "on_sale_priced": len(peer_prices),
+        "min_nano": min(peer_prices) if peer_prices else None,
+    }
+
+
+def _gift_floor_sample(
+    client: ToncenterClient,
+    store: GiftStore,
+    registry: Registry,
+    nft_address: str,
+    collection_addr: str,
+    sample_limit: int,
+    errors: list[str],
+    *,
+    collection_floor_cache: dict | None = None,
+) -> dict | None:
+    """Level B price guide for a Telegram gift: OTHER comparable gifts (excluding self!).
+
+    Never includes `nft_address` in its own floor (prevents circular self-valuation).
+    When `(model + backdrop)` has few/zero peers, also reports model-level floor;
+    when `collection_floor_cache` is passed, also includes a cached collection baseline slice."""
+    gift = store.get(nft_address)
+    if not gift:
+        return None
+    nft_norm = nft_address.lower()
+    coll, model, backdrop = gift["collection"], gift["model"], gift["backdrop"]
+    symbol, number = gift.get("symbol"), gift.get("number")
+    wanted = {k: v for k, v in (("model", model), ("backdrop", backdrop)) if v}
+    if not wanted:
+        return None
+
+    if client is not None:
+        store.ensure_fresh_listings(client, collection_addr.lower(), registry)
+    indexed = _gift_floor_from_index(
+        store, registry, nft_address, collection_addr, model, backdrop,
+        symbol=symbol, number=number,
+    )
+    if indexed is not None:
+        return indexed
+
+    def _peers(traits_filter: dict[str, str]) -> list[dict]:
+        return [g for g in store.find([coll], traits_filter) if g["address"].lower() != nft_norm]
+
+    def _sample(fits: list[dict]) -> tuple[list[dict], list[int], int, bool]:
+        if not fits:
+            return [], [], 0, False
+        total = len(fits)
+        sampled = total > sample_limit
+        chosen = fits[:sample_limit]
+        states, errs = fresh_states(client, [g["address"] for g in chosen])
+        errors.extend(errs)
+        gateways = registry.gift_gateways
+        gifts = [
+            {**g, **states[g["address"]]}
+            for g in chosen
+            if g["address"] in states and (states[g["address"]].get("real_owner") or states[g["address"]].get("owner")) not in gateways
+        ]
+        prices, errs = sale_prices(client, gifts, registry)
+        errors.extend(errs)
+        gram_prices = [p.nano for a, p in prices.items() if a.lower() != nft_norm and not p.complete and p.nano > 0]
+        return chosen, gram_prices, total, sampled
+
+    combo_fits = _peers(wanted)
+    chosen, gram_prices, total, sampled = _sample(combo_fits)
+    combo_peers_info: dict | None = None
+    model_floor_info: dict | None = None
+
+    if model and len(wanted) > 1:
+        model_fits = _peers({"model": model})
+        need_model = (not chosen or not gram_prices) or (total < 10 and len(model_fits) > total)
+        if need_model and len(model_fits) > total:
+            m_chosen, m_prices, m_total, m_sampled = _sample(model_fits)
+            if not gram_prices and m_chosen and (m_prices or not chosen):
+                combo_peers_info = {
+                    "traits": dict(wanted),
+                    "checked": len(chosen),
+                    "total": total,
+                    "on_sale_priced": len(gram_prices),
+                }
+                wanted = {"model": model}
+                chosen, gram_prices, total, sampled = m_chosen, m_prices, m_total, m_sampled
+            elif m_chosen:
+                model_floor_info = {
+                    "model": model,
+                    "checked": len(m_chosen),
+                    "total": m_total,
+                    "sampled": m_sampled,
+                    "on_sale_priced": len(m_prices),
+                    "min_nano": min(m_prices) if m_prices else None,
+                }
+
+    coll_floor = None
+    if collection_floor_cache is not None:
+        coll_floor = _collection_floor_slice(
+            client, store, registry, collection_addr, nft_norm, errors, cache=collection_floor_cache,
+        )
+
+    if not chosen and not coll_floor:
+        return None
+    entry = registry.collection(collection_addr)
+    out = {
+        "nft": nft_address,
+        "collection": entry.name if entry else collection_addr,
+        "traits": wanted,
+        "checked": len(chosen),
+        "total": total,
+        "sampled": sampled,
+        "on_sale_priced": len(gram_prices),
+        "min_nano": min(gram_prices) if gram_prices else None,
+        "excludes_self": True,
+        "as_of": store.synced_at(coll),
+    }
+    if combo_peers_info is not None:
+        out["combo_peers"] = combo_peers_info
+    if model_floor_info is not None:
+        out["model_floor"] = model_floor_info
+    if coll_floor is not None:
+        out["collection_floor"] = coll_floor
+    return out
+
+
+def collect(
+    client: ToncenterClient,
+    offer: dict,
+    registry: Registry,
+    *,
+    max_deep_nfts: int = MAX_DEEP_NFTS,
+    max_deep_jettons: int = MAX_DEEP_JETTONS,
+    gift_floor_sample: int = GIFT_FLOOR_SAMPLE,
+    include_gift_floors: bool = True,
+    store: GiftStore | None = None,
+    exchange: httpx.Client | None = None,
+    cache_root: Path | None = None,
+    now: int | None = None,
+    wallets_fn: Callable = get_wallets,
+    nft_fn: Callable = get_nft_history,
+    jetton_fn: Callable = get_jetton,
+) -> dict:
+    """Fetch every piece of on-chain data needed to analyze `offer`."""
+    errors: list[str] = []
+    ts = now or int(time.time())
+
+    # 1. Wallets + links between the two sides
+    side_wallets = [w for w in (offer["sides"]["side1"]["wallet"], offer["sides"]["side2"]["wallet"]) if w]
+    wallets = wallets_fn(side_wallets, response_format="detailed", client=client) if side_wallets else {
+        "wallets": [], "links": [], "paid_cycles": [], "round_trips": {}, "errors": [],
+    }
+    errors += list(wallets.get("errors") or [])
+
+    # 2. Batch check 100% of NFTs in the offer (+ TEP-85 SBT check)
+    all_nfts = _prioritized_nfts(offer)
+    nft_batch = _batch_nft_items(client, all_nfts, errors) if all_nfts else {}
+    sbt_flags = _batch_sbt_flags(client, all_nfts, errors) if all_nfts else {}
+
+    # 3. Deep history for up to `max_deep_nfts` NFTs
+    deep_nfts: dict[str, dict] = {}
+    for addr in all_nfts[:max_deep_nfts]:
+        deep_nfts[addr] = nft_fn(addr, response_format="detailed", client=client)
+
+    # 4. Jetton checks for up to `max_deep_jettons` unique minters + side jetton balances
+    all_jettons = _unique_jettons(offer)
+    jettons: dict[str, dict] = {}
+    for minter in all_jettons[:max_deep_jettons]:
+        jettons[minter] = jetton_fn(
+            minter, response_format="detailed", client=client, exchange=exchange, cache_root=cache_root, now=ts
+        )
+    jetton_balances = _fetch_jetton_balances(client, offer, errors) if all_jettons else {}
+
+    # 5. Deal contract state (when already deployed)
+    contract_state = None
+    if offer.get("contract"):
+        contract_state = _contract_state(client, offer["contract"]["address"], errors)
+
+    # 6. Level B gift price guides (optional, uses local GiftStore + Toncenter sample)
+    gift_floors: dict[str, dict] = {}
+    if include_gift_floors and all_nfts:
+        own_store = store is None
+        active_store = store
+        if active_store is None:
+            try:
+                active_store = GiftStore()
+            except Exception:
+                active_store = None
+        try:
+            if active_store is not None:
+                count = 0
+                coll_floor_cache: dict = {}
+                for addr in all_nfts:
+                    if count >= MAX_GIFT_FLOORS:
+                        break
+                    snap = nft_batch.get(addr) or {}
+                    coll_addr = snap.get("collection_address")
+                    entry = registry.collection(coll_addr)
+                    if entry and entry.gift and active_store.synced_at(coll_addr) is not None:
+                        guide = _gift_floor_sample(
+                            client, active_store, registry, addr, coll_addr, gift_floor_sample, errors,
+                            collection_floor_cache=coll_floor_cache,
+                        )
+                        if guide:
+                            gift_floors[addr] = guide
+                            count += 1
+        finally:
+            if own_store and active_store is not None:
+                active_store.close()
+
+    return {
+        "fetched_at": ts,
+        "offer": offer,
+        "wallets": wallets,
+        "nft_order": all_nfts,
+        "nft_batch": nft_batch,
+        "sbt_flags": sbt_flags,
+        "deep_nfts": deep_nfts,
+        "jetton_order": all_jettons,
+        "jettons": jettons,
+        "jetton_balances": jetton_balances,
+        "contract_state": contract_state,
+        "gift_floors": gift_floors,
+        "limits": {
+            "max_deep_nfts": max_deep_nfts,
+            "max_deep_jettons": max_deep_jettons,
+            "gift_floor_sample": gift_floor_sample,
+        },
+        "errors": errors,
+    }

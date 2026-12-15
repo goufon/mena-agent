@@ -1,0 +1,17 @@
+{
+ "arguments": {
+  "collections": [
+   "Golden Doge"
+  ],
+  "backdrop": "чёрный"
+ },
+ "result": {
+  "shown": [],
+  "total": 0,
+  "errors": [],
+  "unknown_collections": {
+   "Golden Doge": []
+  },
+  "next_step": "скажи, что такой коллекции подарков нет в реестре, предложи похожие; поиск снова не вызывай"
+ }
+}

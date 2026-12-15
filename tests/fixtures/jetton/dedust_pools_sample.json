@@ -1,0 +1,165 @@
+{
+ "_note": "pools cut from GET https://api.dedust.io/v2/pools (25 MB): USDT/GRAM pools, 2 USDT/jetton pools, first pool",
+ "_date": "2026-11-19",
+ "response": [
+  {
+   "address": "EQA-X_yo3fzzbDbJ_0bzFWKqtRuZFIRa1sJsveZJ1YpViO3r",
+   "lt": "92350987000017",
+   "totalSupply": "7748353517984",
+   "type": "volatile",
+   "tradeFee": "0.1",
+   "assets": [
+    {
+     "type": "native",
+     "metadata": {
+      "name": "Toncoin",
+      "symbol": "TON",
+      "image": "https://assets.dedust.io/images/ton.webp",
+      "decimals": 9
+     }
+    },
+    {
+     "type": "jetton",
+     "address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+     "metadata": {
+      "name": "Tether USD",
+      "symbol": "USDT",
+      "image": "https://assets.dedust.io/images/usdt.webp",
+      "decimals": 6
+     }
+    }
+   ],
+   "lastPrice": null,
+   "reserves": [
+    "224131114239675",
+    "328325558036"
+   ],
+   "stats": {
+    "fees": [
+     "0",
+     "0"
+    ],
+    "volume": [
+     "0",
+     "0"
+    ]
+   }
+  },
+  {
+   "address": "EQAARDfJOZ_vrcDVS3BGzaGMh3772H7n4KJiV3_o4gR9COO-",
+   "lt": "0",
+   "totalSupply": "0",
+   "type": "volatile",
+   "tradeFee": "0.25",
+   "assets": [
+    {
+     "type": "jetton",
+     "address": "EQBAZXA1HMmjawJ5p_I5inR9aMh_ozqGgLh4CRzwMXOnbaZP",
+     "metadata": null
+    },
+    {
+     "type": "jetton",
+     "address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+     "metadata": {
+      "name": "Tether USD",
+      "symbol": "USDT",
+      "image": "https://assets.dedust.io/images/usdt.webp",
+      "decimals": 6
+     }
+    }
+   ],
+   "lastPrice": null,
+   "reserves": [
+    "0",
+    "0"
+   ],
+   "stats": {
+    "fees": [
+     "0",
+     "0"
+    ],
+    "volume": [
+     "0",
+     "0"
+    ]
+   }
+  },
+  {
+   "address": "EQAA-kQzmG37H231nWkJPVZ5pguKjfrIqQ7rDp1NhTir6vOm",
+   "lt": "0",
+   "totalSupply": "0",
+   "type": "volatile",
+   "tradeFee": "0.25",
+   "assets": [
+    {
+     "type": "jetton",
+     "address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+     "metadata": {
+      "name": "Tether USD",
+      "symbol": "USDT",
+      "image": "https://assets.dedust.io/images/usdt.webp",
+      "decimals": 6
+     }
+    },
+    {
+     "type": "jetton",
+     "address": "EQDZFzr-Nlgz79GLrVm4hgLEDbpGusjgy9Ga4bDjB3CGg_71",
+     "metadata": null
+    }
+   ],
+   "lastPrice": null,
+   "reserves": [
+    "0",
+    "0"
+   ],
+   "stats": {
+    "fees": [
+     "0",
+     "0"
+    ],
+    "volume": [
+     "0",
+     "0"
+    ]
+   }
+  },
+  {
+   "address": "EQAAABGlCyy4Vd1Vly6ifo-7dsPq8TWRhyOEmw5b22nq5lY3",
+   "lt": "46610822000001",
+   "totalSupply": "1000",
+   "type": "volatile",
+   "tradeFee": "0.25",
+   "assets": [
+    {
+     "type": "native",
+     "metadata": {
+      "name": "Toncoin",
+      "symbol": "TON",
+      "image": "https://assets.dedust.io/images/ton.webp",
+      "decimals": 9
+     }
+    },
+    {
+     "type": "jetton",
+     "address": "EQCeukYgHmFOtvhfUdQXXyE3K2Conq2uX7zONaO-Rvk6QNxL",
+     "metadata": null
+    }
+   ],
+   "lastPrice": null,
+   "reserves": [
+    "9960001",
+    "1"
+   ],
+   "stats": {
+    "fees": [
+     "0",
+     "0"
+    ],
+    "volume": [
+     "0",
+     "0"
+    ]
+   }
+  }
+ ]
+}

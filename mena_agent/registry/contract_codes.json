@@ -1,0 +1,275 @@
+{
+  "_about": "Известные коды контрактов: хеш кода -> что это за программа. Код говорит, КАКОЙ это контракт, но не ЧЕЙ: открытый код (Getgems) используют разные площадки. Чей — решает реестр площадок (marketplaces.json). Правит только человек коммитом; новые версии предлагает scripts/contract_codes_check.py.",
+  "codes": [
+    {
+      "code_hash": "a5WmQYucnSNZBF0edVm41UmuDlBvJMqrWPowyPsf64Y=",
+      "type": "fixprice_sale",
+      "family": "Getgems (открытый код)",
+      "name": "NftFixPriceSale",
+      "version": "v4r1",
+      "published_as": "NftFixPriceSaleV4R1CodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "JCIfpXHlQuBVx3vt/b9SfHr0YM/cfzRMRQeHtM+h600=",
+      "type": "fixprice_sale",
+      "family": "Getgems (открытый код)",
+      "name": "NftFixPriceSale",
+      "version": "v3r3",
+      "published_as": "NftFixPriceSaleV3R3CodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "3rU7bFdlwebNI4v0e8XoO6WWvcwEsLhM1Qqx5HSgjzE=",
+      "type": "fixprice_sale",
+      "family": "Getgems (открытый код)",
+      "name": "NftFixPriceSale",
+      "version": "v3r2",
+      "published_as": "NftFixPriceSaleV3R2CodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "MgUN+sRPZIZrzIbyzZ4TBf6dyts5WcACI3z7CQLUQyM=",
+      "type": "fixprice_sale",
+      "family": "Getgems (открытый код)",
+      "name": "NftFixPriceSale",
+      "version": "v3",
+      "published_as": "NftFixPriceSaleV3CodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "gnj0xSM95vvtyWmvUZNEp6m//FRIVtuphqlcC8+Fcck=",
+      "type": "fixprice_sale",
+      "family": "Getgems (открытый код)",
+      "name": "NftFixPriceSale",
+      "version": "v2",
+      "published_as": "NftFixPriceSaleV2CodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "zlp4U06qps7tja/UhtB262CpsNbb+1Nnb2YmScBomVY=",
+      "type": "auction",
+      "family": "Getgems (открытый код)",
+      "name": "NftAuction",
+      "version": "v4r1",
+      "published_as": "NftAuctionV4R1CodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "G9nFo5v/t6DzQViLXdkrgTqEK/Ze8UEJOCIAzq+Pct8=",
+      "type": "auction",
+      "family": "Getgems (открытый код)",
+      "name": "NftAuction",
+      "version": "v3r2",
+      "published_as": "sources/nft-auction-v3r2/nft-auction-v3r2-code.boc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "ZmiHL6eXBUQ//UdSPo6eqfdquZ+aC1nSfej4GhwnudQ=",
+      "type": "auction",
+      "family": "Getgems (открытый код)",
+      "name": "NftAuction",
+      "version": "v2",
+      "published_as": "sources/nft-auction-v2/nft-auction-v2-code.boc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "/ACindAgW83MDT/7nKOMw8jBWexg2KpUMkCpLxBZLUA=",
+      "type": "auction",
+      "family": "Getgems (открытый код)",
+      "name": "NftAuction",
+      "version": "v1",
+      "published_as": "sources/nft-auction/nft-auction-code.boc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "eqExYd9Uaay52qta07nLFKLJdUOV5jVczbjd7WSCCSs=",
+      "type": "offer",
+      "family": "Getgems (открытый код)",
+      "name": "NftOffer",
+      "version": "v1",
+      "published_as": "NftOfferCodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "bl1mf6bvqBh8bQKe/UAVYBIy/S42wpHbw0be2rbcgCQ=",
+      "type": "offer",
+      "family": "Getgems (открытый код)",
+      "name": "NftOffer",
+      "version": "v1r3",
+      "published_as": "NftOfferV1R3CodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "ySTR8aEkjbWvsHuAfEgyGtb3LpuqUlNAWF4eNrSm2oo=",
+      "type": "offer",
+      "family": "Getgems (открытый код)",
+      "name": "NftOffer",
+      "version": "v1r3_2026",
+      "published_as": "NftOffer (2026 live Getgems Sales)",
+      "source": "живой контракт Getgems Sales EQCssIEoM87zXRhA1k4KsMkUoeOW2dV4jhT-7pCG8AkEcz6r (2026-12-10): проверено по get_offer_data и разметке data BoC (совпадает с v1r3), проверено 2026-12-11",
+      "confirmed": true
+    },
+    {
+      "code_hash": "y9c9ztW04RMjTls9obkz9qrZIFtbglCWS+56JhUH3mo=",
+      "type": "factory",
+      "family": "Getgems (открытый код)",
+      "name": "NftMarketplace",
+      "version": "v1",
+      "published_as": "NftMarketplaceCodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "annj81Xd8oyA7HAVhPumKKWClC9ZYh6To7Q9PooLdh8=",
+      "type": "factory",
+      "family": "Getgems (открытый код)",
+      "name": "Deployer",
+      "version": "v1",
+      "published_as": "sources/deployer/deployer.boc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "u29ireD+stefqzuK6/CTCvmFU99gCTsgJ/Covxab/Ow=",
+      "type": "auction",
+      "family": "Getgems (открытый код)",
+      "name": "NftAuction",
+      "version": "v3r3",
+      "published_as": "NftAuctionV3R3CodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "2pufziLofEllctIDZSWVebzO+RpyA1fMvowFLvyb4I8=",
+      "type": "fixprice_sale",
+      "family": "Getgems (открытый код)",
+      "name": "NftFixPriceSale",
+      "version": "v1",
+      "published_as": "NftFixPriceSaleCodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "ZLstRmG18twag79cu+CekqwLRgobh5pVGThvykw0i8o=",
+      "type": "collection",
+      "family": "Getgems (открытый код)",
+      "name": "NftCollection",
+      "version": "v1",
+      "published_as": "NftCollectionCodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "TJEjgoaC+m9DeXq0FzK8qJDK4Bdm4GdBACUFFuC/jUI=",
+      "type": "item",
+      "family": "Getgems (открытый код)",
+      "name": "NftItem",
+      "version": "v1",
+      "published_as": "NftItemCodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "lZ/JqGtLJDahJW7hwCpYSBpYSI35Hs3WwYbVgLAL5Ao=",
+      "type": "item",
+      "family": "Getgems (открытый код)",
+      "name": "NftSingle",
+      "version": "v1",
+      "published_as": "NftSingleCodeBoc",
+      "source": "github.com/getgems-io/nft-contracts, коммит 68cfc0cf14685fdad0e16e42e516ecf96b56e9ae (22.10.2026): хеш посчитан из опубликованного скомпилированного кода, проверен 2026-11-02",
+      "confirmed": true
+    },
+    {
+      "code_hash": "p6Jhak1jmgdsL2fnzOBCP9Khwu5VCtZRwe2hbuE7yso=",
+      "type": "telemint",
+      "family": "Fragment (Telegram / telemint)",
+      "name": "Teleitem",
+      "version": "usernames",
+      "published_as": "TelegramMessenger/telemint (Telegram Usernames)",
+      "source": "github.com/TelegramMessenger/telemint; проверено на 32 живых сделках Telegram Usernames 2026-12-10/11 (напр. EQCX_kJJFmG5JFqz-V2IGiUTyYr_BoLgtoJhmMVQ--5dJ2nP) по get_telemint_auction_state/config и разметке data BoC",
+      "confirmed": true
+    },
+    {
+      "code_hash": "WwkpkWUPvEizKIsIrMdneyLkwl1IRYxW0qF/I+gGtrQ=",
+      "type": "telemint",
+      "family": "Fragment (Telegram / telemint)",
+      "name": "Teleitem",
+      "version": "numbers",
+      "published_as": "TelegramMessenger/telemint (Anonymous Telegram Numbers)",
+      "source": "github.com/TelegramMessenger/telemint; проверено на живых Anonymous Telegram Numbers 2026-12-10/11 (напр. 0:6be366ae… и Buy Now 0:9355a106… на 4200 GRAM) по get_telemint_auction_config и разметке data BoC",
+      "confirmed": true
+    },
+    {
+      "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+      "type": "telemint",
+      "family": "Fragment (Telegram / telemint)",
+      "name": "Teleitem",
+      "version": "gifts_v1",
+      "published_as": "TelegramMessenger/telemint (Telegram Gifts v1)",
+      "source": "github.com/TelegramMessenger/telemint; проверено на живых Telegram Gifts 2026-12-10/11 (Plush Pepes 0:1ca16fc1…, 0:9d2563f6…) по op=0x370fec51 и разметке data BoC",
+      "confirmed": true
+    },
+    {
+      "code_hash": "i3EeaAlnLAM13GHR2h3MQFnJcySK9we9WGJFCF6nCzI=",
+      "type": "telemint",
+      "family": "Fragment (Telegram / telemint)",
+      "name": "Teleitem",
+      "version": "gifts_v2",
+      "published_as": "TelegramMessenger/telemint (Telegram Gifts v2)",
+      "source": "github.com/TelegramMessenger/telemint; проверено на 62 живых сделках Telegram Gifts 2026-12-10/11 (напр. 0:d7794a74…) по op=0x370fec51 и разметке data BoC",
+      "confirmed": true
+    },
+    {
+      "code_hash": "DTKSis21YPsLY45Mw0XpZIYN4ma+C74c/dkZTfCay2Q=",
+      "type": "bundle_sale",
+      "family": "Marketapp",
+      "name": "NftBundleSale",
+      "version": "v1",
+      "published_as": "Marketapp NFT Bundle Sale (get_bundle_data)",
+      "source": "дизассемблировано через Fift Disasm.fif (геттер 78535 get_bundle_data) и проверено без остатка бит на живых сделках Marketapp Deployer 2026-12-11 (проданный 0:a4cf53ac… и активный 0:018b2c68…)",
+      "confirmed": true
+    },
+    {
+      "code_hash": "Sp5KVHcQpKXty1Y2mqqzawv8FGGRRwKSPZlH8fHeXHI=",
+      "type": "nft_swap",
+      "family": "Getgems (открытый код)",
+      "name": "NftSwap",
+      "version": "v1",
+      "published_as": "sources/nft-swap.fc",
+      "source": "github.com/getgems-io/nft-contracts (sources/nft-swap.fc); проверено без остатка бит на 8 живых контрактах в сети (напр. 0:67bc40f1… и 0:649912ee…), 2026-12-11",
+      "confirmed": true
+    },
+    {
+      "code_hash": "ppHyVW0boC17x954hovjcHogw0Ux2luV3h3hTlsJ/QQ=",
+      "type": "collection_offer",
+      "family": "Getgems (открытый код)",
+      "name": "CollectionOffer",
+      "version": "v1",
+      "published_as": "Getgems Collection Offer (get_collection_offer_data)",
+      "source": "дизассемблировано через Fift Disasm.fif (геттер 79847 get_collection_offer_data) и проверено без остатка бит на 6 живых коллекционных офферах Getgems 2026-12-11 (напр. 0:9fda2c43… и 0:86fc1e51…)",
+      "confirmed": true
+    },
+    {
+      "code_hash": "8k0Y8Bj2bsonmo84WeXCgQ2xUkCsKnQpJf/2jWVCtJA=",
+      "type": "fixprice_sale",
+      "family": "Fragment (Telegram Gifts)",
+      "name": "NftFixedSale",
+      "version": "gift_v1",
+      "published_as": "Telegram Gifts fixed-price sale (op 0x474d0001 / 0x474d0002)",
+      "source": "проверено без остатка бит на 22 живых контрактах Telegram Gifts в сети 2026-12-14 (напр. EQANq3NstYbMvqWNKhGNGat-2mtWQunGlqaejUZSEfWsXoQH и EQDc_B5HDKl6yFYpIDvNpLZy0hQocO66kZy5SrjZbfcfU6I9); комиссия 2% (200 bps) уходит на казну Telegram Gifts / Fragment EQBo86B200UaGP1B4FxxtMAgVF1GsnVwZOZYJd7QxJvwLHL0, созданную Fragment Gift Minter; подтверждено владельцем 2026-12-14",
+      "confirmed": true
+    }
+  ]
+}

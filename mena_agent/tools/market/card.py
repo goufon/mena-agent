@@ -1,0 +1,111 @@
+"""Fact card for ton_market_search: printed by code above the model's answer."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from mena_agent.tools.gifts.patterns import PATTERN_RU
+
+if TYPE_CHECKING:
+    from mena_agent.agent.labels import Labels
+
+SCOPE_RU = {
+    "listings": "Листинги и аукционы",
+    "deals": "Свежие активные сделки",
+    "holders": "Активные держатели (не на продаже)",
+}
+KIND_RU = {"sale": "продажа", "auction": "аукцион", "swap": "обмен"}
+
+
+def card(result: dict, labels: Labels) -> list[str]:
+    if result.get("unknown_collection"):
+        name = result["unknown_collection"]
+        close = result.get("close_matches") or []
+        tail = f"; похожие: {', '.join(close)}" if close else ""
+        return [f"Поиск по рынку: коллекции «{name[:60]}» нет в реестре{tail} (можно передать адрес коллекции)"]
+    if "scope" not in result or "items" not in result:
+        return ["Поиск по рынку: данных нет — " + "; ".join(result.get("errors") or ["причина неизвестна"])]
+
+    scope = result["scope"]
+    state = "данные полные" if result.get("complete") else "ДАННЫЕ НЕПОЛНЫЕ"
+    coll = result.get("collection")
+    coll_txt = ""
+    if coll:
+        cname = coll.get("name") or labels.tag(coll["address"])
+        coll_txt = f" · {cname}"
+    lines = [f"Рынок TON ({SCOPE_RU.get(scope, scope)}{coll_txt}) — {state}, на {result.get('as_of') or '—'}"]
+
+    if ms := result.get("market_stats"):
+        ms_parts = [f"просмотрено {ms['scanned']}", f"активных {ms['active_found']}"]
+        if min_p := (ms.get("slice_min_price_gram") or ms.get("floor_gram")):
+            ms_parts.append(f"мин. цена в срезе {min_p} GRAM")
+        if ms.get("median_gram"):
+            ms_parts.append(f"медиана {ms['median_gram']} GRAM")
+        if ms.get("by_marketplace"):
+            bm = ms["by_marketplace"]
+            if isinstance(bm, list):
+                mp_txt = ", ".join(f"{e['marketplace']}: {e['count']}" for e in bm)
+            else:
+                mp_txt = ", ".join(f"{k}: {v}" for k, v in sorted(bm.items()))
+            ms_parts.append(f"площадки ({mp_txt})")
+        lines.append("  Сводка среза: " + "; ".join(ms_parts))
+
+    if ss := result.get("scan_summary"):
+        lines.append(
+            f"  Срез держателей: просмотрено NFT {ss['scanned_nfts']} "
+            f"(на продаже пропущено {ss['skipped_on_sale']}, в Telegram {ss['skipped_in_telegram']}); "
+            f"проверено кошельков {ss['wallets_checked']}, активных подходит {ss['active_holders_found']}"
+        )
+
+    items = result.get("items") or []
+    if not items:
+        lines.append("  Подходящих позиций не найдено.")
+    elif scope == "holders":
+        for h in items:
+            nft_parts = []
+            for n in h.get("nfts") or []:
+                tag = labels.tag(n["address"])
+                gt = n.get("gift_traits") or {}
+                extra = []
+                if gt.get("number") is not None:
+                    extra.append(f"#{gt['number']}")
+                if gt.get("model"):
+                    extra.append(gt["model"])
+                if n.get("patterns"):
+                    extra.append("[" + ", ".join(PATTERN_RU.get(p, p) for p in n["patterns"]) + "]")
+                nft_parts.append(f"{tag}" + (f" ({' '.join(extra)})" if extra else ""))
+            lines.append(
+                f"  - {labels.tag(h['wallet'])}: NFT в коллекции — {h['nfts_count']}, "
+                f"баланс {h['balance_gram']} GRAM, активен {h['active_days_ago']} дн. назад; "
+                f"примеры: {', '.join(nft_parts)}"
+            )
+    else:
+        for it in items:
+            kind = KIND_RU.get(it.get("deal_kind"), it.get("deal_kind") or "сделка")
+            mp = it.get("marketplace") or "площадка не определена"
+            parts = [f"{kind} ({mp})"]
+            if it.get("deal_kind") == "swap":
+                s1n = len(it.get("side1_nfts") or [])
+                s2n = len(it.get("side2_nfts") or [])
+                parts.append(f"обмен {s1n} NFT ↔ {s2n} NFT")
+                if it.get("price_gram") and it["price_gram"] != "0":
+                    parts.append(f"доплата {it['price_gram']} GRAM")
+            else:
+                parts.append(f"{it['price_gram']} GRAM")
+            if it.get("collections"):
+                parts.append(", ".join(it["collections"][:2]))
+            if it.get("nft"):
+                parts.append(f"NFT {labels.tag(it['nft'])}")
+            if it.get("contract") and it.get("contract") != it.get("nft"):
+                parts.append(f"контракт {labels.tag(it['contract'])}")
+            if it.get("end_time"):
+                parts.append(f"до {it['end_time'][:16]}")
+            elif it.get("expires_at"):
+                parts.append(f"истекает {it['expires_at'][:16]}")
+            lines.append("  - " + "; ".join(parts))
+
+    for s in result.get("signals") or []:
+        lines.append(f"  ⚠ {s['text']}")
+    for err in result.get("errors") or []:
+        lines.append(f"  Данные неполные: {err}")
+    return lines

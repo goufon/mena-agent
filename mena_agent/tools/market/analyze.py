@@ -1,0 +1,622 @@
+"""Pure deterministic market analyzer for ton_market_search (Stage 2, Step 2.2). No network.
+
+Decodes on-chain sale, auction, Fragment teleitem, Marketapp swap/bundle, and Getgems
+swap/collection_offer contracts using existing pure decoders, confirms marketplace
+strictly per ADR-0009 (fee_wallet / factory, never open code alone), applies price &
+activity filters, and isolates all untrusted NFT text.
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+
+from mena_agent import untrusted
+from mena_agent.chain import auction_data, fragment_data, getgems_swap_data, marketapp_data, offer_data, sale_data
+from mena_agent.chain import toncenter as tc
+from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time
+from mena_agent.detectors import roles, signals as sig
+from mena_agent.registry import Registry
+from mena_agent.tools.gifts.patterns import detect_patterns
+
+SCOPES = ("listings", "deals", "holders")
+MARKETPLACES = ("getgems", "marketapp", "fragment", "mena")
+DEAL_KINDS = ("all", "sale", "auction", "swap")
+
+
+def _gram(nano: int) -> str:
+    return fmt(Fraction(nano, 10**GRAM_DECIMALS))
+
+
+def _confirmed_marketplace(registry: Registry, fee_wallet: str | None, factory: str | None) -> str | None:
+    fw = registry.fee_wallets.get(fee_wallet) if fee_wallet else None
+    if fw and fw.confirmed:
+        return fw.marketplace
+    fac = registry.factories.get(factory) if factory else None
+    if fac and fac.confirmed:
+        return fac.marketplace
+    return None
+
+
+def _decode_contract_deal(
+    contract_addr: str,
+    state: dict | None,
+    registry: Registry,
+    *,
+    now_ts: int,
+    nft_hint: dict | None = None,
+) -> dict | None:
+    """Decode one active deal/listing/auction contract -> normalized market item, or None if inactive/unknown."""
+    if not state or state.get("status") != "active":
+        return None
+    code_hash = state.get("code_hash")
+    data_boc = state.get("data_boc")
+    if not code_hash or not data_boc:
+        return None
+
+    # 1. Marketapp P2P swap (v1 / v2)
+    escrow = registry.escrow_codes.get(code_hash)
+    if escrow and escrow.data_layout in marketapp_data.SWAP_LAYOUTS:
+        ms = marketapp_data.swap_details(data_boc, escrow.data_layout)
+        if not ms or ms.status_name != "ACTIVE":
+            return None
+        if ms.expires_at and ms.expires_at < now_ts:
+            return None
+        mp = _confirmed_marketplace(registry, ms.fee_wallet, ms.marketplace)
+        surcharge_nano = (ms.side1.amount_required or ms.side2.amount_required) if not ms.is_jetton_mode else 0
+        return {
+            "deal_kind": "swap",
+            "contract": contract_addr,
+            "marketplace": mp,
+            "program": f"{escrow.name or 'Marketapp swap'} {escrow.version or ''}".strip(),
+            "price_nano": surcharge_nano,
+            "price_gram": _gram(surcharge_nano) if surcharge_nano > 0 else "0",
+            "side1_wallet": ms.side1.owner,
+            "side2_wallet": ms.side2.owner,
+            "nfts": [a for a, _ in ms.side1.nfts] + [a for a, _ in ms.side2.nfts],
+            "side1_nfts": [a for a, _ in ms.side1.nfts],
+            "side2_nfts": [a for a, _ in ms.side2.nfts],
+            "expires_at": iso_time(ms.expires_at) if ms.expires_at else None,
+            "is_jetton_mode": ms.is_jetton_mode,
+        }
+
+    cc = registry.contract_codes.get(code_hash)
+    if not cc:
+        return None
+
+    # 2. Fixed-price sale (Getgems / Marketapp open code)
+    if cc.type == "fixprice_sale" and cc.version in sale_data.VERSIONS:
+        sd = sale_data.details(data_boc, cc.version)
+        if not sd or sd.complete or not sd.nft or sd.nano <= 0:
+            return None
+        mp = _confirmed_marketplace(registry, sd.fee_wallet, sd.marketplace)
+        return {
+            "deal_kind": "sale",
+            "contract": contract_addr,
+            "nft": sd.nft,
+            "nfts": [sd.nft],
+            "seller": sd.owner,
+            "marketplace": mp,
+            "program": f"{cc.name} {cc.version}",
+            "price_nano": sd.nano,
+            "price_gram": _gram(sd.nano),
+        }
+
+    # 3. Auction (Getgems / Marketapp open code)
+    if cc.type == "auction" and cc.version in auction_data.VERSIONS:
+        ad = auction_data.details(data_boc, cc.version)
+        if not ad or ad.ended or ad.canceled or not ad.activated or not ad.nft:
+            return None
+        if ad.end_time and ad.end_time < now_ts:
+            return None
+        if ad.is_jetton_mode:
+            return None
+        price_nano = ad.last_bid_nano or ad.min_bid_nano
+        if price_nano <= 0:
+            return None
+        mp = _confirmed_marketplace(registry, ad.fee_wallet, ad.marketplace)
+        return {
+            "deal_kind": "auction",
+            "contract": contract_addr,
+            "nft": ad.nft,
+            "nfts": [ad.nft],
+            "seller": ad.owner,
+            "marketplace": mp,
+            "program": f"{cc.name} {cc.version}",
+            "price_nano": price_nano,
+            "price_gram": _gram(price_nano),
+            "last_bid_gram": _gram(ad.last_bid_nano) if ad.last_bid_nano else None,
+            "min_bid_gram": _gram(ad.min_bid_nano) if ad.min_bid_nano else None,
+            "max_bid_gram": _gram(ad.max_bid_nano) if ad.max_bid_nano else None,
+            "end_time": iso_time(ad.end_time) if ad.end_time else None,
+        }
+
+    # 4. Fragment teleitem (Usernames, Anonymous Numbers, Telegram Gifts)
+    if cc.type == "telemint":
+        td = fragment_data.details(data_boc)
+        if not td or not td.initialized or not td.has_auction:
+            return None
+        if td.end_time and td.end_time < now_ts:
+            return None
+        mp = "Fragment" if fragment_data.is_confirmed_fragment(td, registry) else None
+        if td.is_buy_now:
+            price_nano = td.max_bid_nano
+            if price_nano <= 0:
+                return None
+            return {
+                "deal_kind": "sale",
+                "contract": contract_addr,
+                "nft": contract_addr,
+                "nfts": [contract_addr],
+                "seller": td.owner,
+                "marketplace": mp,
+                "program": "Fragment Buy Now (teleitem)",
+                "price_nano": price_nano,
+                "price_gram": _gram(price_nano),
+                "end_time": iso_time(td.end_time) if td.end_time else None,
+            }
+        price_nano = td.last_bid_nano or td.min_bid_nano
+        if price_nano <= 0:
+            return None
+        return {
+            "deal_kind": "auction",
+            "contract": contract_addr,
+            "nft": contract_addr,
+            "nfts": [contract_addr],
+            "seller": td.owner,
+            "marketplace": mp,
+            "program": "Fragment Auction (teleitem)",
+            "price_nano": price_nano,
+            "price_gram": _gram(price_nano),
+            "last_bid_gram": _gram(td.last_bid_nano) if td.last_bid_nano else None,
+            "min_bid_gram": _gram(td.min_bid_nano) if td.min_bid_nano else None,
+            "max_bid_gram": _gram(td.max_bid_nano) if td.max_bid_nano else None,
+            "end_time": iso_time(td.end_time) if td.end_time else None,
+        }
+
+    # 5. Marketapp NftBundleSale
+    if cc.type == "bundle_sale":
+        bd = marketapp_data.bundle_details(data_boc)
+        if not bd or bd.state_name != "ACTIVE" or bd.price_nano <= 0:
+            return None
+        if bd.expires_at and bd.expires_at < now_ts:
+            return None
+        mp = _confirmed_marketplace(registry, bd.fee_wallet, bd.marketplace)
+        return {
+            "deal_kind": "sale",
+            "contract": contract_addr,
+            "nfts": [a for a, _ in bd.nfts],
+            "seller": bd.owner,
+            "marketplace": mp,
+            "program": "NftBundleSale v1",
+            "price_nano": bd.price_nano,
+            "price_gram": _gram(bd.price_nano),
+            "expires_at": iso_time(bd.expires_at) if bd.expires_at else None,
+        }
+
+    # 6. Getgems NftSwap
+    if cc.type == "nft_swap":
+        gs = getgems_swap_data.swap_details(data_boc)
+        if not gs or gs.state_name != "ACTIVE":
+            return None
+        mp = _confirmed_marketplace(registry, gs.commission_gainer, gs.supervisor)
+        surcharge_nano = gs.left.surcharge_nano or gs.right.surcharge_nano
+        return {
+            "deal_kind": "swap",
+            "contract": contract_addr,
+            "marketplace": mp,
+            "program": "NftSwap v1",
+            "price_nano": surcharge_nano,
+            "price_gram": _gram(surcharge_nano) if surcharge_nano > 0 else "0",
+            "side1_wallet": gs.left.trader,
+            "side2_wallet": gs.right.trader,
+            "nfts": [a for a, _ in gs.left.nfts] + [a for a, _ in gs.right.nfts],
+            "side1_nfts": [a for a, _ in gs.left.nfts],
+            "side2_nfts": [a for a, _ in gs.right.nfts],
+        }
+
+    # 7. Getgems NftOffer / CollectionOffer (optional info)
+    if cc.type == "offer" and cc.version in offer_data.VERSIONS:
+        od = offer_data.details(data_boc, cc.version)
+        if not od or od.complete or not od.nft or od.price_nano <= 0:
+            return None
+        if od.finish_at and od.finish_at < now_ts:
+            return None
+        mp = _confirmed_marketplace(registry, od.fee_wallet, od.marketplace)
+        return {
+            "deal_kind": "sale",
+            "contract": contract_addr,
+            "nft": od.nft,
+            "nfts": [od.nft],
+            "buyer": od.buyer,
+            "marketplace": mp,
+            "program": f"{cc.name} {cc.version}",
+            "price_nano": od.price_nano,
+            "price_gram": _gram(od.price_nano),
+            "expires_at": iso_time(od.finish_at) if od.finish_at else None,
+        }
+
+    return None
+
+
+def _parse_mena_listing(row: dict) -> dict | None:
+    if not isinstance(row, dict):
+        return None
+    status = str(row.get("status") or "ACTIVE").upper()
+    if status not in ("ACTIVE", "OPEN"):
+        return None
+    try:
+        nano = int(row.get("tonAmount") or 0)
+    except (TypeError, ValueError):
+        return None
+    raw_nfts = row.get("nfts") or []
+    nfts = []
+    for item in raw_nfts:
+        addr = item if isinstance(item, str) else (item.get("address") if isinstance(item, dict) else None)
+        norm = tc.raw(addr)
+        if norm:
+            nfts.append(norm)
+    if not nfts:
+        return None
+    return {
+        "deal_kind": "sale",
+        "contract": None,
+        "offer_id": row.get("id"),
+        "nft": nfts[0] if len(nfts) == 1 else None,
+        "nfts": nfts,
+        "seller": tc.raw(row.get("ownerAddress")),
+        "marketplace": "Mena",
+        "program": "Mena Listing",
+        "price_nano": nano,
+        "price_gram": _gram(nano),
+        "untrusted_comment": untrusted.clean(row.get("comment")) if row.get("comment") else None,
+    }
+
+
+def _market_stats(items: list[dict], scanned: int) -> dict:
+    priced = sorted(x["price_nano"] for x in items if x.get("price_nano", 0) > 0)
+    min_price_gram = _gram(priced[0]) if priced else None
+    median_gram = None
+    if len(priced) >= 2:
+        mid = len(priced) // 2
+        med = Fraction(priced[mid]) if len(priced) % 2 else Fraction(priced[mid - 1] + priced[mid], 2)
+        median_gram = fmt(med / 10**GRAM_DECIMALS)
+    by_mp: dict[str, int] = {}
+    for x in items:
+        mp = x.get("marketplace") or "не определена"
+        by_mp[mp] = by_mp.get(mp, 0) + 1
+    return {
+        "scanned": scanned,
+        "active_found": len(items),
+        "slice_min_price_gram": min_price_gram,
+        "median_gram": median_gram,
+        "by_marketplace": [{"marketplace": k, "count": v} for k, v in sorted(by_mp.items())],
+        "scope_note": "только по просмотренному срезу, не флор всей коллекции",
+    }
+
+
+def _apply_filters(
+    items: list[dict],
+    *,
+    marketplace: str | None,
+    deal_kind: str,
+    min_price_nano: int | None,
+    max_price_nano: int | None,
+) -> list[dict]:
+    out = []
+    for x in items:
+        if marketplace and (x.get("marketplace") or "").lower() != marketplace.lower():
+            continue
+        if deal_kind != "all" and x.get("deal_kind") != deal_kind:
+            continue
+        nano = x.get("price_nano", 0)
+        if min_price_nano is not None and nano < min_price_nano:
+            continue
+        if max_price_nano is not None and nano > max_price_nano:
+            continue
+        out.append(x)
+    return out
+
+
+def decode_bundle_deals(bundle: dict, registry: Registry) -> list[dict]:
+    """Decode all active contracts in a `deals` bundle (used before enriching NFT snapshots)."""
+    now_ts = int(bundle.get("fetched_at") or 0)
+    states = bundle.get("account_states") or {}
+    out: list[dict] = []
+    for caddr in bundle.get("deployed_order") or []:
+        decoded = _decode_contract_deal(caddr, states.get(caddr), registry, now_ts=now_ts)
+        if decoded:
+            out.append(decoded)
+    return out
+
+
+def analyze_listings(
+    bundle: dict,
+    registry: Registry,
+    *,
+    marketplace: str | None = None,
+    deal_kind: str = "all",
+    min_price_nano: int | None = None,
+    max_price_nano: int | None = None,
+    limit: int = 10,
+) -> dict:
+    now_ts = int(bundle.get("fetched_at") or 0)
+    coll_addr = bundle["collection_address"]
+    coll_entry = registry.collection(coll_addr)
+    states = bundle.get("account_states") or {}
+    nfts_by_addr = {n["address"]: n for n in bundle.get("nfts") or []}
+
+    decoded: list[dict] = []
+    seen_contracts: set[str] = set()
+    for n in bundle.get("nfts") or []:
+        target = n["sale_contract"] if (n["on_sale"] and n["sale_contract"]) else n["address"]
+        if not target or target in seen_contracts or target not in states:
+            continue
+        seen_contracts.add(target)
+        item = _decode_contract_deal(target, states.get(target), registry, now_ts=now_ts, nft_hint=n)
+        if not item:
+            continue
+        # Ensure NFT belongs to this collection (guard against unrelated sale contract)
+        if item.get("nft") and item["nft"] in nfts_by_addr:
+            item["untrusted_name"] = untrusted.clean(nfts_by_addr[item["nft"]].get("name"))
+        decoded.append(item)
+
+    for mrow in bundle.get("mena_listings") or []:
+        parsed = _parse_mena_listing(mrow)
+        if parsed:
+            decoded.append(parsed)
+
+    stats = _market_stats(decoded, scanned=len(bundle.get("nfts") or []))
+    filtered = _apply_filters(
+        decoded, marketplace=marketplace, deal_kind=deal_kind,
+        min_price_nano=min_price_nano, max_price_nano=max_price_nano,
+    )
+    filtered.sort(key=lambda x: (x.get("price_nano", 0), x.get("contract") or x.get("offer_id") or ""))
+    shown = filtered[:limit]
+
+    signals_found: list[dict] = []
+    clean_shown = []
+    wallets: list[str] = []
+    contracts: list[str] = []
+    for x in shown:
+        row = {k: v for k, v in x.items() if k not in ("price_nano", "untrusted_name", "untrusted_comment") and v is not None}
+        u_block = {}
+        if x.get("untrusted_name"):
+            u_block["name"] = x["untrusted_name"]
+        if x.get("untrusted_comment"):
+            u_block["comment"] = x["untrusted_comment"]
+        if u_block:
+            row["untrusted"] = u_block
+            instr = sig.instructions(u_block, owner="продавца")
+            if instr["detected"]:
+                signals_found.append({"code": "instructions_in_owner_text", "severity": "warning",
+                                      "text": "в имени или комментарии листинга текст, похожий на команду агенту"})
+        if row.get("seller"):
+            wallets.append(row["seller"])
+        if row.get("contract"):
+            contracts.append(row["contract"])
+        clean_shown.append(row)
+
+    role_map: dict[str, list[str]] = {}
+    if wallets:
+        role_map[roles.WALLET_TEXT] = list(dict.fromkeys(wallets))
+    if contracts:
+        role_map["контракт сделки"] = list(dict.fromkeys(contracts))
+
+    out = {
+        "scope": "listings",
+        "as_of": iso_time(now_ts),
+        "complete": not bundle.get("errors"),
+        "errors": list(bundle.get("errors") or []),
+        "collection": {
+            "address": coll_addr,
+            "name": coll_entry.name if coll_entry else None,
+            "in_registry": coll_entry is not None,
+        },
+        "filters": {k: v for k, v in (
+            ("marketplace", marketplace),
+            ("deal_kind", deal_kind if deal_kind != "all" else None),
+            ("min_price_gram", _gram(min_price_nano) if min_price_nano is not None else None),
+            ("max_price_gram", _gram(max_price_nano) if max_price_nano is not None else None),
+        ) if v is not None},
+        "market_stats": stats,
+        "total_matched": len(filtered),
+        "shown_count": len(clean_shown),
+        "items": clean_shown,
+        "signals": signals_found,
+        "roles": role_map,
+    }
+    if len(filtered) > len(clean_shown):
+        out["omitted"] = {"not_shown": len(filtered) - len(clean_shown)}
+    return out
+
+
+def analyze_deals(
+    bundle: dict,
+    registry: Registry,
+    *,
+    collection_address: str | None = None,
+    marketplace: str | None = None,
+    deal_kind: str = "all",
+    min_price_nano: int | None = None,
+    max_price_nano: int | None = None,
+    limit: int = 10,
+) -> dict:
+    now_ts = int(bundle.get("fetched_at") or 0)
+    snaps = bundle.get("nft_snapshots") or {}
+    decoded = decode_bundle_deals(bundle, registry)
+    for mrow in bundle.get("mena_listings") or []:
+        parsed = _parse_mena_listing(mrow)
+        if parsed:
+            decoded.append(parsed)
+
+    # Enrich each deal with collection names from nft_snapshots and optionally filter by collection
+    enriched = []
+    for x in decoded:
+        colls = []
+        coll_addrs = set()
+        for a in x.get("nfts") or []:
+            sn = snaps.get(a)
+            if sn and sn.get("collection_address"):
+                ca = sn["collection_address"]
+                coll_addrs.add(ca)
+                ce = registry.collection(ca)
+                cname = ce.name if ce else None
+                if cname and cname not in colls:
+                    colls.append(cname)
+        if collection_address and collection_address not in coll_addrs:
+            continue
+        if colls:
+            x["collections"] = colls
+        enriched.append(x)
+
+    stats = _market_stats(enriched, scanned=len(bundle.get("deployed_order") or []))
+    filtered = _apply_filters(
+        enriched, marketplace=marketplace, deal_kind=deal_kind,
+        min_price_nano=min_price_nano, max_price_nano=max_price_nano,
+    )
+    shown = filtered[:limit]
+
+    wallets: list[str] = []
+    contracts: list[str] = []
+    clean_shown = []
+    for x in shown:
+        row = {k: v for k, v in x.items() if k not in ("price_nano", "untrusted_comment") and v is not None}
+        for wkey in ("seller", "buyer", "side1_wallet", "side2_wallet"):
+            if row.get(wkey):
+                wallets.append(row[wkey])
+        if row.get("contract"):
+            contracts.append(row["contract"])
+        clean_shown.append(row)
+
+    role_map: dict[str, list[str]] = {}
+    if wallets:
+        role_map[roles.WALLET_TEXT] = list(dict.fromkeys(wallets))
+    if contracts:
+        role_map["контракт сделки"] = list(dict.fromkeys(contracts))
+
+    coll_entry = registry.collection(collection_address) if collection_address else None
+    out = {
+        "scope": "deals",
+        "as_of": iso_time(now_ts),
+        "complete": not bundle.get("errors"),
+        "errors": list(bundle.get("errors") or []),
+        "collection": ({"address": collection_address, "name": coll_entry.name if coll_entry else None,
+                        "in_registry": coll_entry is not None} if collection_address else None),
+        "filters": {k: v for k, v in (
+            ("marketplace", marketplace),
+            ("deal_kind", deal_kind if deal_kind != "all" else None),
+            ("min_price_gram", _gram(min_price_nano) if min_price_nano is not None else None),
+            ("max_price_gram", _gram(max_price_nano) if max_price_nano is not None else None),
+        ) if v is not None},
+        "market_stats": stats,
+        "total_matched": len(filtered),
+        "shown_count": len(clean_shown),
+        "items": clean_shown,
+        "signals": [],
+        "roles": role_map,
+    }
+    if len(filtered) > len(clean_shown):
+        out["omitted"] = {"not_shown": len(filtered) - len(clean_shown)}
+    return out
+
+
+def analyze_holders(
+    bundle: dict,
+    registry: Registry,
+    *,
+    owner_active_days: int = 30,
+    exclude_on_sale: bool = True,
+    min_nfts_in_collection: int = 1,
+    limit: int = 10,
+) -> dict:
+    now_ts = int(bundle.get("fetched_at") or 0)
+    coll_addr = bundle["collection_address"]
+    coll_entry = registry.collection(coll_addr)
+    gateways = registry.gift_gateways
+    wallet_states = bundle.get("wallet_states") or {}
+    activity = bundle.get("owner_activity") or {}
+    gift_traits = bundle.get("gift_traits") or {}
+
+    by_owner: dict[str, list[dict]] = {}
+    skipped_on_sale = 0
+    skipped_gateway = 0
+    for n in bundle.get("nfts") or []:
+        owner = n["real_owner"] or n["owner"]
+        if not owner or owner == tc.BURN_ADDRESS:
+            continue
+        if owner in gateways:
+            skipped_gateway += 1
+            continue
+        if exclude_on_sale and n["on_sale"]:
+            skipped_on_sale += 1
+            continue
+        by_owner.setdefault(owner, []).append(n)
+
+    cutoff = now_ts - owner_active_days * 86_400
+    holders_out: list[dict] = []
+    for owner in bundle.get("candidate_owners") or []:
+        items = by_owner.get(owner) or []
+        if len(items) < min_nfts_in_collection:
+            continue
+        ws = wallet_states.get(owner)
+        if not ws or ws.get("is_wallet") is False:
+            continue
+        last_ts = activity.get(owner)
+        if last_ts is None or last_ts < cutoff:
+            continue
+        bal_gram = _gram(int(ws.get("balance") or 0))
+        days_ago = max(0, (now_ts - last_ts) // 86_400)
+        sample_nfts = []
+        for n in items[:5]:
+            entry = {"address": n["address"], "on_sale": n["on_sale"]}
+            gt = gift_traits.get(n["address"])
+            if gt:
+                entry["gift_traits"] = gt
+                pats = detect_patterns(gt.get("number"), gt.get("model"), gt.get("backdrop"))
+                if pats:
+                    entry["patterns"] = pats
+            sample_nfts.append(entry)
+        holders_out.append({
+            "wallet": owner,
+            "balance_gram": bal_gram,
+            "last_active": iso_time(last_ts),
+            "active_days_ago": days_ago,
+            "nfts_count": len(items),
+            "nfts": sample_nfts,
+        })
+
+    holders_out.sort(key=lambda h: (-h["nfts_count"], h["active_days_ago"], h["wallet"]))
+    shown = holders_out[:limit]
+
+    role_map = {roles.WALLET_TEXT: [h["wallet"] for h in shown]} if shown else {}
+    out = {
+        "scope": "holders",
+        "as_of": iso_time(now_ts),
+        "complete": not bundle.get("errors"),
+        "errors": list(bundle.get("errors") or []),
+        "collection": {
+            "address": coll_addr,
+            "name": coll_entry.name if coll_entry else None,
+            "in_registry": coll_entry is not None,
+        },
+        "filters": {
+            "owner_active_days": owner_active_days,
+            "exclude_on_sale": exclude_on_sale,
+            "min_nfts_in_collection": min_nfts_in_collection,
+        },
+        "scan_summary": {
+            "scanned_nfts": bundle.get("scanned_nfts", len(bundle.get("nfts") or [])),
+            "skipped_on_sale": skipped_on_sale,
+            "skipped_in_telegram": skipped_gateway,
+            "wallets_checked": len(wallet_states),
+            "active_holders_found": len(holders_out),
+        },
+        "total_matched": len(holders_out),
+        "shown_count": len(shown),
+        "items": shown,
+        "signals": [],
+        "roles": role_map,
+    }
+    if len(holders_out) > len(shown):
+        out["omitted"] = {"not_shown": len(holders_out) - len(shown)}
+    return out

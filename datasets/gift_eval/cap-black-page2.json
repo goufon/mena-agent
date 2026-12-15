@@ -1,0 +1,189 @@
+{
+ "arguments": {
+  "collections": [
+   "Durov's Cap"
+  ],
+  "backdrop": "чёрный",
+  "page": 2
+ },
+ "result": {
+  "collections": [
+   "Durov’s Caps"
+  ],
+  "wanted": {
+   "backdrop": "Black"
+  },
+  "order": "cheapest",
+  "page": 2,
+  "shown": [
+   {
+    "kind": "page",
+    "address": "0:ae130878f822ab4a7611f062771ca76fe7b334cfbde230e04448615f33d7e425",
+    "number": 2940,
+    "collection": "Durov’s Caps",
+    "owner": "0:41bd36cd444c7606bc72e509d66624585beb7726d6ef6f77fbe2f8cb5d9fde05",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #2940",
+      "flags": []
+     },
+     "model": {
+      "text": "Jetspin",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Pizza Slice",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "3400"
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:779366afd1d9ae57e6c3738d16c7a9e1802719a34753cff7c3860fc0489d8ac0",
+    "number": 4057,
+    "collection": "Durov’s Caps",
+    "owner": "0:8bc91c1bbe91fa55ae582712bcaafa88d92f7dc8326b6c1878e485022ecc4f0c",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #4057",
+      "flags": []
+     },
+     "model": {
+      "text": "Neon",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Hand of God",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "3888"
+    },
+    "purchase": {
+     "gram": "3900",
+     "marketplace": "Getgems",
+     "time": "2026-07-09T23:42:00Z"
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:04d476e0fd4fd1fadada51d0c9e6ba5e8a10a85134a0a00979150f1c973e071a",
+    "number": 1862,
+    "collection": "Durov’s Caps",
+    "owner": "0:b42f6118c541b4a531d85b535696625e2441ce11000e6acf3de3ea51c9a4aa0f",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #1862",
+      "flags": []
+     },
+     "model": {
+      "text": "Pinkie Cap",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Police Badge",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "4000"
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:7e8c99ccd1ac6b8bf62669aac6ddeb45f427e60fd9dd4d74b0750779e5fdc6a9",
+    "number": 4095,
+    "collection": "Durov’s Caps",
+    "owner": "0:6426b7be23b9a6755df9234f309b99901884a0132cb582375cde63cc5e760407",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #4095",
+      "flags": []
+     },
+     "model": {
+      "text": "Jade",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Cursor",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "4999"
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:667c915aa74fd7133e28b7406927ece69cd8a2a3ef1e210125ed9bc4bbbb3578",
+    "number": 419,
+    "collection": "Durov’s Caps",
+    "owner": "0:ec69a45f4d7763d5b520d12f2ec363a1fc4767429b6b8102293773a7e1060e8d",
+    "on_sale": true,
+    "untrusted": {
+     "name": {
+      "text": "Durov’s Cap #419",
+      "flags": []
+     },
+     "model": {
+      "text": "Ashen",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Rhino Warrior",
+      "flags": []
+     }
+    },
+    "sale": {
+     "gram": "5000"
+    }
+   }
+  ],
+  "total": 76,
+  "on_sale_total": 17,
+  "price_hidden": 4,
+  "no_state": 0,
+  "too_many_for_order": null,
+  "history_limit": 20,
+  "traits_as_of": "2026-11-16T22:36:47Z",
+  "other_orders": [
+   "recent",
+   "on_sale",
+   "not_on_sale"
+  ],
+  "not_visible": [
+   "подарки, которые не выведены из Telegram в блокчейн",
+   "продажи и цены внутри Telegram: там подарок может стоить иначе",
+   "цены на площадках, которые держат подарок у себя без открытого контракта продажи"
+  ],
+  "errors": []
+ }
+}

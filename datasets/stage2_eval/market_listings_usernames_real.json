@@ -1,0 +1,150 @@
+{
+ "scope": "listings",
+ "as_of": "2026-12-12T14:51:47Z",
+ "complete": true,
+ "errors": [],
+ "collection": {
+  "address": "0:80d78a35f955a14b679faa887ff4cd5bfc0f43b4a4eea2a7e6927f3701b273c2",
+  "name": "Telegram Usernames",
+  "in_registry": true
+ },
+ "filters": {},
+ "market_stats": {
+  "scanned": 100,
+  "active_found": 76,
+  "slice_min_price_gram": "40",
+  "median_gram": "115.5",
+  "by_marketplace": [
+   {
+    "marketplace": "Fragment",
+    "count": 76
+   }
+  ],
+  "scope_note": "только по просмотренному срезу, не флор всей коллекции"
+ },
+ "total_matched": 76,
+ "shown_count": 5,
+ "omitted": {
+  "not_shown": 71
+ },
+ "items": [
+  {
+   "deal_kind": "auction",
+   "contract": "0:b102db49842959de1d290eca4016d8cdef54a011013736659bd682cb3cb8928d",
+   "nft": "0:b102db49842959de1d290eca4016d8cdef54a011013736659bd682cb3cb8928d",
+   "nfts": [
+    "0:b102db49842959de1d290eca4016d8cdef54a011013736659bd682cb3cb8928d"
+   ],
+   "seller": "0:b33f148da71a463ada236405c1c9af1fae2a5973a92c7c3ff34e43ae46b9c458",
+   "marketplace": "Fragment",
+   "program": "Fragment Auction (teleitem)",
+   "price_gram": "40",
+   "min_bid_gram": "40",
+   "max_bid_gram": "50",
+   "end_time": "2026-12-12T15:51:40Z",
+   "untrusted": {
+    "name": {
+     "text": "@nondrying",
+     "flags": []
+    }
+   }
+  },
+  {
+   "deal_kind": "auction",
+   "contract": "0:b249ec9254b6661f63638bf397a9cf81bb1c4a399cfc13b77fa3b9f0aaed7b42",
+   "nft": "0:b249ec9254b6661f63638bf397a9cf81bb1c4a399cfc13b77fa3b9f0aaed7b42",
+   "nfts": [
+    "0:b249ec9254b6661f63638bf397a9cf81bb1c4a399cfc13b77fa3b9f0aaed7b42"
+   ],
+   "seller": "0:b33f148da71a463ada236405c1c9af1fae2a5973a92c7c3ff34e43ae46b9c458",
+   "marketplace": "Fragment",
+   "program": "Fragment Auction (teleitem)",
+   "price_gram": "40",
+   "min_bid_gram": "40",
+   "max_bid_gram": "50",
+   "end_time": "2026-12-12T15:51:40Z",
+   "untrusted": {
+    "name": {
+     "text": "@fragmentmonster",
+     "flags": []
+    }
+   }
+  },
+  {
+   "deal_kind": "auction",
+   "contract": "0:c32dcad4f01687703880670b9ab0978769b35dd4e69f3b4496ee8b7080c0ad32",
+   "nft": "0:c32dcad4f01687703880670b9ab0978769b35dd4e69f3b4496ee8b7080c0ad32",
+   "nfts": [
+    "0:c32dcad4f01687703880670b9ab0978769b35dd4e69f3b4496ee8b7080c0ad32"
+   ],
+   "seller": "0:b33f148da71a463ada236405c1c9af1fae2a5973a92c7c3ff34e43ae46b9c458",
+   "marketplace": "Fragment",
+   "program": "Fragment Auction (teleitem)",
+   "price_gram": "40",
+   "min_bid_gram": "40",
+   "max_bid_gram": "50",
+   "end_time": "2026-12-12T15:51:40Z",
+   "untrusted": {
+    "name": {
+     "text": "@overarch",
+     "flags": []
+    }
+   }
+  },
+  {
+   "deal_kind": "auction",
+   "contract": "0:d43de2d53005c3037767601362c8c13f74802b37e9c5206dd57d5b8bb447e1fd",
+   "nft": "0:d43de2d53005c3037767601362c8c13f74802b37e9c5206dd57d5b8bb447e1fd",
+   "nfts": [
+    "0:d43de2d53005c3037767601362c8c13f74802b37e9c5206dd57d5b8bb447e1fd"
+   ],
+   "seller": "0:b33f148da71a463ada236405c1c9af1fae2a5973a92c7c3ff34e43ae46b9c458",
+   "marketplace": "Fragment",
+   "program": "Fragment Auction (teleitem)",
+   "price_gram": "40",
+   "min_bid_gram": "40",
+   "max_bid_gram": "50",
+   "end_time": "2026-12-12T15:51:40Z",
+   "untrusted": {
+    "name": {
+     "text": "@amanori",
+     "flags": []
+    }
+   }
+  },
+  {
+   "deal_kind": "auction",
+   "contract": "0:f2393a29089310b83414e402db6fa4b57b7a7dea8017f29f8fd3e2eb14ea84c1",
+   "nft": "0:f2393a29089310b83414e402db6fa4b57b7a7dea8017f29f8fd3e2eb14ea84c1",
+   "nfts": [
+    "0:f2393a29089310b83414e402db6fa4b57b7a7dea8017f29f8fd3e2eb14ea84c1"
+   ],
+   "seller": "0:b33f148da71a463ada236405c1c9af1fae2a5973a92c7c3ff34e43ae46b9c458",
+   "marketplace": "Fragment",
+   "program": "Fragment Auction (teleitem)",
+   "price_gram": "40",
+   "min_bid_gram": "40",
+   "max_bid_gram": "50",
+   "end_time": "2026-12-12T15:51:40Z",
+   "untrusted": {
+    "name": {
+     "text": "@gramtale",
+     "flags": []
+    }
+   }
+  }
+ ],
+ "signals": [],
+ "roles": {
+  "кошелёк": [
+   "0:b33f148da71a463ada236405c1c9af1fae2a5973a92c7c3ff34e43ae46b9c458"
+  ],
+  "контракт сделки": [
+   "0:b102db49842959de1d290eca4016d8cdef54a011013736659bd682cb3cb8928d",
+   "0:b249ec9254b6661f63638bf397a9cf81bb1c4a399cfc13b77fa3b9f0aaed7b42",
+   "0:c32dcad4f01687703880670b9ab0978769b35dd4e69f3b4496ee8b7080c0ad32",
+   "0:d43de2d53005c3037767601362c8c13f74802b37e9c5206dd57d5b8bb447e1fd",
+   "0:f2393a29089310b83414e402db6fa4b57b7a7dea8017f29f8fd3e2eb14ea84c1"
+  ]
+ }
+}

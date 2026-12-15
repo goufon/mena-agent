@@ -1,0 +1,216 @@
+{
+ "collections": [
+  "Snoop Doggs"
+ ],
+ "wanted": {},
+ "order": "cheapest",
+ "page": 1,
+ "shown_count": 5,
+ "shown": [
+  {
+   "kind": "page",
+   "address": "0:e004ecec953d8b6cac6ef569d7a2e7733ff0b10cf94e33a3de093c450b3e28c5",
+   "number": 555,
+   "collection": "Snoop Doggs",
+   "owner": "0:eb6dbaf8651f680ae073423be20b07e0cf68bade75dfaa8e43d5e33826d62dfe",
+   "on_sale": true,
+   "untrusted": {
+    "name": {
+     "text": "Snoop Dogg #555",
+     "flags": []
+    },
+    "model": {
+     "text": "Super Bowl",
+     "flags": []
+    },
+    "backdrop": {
+     "text": "Feldgrau",
+     "flags": []
+    },
+    "symbol": {
+     "text": "Royal Crown",
+     "flags": []
+    }
+   },
+   "patterns": [
+    "repdigit",
+    "ultra_rare_combo"
+   ],
+   "sale": {
+    "gram": "555"
+   },
+   "purchase": {
+    "gram": "250",
+    "marketplace": "Getgems",
+    "time": "2026-02-01T10:37:38Z"
+   }
+  },
+  {
+   "kind": "page",
+   "address": "0:c083995c8eaa711c043f15fa574d27ee1c3129773b00ae44fe6019058ee5f4a9",
+   "number": 11,
+   "collection": "Snoop Doggs",
+   "owner": "0:085f5aea7960ac5f1c962e0aba832c1923acbd7ef3edda4ab801f5a1a7d0d0df",
+   "on_sale": true,
+   "untrusted": {
+    "name": {
+     "text": "Snoop Dogg #11",
+     "flags": []
+    },
+    "model": {
+     "text": "Chill Homie",
+     "flags": []
+    },
+    "backdrop": {
+     "text": "Platinum",
+     "flags": []
+    },
+    "symbol": {
+     "text": "Love Lock",
+     "flags": []
+    }
+   },
+   "patterns": [
+    "low_number",
+    "repdigit",
+    "ultra_rare_combo"
+   ],
+   "sale": {
+    "price_hidden": true
+   }
+  },
+  {
+   "kind": "page",
+   "address": "0:79c8db31bcee37d48b1a94c030078778b743aad1f6d36fbc9941dfd5432bf3cc",
+   "number": 66,
+   "collection": "Snoop Doggs",
+   "owner": "0:085f5aea7960ac5f1c962e0aba832c1923acbd7ef3edda4ab801f5a1a7d0d0df",
+   "on_sale": true,
+   "untrusted": {
+    "name": {
+     "text": "Snoop Dogg #66",
+     "flags": []
+    },
+    "model": {
+     "text": "Double G",
+     "flags": []
+    },
+    "backdrop": {
+     "text": "Sky Blue",
+     "flags": []
+    },
+    "symbol": {
+     "text": "Cowboy Hat",
+     "flags": []
+    }
+   },
+   "patterns": [
+    "low_number",
+    "repdigit",
+    "ultra_rare_combo"
+   ],
+   "sale": {
+    "price_hidden": true
+   }
+  },
+  {
+   "kind": "page",
+   "address": "0:89bd57c9f703ff82982ad5e9f31f6540af7f840102b51d484c8f5948f8eed745",
+   "number": 99,
+   "collection": "Snoop Doggs",
+   "owner": "0:085f5aea7960ac5f1c962e0aba832c1923acbd7ef3edda4ab801f5a1a7d0d0df",
+   "on_sale": true,
+   "untrusted": {
+    "name": {
+     "text": "Snoop Dogg #99",
+     "flags": []
+    },
+    "model": {
+     "text": "Purple Hoodie",
+     "flags": []
+    },
+    "backdrop": {
+     "text": "Old Gold",
+     "flags": []
+    },
+    "symbol": {
+     "text": "Tree of Life",
+     "flags": []
+    }
+   },
+   "patterns": [
+    "low_number",
+    "repdigit",
+    "ultra_rare_combo"
+   ],
+   "sale": {
+    "price_hidden": true
+   }
+  },
+  {
+   "kind": "page",
+   "address": "0:6ab5674812d29f9ac564dcdef78ca3fd1bb5deffa4b275bc0b52dadf8e0e1f9a",
+   "number": 888,
+   "collection": "Snoop Doggs",
+   "owner": "0:8573af02c4ead9d980b049d7f58e38cb82db8b813e5229095e966187e58c6a2f",
+   "on_sale": true,
+   "untrusted": {
+    "name": {
+     "text": "Snoop Dogg #888",
+     "flags": []
+    },
+    "model": {
+     "text": "Iconic Dude",
+     "flags": []
+    },
+    "backdrop": {
+     "text": "Light Olive",
+     "flags": []
+    },
+    "symbol": {
+     "text": "Leprechaun",
+     "flags": []
+    }
+   },
+   "patterns": [
+    "repdigit",
+    "iconic_number",
+    "ultra_rare_combo"
+   ],
+   "sale": {
+    "price_hidden": true
+   }
+  }
+ ],
+ "total": 10,
+ "on_sale_total": 6,
+ "price_hidden": 5,
+ "market_stats": {
+  "subset_min_price_gram": "555",
+  "median_listed_gram": null,
+  "priced_on_sale": 1,
+  "listed_ratio_pct": "60%",
+  "scope_note": "только по отфильтрованной выборке, не флор всей коллекции",
+  "recent_sales_7d": 0,
+  "recent_sales_30d": 0
+ },
+ "no_state": 0,
+ "in_telegram": 5,
+ "too_many_for_order": null,
+ "history_limit": 20,
+ "traits_as_of": "2026-11-29T14:51:15Z",
+ "other_orders": [
+  "recent",
+  "on_sale",
+  "not_on_sale"
+ ],
+ "not_visible": [
+  "подарки, которые не выведены из Telegram в блокчейн",
+  "продажи и цены внутри Telegram: там подарок может стоить иначе",
+  "цены на площадках, которые держат подарок у себя без открытого контракта продажи"
+ ],
+ "errors": [],
+ "filters": {
+  "pattern": "repdigit"
+ }
+}

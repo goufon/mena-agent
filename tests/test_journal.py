@@ -1,0 +1,133 @@
+"""Unit tests for the two-level Shadow Mode paper-trading journal (L1 + L2). Pure: no network."""
+
+from __future__ import annotations
+
+import pytest
+
+from mena_agent.journal import PaperJournal
+from mena_agent.ton.address import to_friendly
+
+NFT1 = "0:" + "a" * 64
+CONTRACT1 = "0:" + "c" * 64
+NOW = 1_797_100_000
+
+
+def test_l1_buy_reserves_bankroll_and_close_computes_exact_nanoton_pnl(tmp_path):
+    with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=100) as j:
+        # Open buy: 40.5 GRAM + 2.25 GRAM est fee = 42.75 GRAM reserved -> 57.25 left
+        d1 = j.record_decision(
+            action="buy",
+            entry_gram="40.5",
+            est_fee_gram="2.25",
+            target_exit_gram="60",
+            asset_address=to_friendly(NFT1),
+            contract_address=to_friendly(CONTRACT1),
+            collection="Plush Pepes",
+            marketplace="Getgems",
+            offer_checked=True,
+            thesis="Underpriced monochrome listed below recent clean sales",
+            now_ts=NOW,
+        )
+        assert d1["id"] == 1 and d1["status"] == "open"
+        assert d1["asset_address"] == NFT1 and d1["contract_address"] == CONTRACT1
+        assert d1["available_cash_gram"] == "57.25"
+        assert "warnings" not in d1
+
+        # Trying to buy 60 GRAM exceeds 57.25 available virtual cash -> rejected
+        with pytest.raises(ValueError, match="недостаточно виртуального баланса"):
+            j.record_decision(action="buy", entry_gram=60, thesis="Too big", offer_checked=True, now_ts=NOW + 10)
+
+        # Close at 58.75 GRAM with 3.25 actual fee -> PnL = 58.75 - 40.5 - 3.25 = +15 GRAM
+        c1 = j.close_position(d1["id"], outcome="sold", exit_gram="58.75", actual_fee_gram="3.25", notes="Sold on Getgems", now_ts=NOW + 3600)
+        assert c1["status"] == "closed" and c1["outcome"] == "sold"
+        assert c1["pnl_gram"] == "15"
+        assert c1["available_cash_gram"] == "115"  # 100 starting + 15 realized
+
+        # Cannot close twice
+        with pytest.raises(ValueError, match="уже имеет статус"):
+            j.close_position(d1["id"], outcome="sold", exit_gram=60)
+
+
+def test_l1_skip_unverified_warning_and_cancelled_offer(tmp_path):
+    with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=200) as j:
+        # Skip does not reserve cash
+        sk = j.record_decision(
+            action="skip",
+            entry_gram=80,
+            collection="Snoop Doggs",
+            marketplace="Marketapp",
+            signals=["foreign_supervisor"],
+            thesis="Rejected due to unverified supervisor",
+            now_ts=NOW,
+        )
+        assert sk["status"] == "skipped" and sk["available_cash_gram"] == "200"
+
+        # Buy without offer_checked=True logs an explicit safety warning
+        d2 = j.record_decision(
+            action="make_offer",
+            entry_gram=50,
+            est_fee_gram=1,
+            collection="Snoop Doggs",
+            marketplace="Getgems",
+            offer_checked=False,
+            thesis="Paper offer test",
+            now_ts=NOW + 5,
+        )
+        assert d2["warnings"] and "ton_check_offer" in d2["warnings"][0]
+        assert d2["available_cash_gram"] == "149"
+
+        # Expired offer with no actual fee returns full reserved cash and 0 PnL
+        c2 = j.close_position(d2["id"], outcome="expired", notes="No reply in 48h", now_ts=NOW + 86400)
+        assert c2["pnl_gram"] == "0" and c2["available_cash_gram"] == "200"
+
+
+def test_l2_lessons_and_portfolio_report_breakdown(tmp_path):
+    with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=500) as j:
+        d1 = j.record_decision(action="buy", entry_gram=100, collection="Plush Pepes", marketplace="Getgems", offer_checked=True, thesis="t1", now_ts=NOW)
+        j.close_position(d1["id"], outcome="sold", exit_gram=125, actual_fee_gram=5, now_ts=NOW + 100)  # +20
+
+        d2 = j.record_decision(action="buy", entry_gram=50, collection="Snoop Doggs", marketplace="Marketapp", offer_checked=True, thesis="t2", now_ts=NOW + 200)
+        j.close_position(d2["id"], outcome="mark_to_market", exit_gram=40, actual_fee_gram=0, now_ts=NOW + 300)  # -10
+
+        d3 = j.record_decision(action="buy", entry_gram=30, collection="Plush Pepes", marketplace="Fragment", offer_checked=True, thesis="open pos", now_ts=NOW + 400)
+
+        # L2 lesson references real L1 IDs
+        l1 = j.add_lesson(category="pricing", collection="Snoop Doggs", rule="Never treat 1 visible repdigit as collection floor", evidence_ids=[d2["id"]], confidence="hypothesis", now_ts=NOW + 500)
+        l2 = j.add_lesson(category="risk", rule="Always verify royalties before calculating target exit", evidence_ids=[d1["id"], d2["id"]], confidence="validated", now_ts=NOW + 501)
+
+        # Updating existing lesson works
+        l1_upd = j.add_lesson(lesson_id=l1["id"], category="pricing", collection="Snoop Doggs", rule="Check priced_on_sale ratio before bidding", evidence_ids=[d2["id"]], confidence="validated", now_ts=NOW + 600)
+        assert l1_upd["id"] == l1["id"] and l1_upd["confidence"] == "validated"
+
+        # Invalid evidence ID rejected
+        with pytest.raises(ValueError, match="не найдена"):
+            j.add_lesson(category="risk", rule="bad ref", evidence_ids=[999])
+
+        # Filtering by collection returns general + collection-specific lessons
+        pepe_lessons = j.get_lessons(collection="Plush Pepes")
+        assert [x["id"] for x in pepe_lessons] == [l2["id"]]
+        snoop_lessons = j.get_lessons(collection="Snoop Doggs")
+        assert {x["id"] for x in snoop_lessons} == {l1["id"], l2["id"]}
+
+        rep = j.portfolio_report()
+        assert rep["mode"] == "shadow_paper_trading" and rep["real_funds_at_risk"] is False
+        assert rep["realized_pnl_gram"] == "10"  # +20 - 10
+        assert rep["realized_roi_pct"] == "2%"
+        assert rep["virtual_equity_gram"] == "510"
+        assert rep["reserved_in_open_gram"] == "30"
+        assert rep["available_cash_gram"] == "480"
+        assert rep["win_rate_pct"] == "50%"
+        assert rep["counts"] == {"open": 1, "closed": 2, "skipped": 0, "wins": 1, "losses": 1, "breakeven": 0, "active_lessons": 2}
+        assert len(rep["open_positions"]) == 1 and rep["open_positions"][0]["id"] == d3["id"]
+        assert {x["collection"] for x in rep["by_collection"]} == {"Plush Pepes", "Snoop Doggs"}
+        assert {x["marketplace"] for x in rep["by_marketplace"]} == {"Getgems", "Marketapp"}
+
+
+def test_journal_rejects_bad_addresses_and_negative_amounts(tmp_path):
+    with PaperJournal(tmp_path / "journal.sqlite") as j:
+        with pytest.raises(ValueError, match="неверный адрес"):
+            j.record_decision(action="buy", entry_gram=10, asset_address="not-a-ton-address", thesis="bad")
+        with pytest.raises(ValueError, match="отрицательной"):
+            j.record_decision(action="buy", entry_gram=-5, thesis="neg")
+        with pytest.raises(ValueError, match="action"):
+            j.record_decision(action="steal", entry_gram=1, thesis="bad action")

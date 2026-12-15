@@ -1,0 +1,232 @@
+"""Unit tests for ton_market_search (Stage 2, Step 2.2). Pure: no network."""
+
+from __future__ import annotations
+
+import base64
+import json
+
+import pytest
+from pytoniq_core import Address, begin_cell
+
+from mena_agent.agent import guard
+from mena_agent.agent.labels import Labels
+from mena_agent.agent.tools import MARKET, TOOLS
+from mena_agent.registry import load as load_registry
+from mena_agent.ton.address import to_friendly
+from mena_agent.tools.gifts.store import GiftStore
+from mena_agent.tools.market import (
+    analyze_deals,
+    analyze_holders,
+    analyze_listings,
+    card,
+    concise,
+    get_market_search,
+)
+
+W1 = "0:" + "1" * 64
+W2 = "0:" + "2" * 64
+OTHER = "0:" + "9" * 64
+NFT1 = "0:" + "a" * 64
+NFT2 = "0:" + "b" * 64
+NFT3 = "0:" + "d" * 64
+SALE1 = "0:" + "c" * 64
+SWAP1 = "0:" + "e" * 64
+USERNAMES_COL = "0:80d78a35f955a14b679faa887ff4cd5bfc0f43b4a4eea2a7e6927f3701b273c2"
+FRAG_ROY = "0:408da3b28b6c065a593e10391269baaa9c5f8caebc0c69d9f0aabbab2a99256b"
+NOW = 1_797_000_000
+
+
+@pytest.fixture(scope="module")
+def reg():
+    return load_registry()
+
+
+def _v3r3_sale_boc(price_nano: int, nft: str, seller: str, fee_wallet: str, *, complete: bool = False) -> str:
+    fees = begin_cell().store_address(Address(fee_wallet)).store_coins(price_nano // 20).store_address(Address(OTHER)).store_coins(0).end_cell()
+    c = (
+        begin_cell()
+        .store_bit(1 if complete else 0)
+        .store_uint(NOW - 3600, 32)
+        .store_address(Address(seller))
+        .store_address(Address(nft))
+        .store_address(Address(seller))
+        .store_coins(price_nano)
+        .store_ref(fees)
+        .end_cell()
+    )
+    return base64.b64encode(c.to_boc()).decode()
+
+
+def _teleitem_buy_now_boc(price_nano: int, owner: str) -> str:
+    cfg = begin_cell().store_uint(42, 256).store_address(Address(USERNAMES_COL)).end_cell()
+    content = begin_cell().store_uint(0, 8).end_cell()
+    roy = begin_cell().store_uint(5, 16).store_uint(100, 16).store_address(Address(FRAG_ROY)).end_cell()
+    ast = begin_cell().store_maybe_ref(None).store_coins(price_nano).store_uint(NOW + 86400, 32).end_cell()
+    acfg = (
+        begin_cell()
+        .store_address(Address(owner))
+        .store_coins(price_nano)
+        .store_coins(price_nano)  # min_bid == max_bid -> Buy Now
+        .store_uint(5, 8).store_uint(3600, 32).store_uint(604800, 32)
+        .end_cell()
+    )
+    auc = begin_cell().store_ref(ast).store_ref(acfg).end_cell()
+    st = begin_cell().store_address(Address(owner)).store_ref(content).store_maybe_ref(auc).store_ref(roy).end_cell()
+    return base64.b64encode(begin_cell().store_ref(cfg).store_maybe_ref(st).end_cell().to_boc()).decode()
+
+
+def test_listings_decodes_getgems_fragment_and_mena_with_price_and_mp_filters(reg):
+    v3r3_code = next(h for h, c in reg.contract_codes.items() if c.type == "fixprice_sale" and c.version == "v3r3")
+    tm_code = next(h for h, c in reg.contract_codes.items() if c.type == "telemint" and c.version == "usernames")
+    gg_fee = next(a for a, f in reg.fee_wallets.items() if f.marketplace == "Getgems" and f.confirmed)
+
+    bundle = {
+        "scope": "listings",
+        "fetched_at": NOW,
+        "collection_address": USERNAMES_COL,
+        "nfts": [
+            {"address": NFT1, "owner": SALE1, "real_owner": W1, "on_sale": True, "sale_contract": SALE1, "name": "@alpha"},
+            {"address": NFT2, "owner": W2, "real_owner": None, "on_sale": False, "sale_contract": None, "name": "@beta"},
+        ],
+        "account_states": {
+            SALE1: {"status": "active", "code_hash": v3r3_code, "data_boc": _v3r3_sale_boc(50 * 10**9, NFT1, W1, gg_fee)},
+            NFT2: {"status": "active", "code_hash": tm_code, "data_boc": _teleitem_buy_now_boc(25 * 10**9, W2)},
+        },
+        "mena_listings": [
+            {"id": "mena-1", "status": "ACTIVE", "ownerAddress": W1, "tonAmount": str(35 * 10**9), "nfts": [NFT3]},
+        ],
+        "errors": [],
+    }
+    res = analyze_listings(bundle, reg)
+    assert res["total_matched"] == 3
+    # Sorted cheapest first: Fragment 25, Mena 35, Getgems 50
+    assert [(x["marketplace"], x["price_gram"]) for x in res["items"]] == [
+        ("Fragment", "25"), ("Mena", "35"), ("Getgems", "50"),
+    ]
+    assert res["market_stats"]["slice_min_price_gram"] == "25" and res["market_stats"]["median_gram"] == "35"
+
+    # Filter by marketplace=fragment and max_price=30
+    only_frag = analyze_listings(bundle, reg, marketplace="fragment", max_price_nano=30 * 10**9)
+    assert len(only_frag["items"]) == 1 and only_frag["items"][0]["marketplace"] == "Fragment"
+
+    text = "\n".join(card(concise(res), Labels()))
+    assert "Листинги и аукционы" in text and "мин. цена в срезе 25 GRAM" in text and "Fragment" in text and "Mena" in text
+
+
+def test_deals_decodes_live_marketapp_swap_and_filters_by_collection(reg):
+    from tests.test_marketapp_data import make_swap_boc
+
+    ma_v2_code = next(h for h, e in reg.escrow_codes.items() if e.data_layout == "marketapp_v2")
+    swap_boc = make_swap_boc(status=0, expires_at=NOW + 3600)
+    bundle = {
+        "scope": "deals",
+        "fetched_at": NOW,
+        "collection_address": None,
+        "deployed_order": [SWAP1],
+        "account_states": {
+            SWAP1: {"status": "active", "code_hash": ma_v2_code, "data_boc": swap_boc},
+        },
+        "nft_snapshots": {
+            "0:" + "a" * 64: {"address": "0:" + "a" * 64, "collection_address": USERNAMES_COL},
+        },
+        "mena_listings": [],
+        "errors": [],
+    }
+    res = analyze_deals(bundle, reg, deal_kind="swap")
+    assert res["total_matched"] == 1
+    assert res["items"][0]["deal_kind"] == "swap" and res["items"][0]["marketplace"] == "Marketapp"
+    assert res["items"][0]["collections"] == ["Telegram Usernames"]
+
+    # Collection filter matching USERNAMES_COL keeps it; another collection filters it out
+    assert analyze_deals(bundle, reg, collection_address=USERNAMES_COL)["total_matched"] == 1
+    assert analyze_deals(bundle, reg, collection_address="0:" + "7" * 64)["total_matched"] == 0
+
+    text = "\n".join(card(concise(res), Labels()))
+    assert "Свежие активные сделки" in text and "обмен" in text and "Marketapp" in text
+
+
+def test_holders_filters_unlisted_active_wallets_and_attaches_gift_patterns(reg):
+    gift_coll = next(c for c in reg.collections.values() if c.gift)
+    gateway = next(iter(reg.gift_gateways))
+    bundle = {
+        "scope": "holders",
+        "fetched_at": NOW,
+        "collection_address": gift_coll.address,
+        "scanned_nfts": 5,
+        "nfts": [
+            {"address": NFT1, "owner": W1, "real_owner": None, "on_sale": False},
+            {"address": NFT2, "owner": W1, "real_owner": None, "on_sale": False},
+            {"address": NFT3, "owner": W2, "real_owner": None, "on_sale": False},
+            {"address": "0:" + "4" * 64, "owner": SALE1, "real_owner": OTHER, "on_sale": True},
+            {"address": "0:" + "5" * 64, "owner": gateway, "real_owner": None, "on_sale": False},
+        ],
+        "candidate_owners": [W1, W2],
+        "wallet_states": {
+            W1: {"address": W1.upper(), "is_wallet": True, "balance": str(80 * 10**9)},
+            W2: {"address": W2.upper(), "is_wallet": True, "balance": str(5 * 10**9)},
+        },
+        "owner_activity": {
+            W1: NOW - 2 * 86_400,    # active 2d ago -> kept
+            W2: NOW - 120 * 86_400,  # stale 120d ago -> filtered out by 30d cap
+        },
+        "gift_traits": {
+            NFT1: {"number": 777, "model": "Gold Crown", "backdrop": "Amber", "symbol": "Star"},
+            NFT2: {"number": 1200, "model": "Classic", "backdrop": "Black", "symbol": "Moon"},
+        },
+        "errors": [],
+    }
+    res = analyze_holders(bundle, reg, owner_active_days=30, exclude_on_sale=True, min_nfts_in_collection=1)
+    assert res["total_matched"] == 1
+    assert res["scan_summary"]["skipped_on_sale"] == 1
+    assert res["scan_summary"]["skipped_in_telegram"] == 1
+    h = res["items"][0]
+    assert h["wallet"] == W1 and h["nfts_count"] == 2 and h["balance_gram"] == "80" and h["active_days_ago"] == 2
+    assert "repdigit" in h["nfts"][0]["patterns"] and "monochrome" in h["nfts"][0]["patterns"]
+
+    text = "\n".join(card(concise(res), Labels()))
+    assert "Активные держатели" in text and "активен 2 дн. назад" in text and "повтор цифр" in text
+
+
+def test_market_search_validation_and_guard():
+    assert MARKET in TOOLS
+    bad_scope = get_market_search(scope="unknown")
+    assert bad_scope["complete"] is False and bad_scope["errors"]
+    missing_coll = get_market_search(scope="listings")
+    assert missing_coll["complete"] is False and "коллекцию" in missing_coll["errors"][0]
+    unknown_coll = get_market_search(scope="listings", collection="NoSuchCollectionXYZ")
+    assert unknown_coll["unknown_collection"] == "NoSuchCollectionXYZ"
+
+    args, err = guard.check_call(MARKET, json.dumps({"scope": "deals", "deal_kind": "swap"}), "Покажи активные обмены")
+    assert err is None and args["scope"] == "deals" and args["deal_kind"] == "swap" and args["limit"] == 10
+
+    # Invented collection address not present in user question must be rejected by guard!
+    fake_addr = to_friendly(USERNAMES_COL)
+    _, err_addr = guard.check_call(MARKET, json.dumps({"scope": "listings", "collection": fake_addr}), "Покажи листинги")
+    assert err_addr is not None
+
+    # Same collection address verbatim in user question passes cleanly
+    args_ok, err_ok = guard.check_call(MARKET, json.dumps({"scope": "listings", "collection": fake_addr}), f"Листинги {fake_addr}")
+    assert err_ok is None and args_ok["collection"] == fake_addr
+
+
+def test_listings_emits_omitted_not_shown_when_truncated(reg):
+    v3r3_code = next(h for h, c in reg.contract_codes.items() if c.type == "fixprice_sale" and c.version == "v3r3")
+    gg_fee = next(a for a, f in reg.fee_wallets.items() if f.marketplace == "Getgems" and f.confirmed)
+    bundle = {
+        "scope": "listings",
+        "fetched_at": NOW,
+        "collection_address": USERNAMES_COL,
+        "nfts": [
+            {"address": NFT1, "owner": SALE1, "real_owner": W1, "on_sale": True, "sale_contract": SALE1, "name": "@a"},
+            {"address": NFT2, "owner": SWAP1, "real_owner": W2, "on_sale": True, "sale_contract": SWAP1, "name": "@b"},
+        ],
+        "account_states": {
+            SALE1: {"status": "active", "code_hash": v3r3_code, "data_boc": _v3r3_sale_boc(20 * 10**9, NFT1, W1, gg_fee)},
+            SWAP1: {"status": "active", "code_hash": v3r3_code, "data_boc": _v3r3_sale_boc(30 * 10**9, NFT2, W2, gg_fee)},
+        },
+        "mena_listings": [],
+        "errors": [],
+    }
+    res = analyze_listings(bundle, reg, limit=1)
+    assert res["total_matched"] == 2 and res["shown_count"] == 1 and len(res["items"]) == 1
+    assert res["omitted"]["not_shown"] == 1

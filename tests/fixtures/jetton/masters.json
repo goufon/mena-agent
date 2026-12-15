@@ -1,0 +1,280 @@
+{
+ "_note": "GET /jetton/masters?address=<each>; keys: usdt=USDT, a=stonks (new factory), b=topblast (second factory), c=probably Blum, fake=fake stonks (deployed by a fresh wallet)",
+ "_date": "2026-11-19",
+ "response": {
+  "usdt": {
+   "jetton_masters": [
+    {
+     "address": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+     "total_supply": "1429976002510000",
+     "mintable": true,
+     "admin_address": "0:6440FE3C69410383963945173C4B11479BF0B9B4D7090E58777BDA581C2F9998",
+     "jetton_content": {
+      "decimals": "6",
+      "uri": "https://tether.to/usdt-ton.json"
+     },
+     "jetton_wallet_code_hash": "iUaPAseOVwgC45l5yFFvw43wfqdqSDV+BTbyuns+43s=",
+     "code_hash": "GNW254D/C7RRJUwsdg0J1uSFY4zRQHq7lweHUsPBye4=",
+     "data_hash": "aK3lnA9GAIi/PQc78AkzfBKCm2bogkTMbUXQPZBk4lQ=",
+     "last_transaction_lt": "117746794000018"
+    }
+   ],
+   "address_book": {
+    "0:6440FE3C69410383963945173C4B11479BF0B9B4D7090E58777BDA581C2F9998": {
+     "user_friendly": "EQBkQP48aUEDg5Y5RRc8SxFHm_C5tNcJDlh3e9pYHC-ZmG2M",
+     "domain": null,
+     "interfaces": [
+      "multisig_v2"
+     ]
+    },
+    "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE": {
+     "user_friendly": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+     "domain": null,
+     "interfaces": [
+      "jetton_master"
+     ]
+    }
+   },
+   "metadata": {
+    "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE": {
+     "is_indexed": true,
+     "token_info": [
+      {
+       "valid": true,
+       "type": "jetton_masters",
+       "name": "Tether USD",
+       "symbol": "USD₮",
+       "description": "Tether Token for Tether USD",
+       "image": "https://tether.to/images/logoCircle.png",
+       "is_nsfw": false,
+       "is_scam": false,
+       "extra": {
+        "_image_big": "https://proxy.toncenter.com/yz-3m7auC_anGW1Ym_SF2mjKl-o8Dnss1dQVxz4304k/pr:big/bG9jYWw6Ly8vMTEvZjIvMTFmMjE1ZTc0YWQxMGZkYTI5MmVlMGQwMDhlNzhjZGY0MTViYWVlODBhMDg5ZjUxZjdmYWFmZTliZTBmMjI4NA",
+        "_image_medium": "https://proxy.toncenter.com/HIgyb4_W9CJmt5bxYup_WyBY0o6hKyjl0sFwJWH2L5w/pr:medium/bG9jYWw6Ly8vMTEvZjIvMTFmMjE1ZTc0YWQxMGZkYTI5MmVlMGQwMDhlNzhjZGY0MTViYWVlODBhMDg5ZjUxZjdmYWFmZTliZTBmMjI4NA",
+        "_image_small": "https://proxy.toncenter.com/zw1kB_VnqUT_mcakALKtiJ4aCJ9XKhu_WqB7XMGxdD4/pr:small/bG9jYWw6Ly8vMTEvZjIvMTFmMjE1ZTc0YWQxMGZkYTI5MmVlMGQwMDhlNzhjZGY0MTViYWVlODBhMDg5ZjUxZjdmYWFmZTliZTBmMjI4NA",
+        "decimals": "6",
+        "uri": "https://tether.to/usdt-ton.json"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "a": {
+   "jetton_masters": [
+    {
+     "address": "0:8A9DCB2C85EA417828F6B8419B794E04C077C26B22C569EC9E0EE1513976006E",
+     "total_supply": "100000000000000000",
+     "mintable": false,
+     "admin_address": "0:0000000000000000000000000000000000000000000000000000000000000000",
+     "jetton_content": {
+      "uri": "https://app.stonks.cash/api/jetton-metadata/11716"
+     },
+     "jetton_wallet_code_hash": "Q9oVyF125/Ujo5gn7j4WhoTHv9SVHiI/k9Jy4ZhOxkg=",
+     "code_hash": "8Bcav9k1wSdw9e+fadfyrhOxRaq1V3v3g7V1tWxT1n0=",
+     "data_hash": "Q8sn1SQ6GMd8uOFPmCXHE5FWUMQUE0N0eRU0MkQ5xGY=",
+     "last_transaction_lt": "117701202000033"
+    }
+   ],
+   "address_book": {
+    "0:0000000000000000000000000000000000000000000000000000000000000000": {
+     "user_friendly": "UQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJKZ",
+     "domain": null,
+     "interfaces": []
+    },
+    "0:8A9DCB2C85EA417828F6B8419B794E04C077C26B22C569EC9E0EE1513976006E": {
+     "user_friendly": "EQCKncsshepBeCj2uEGbeU4EwHfCayLFaeyeDuFROXYAbtpZ",
+     "domain": null,
+     "interfaces": [
+      "jetton_master"
+     ]
+    }
+   },
+   "metadata": {
+    "0:8A9DCB2C85EA417828F6B8419B794E04C077C26B22C569EC9E0EE1513976006E": {
+     "is_indexed": true,
+     "token_info": [
+      {
+       "valid": true,
+       "type": "jetton_masters",
+       "name": "YLIASTRIM",
+       "symbol": "YLIASTRIM",
+       "description": "Deployed from sTONks",
+       "image": "https://img.stonks.cash/851b0c23-acb1-48bb-b2c5-5ac6a9e7c48a.jpg",
+       "is_nsfw": false,
+       "is_scam": false,
+       "extra": {
+        "_image_big": "https://proxy.toncenter.com/3XA4Uw0Dv2R7LJbdGPPJnNg7piJl24AMk_1XqLvv6IA/pr:big/bG9jYWw6Ly8vMGYvM2IvMGYzYjYxM2NkYjQ1MjQzZGI0MzAyZmIyNGE2MDdiMzMyNmMxYzhiOTQwNWM1MDljMjFmZDFhNGRmYWVkN2Q0Mw",
+        "_image_medium": "https://proxy.toncenter.com/2DZj0EEwCQb8Qcs705Z3bzvKHStn-0c927h4ji3-4zY/pr:medium/bG9jYWw6Ly8vMGYvM2IvMGYzYjYxM2NkYjQ1MjQzZGI0MzAyZmIyNGE2MDdiMzMyNmMxYzhiOTQwNWM1MDljMjFmZDFhNGRmYWVkN2Q0Mw",
+        "_image_small": "https://proxy.toncenter.com/0q-e1QrAarPDa0qNvLJQj40aSUmdKG0iyEqkORAESuE/pr:small/bG9jYWw6Ly8vMGYvM2IvMGYzYjYxM2NkYjQ1MjQzZGI0MzAyZmIyNGE2MDdiMzMyNmMxYzhiOTQwNWM1MDljMjFmZDFhNGRmYWVkN2Q0Mw",
+        "decimals": 9,
+        "id": 11716,
+        "socials": [
+         "https://twitch.tv/julivavilova",
+         "https://t.me/julivavilovaa/1425"
+        ],
+        "uri": "https://app.stonks.cash/api/jetton-metadata/11716"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "b": {
+   "jetton_masters": [
+    {
+     "address": "0:3A93854B8BD5E9B3C169FF7D9FA29E7E90C84956DA77268C559E691EACB92E70",
+     "total_supply": "1000000000000000000",
+     "mintable": false,
+     "admin_address": null,
+     "jetton_content": {
+      "decimals": "9",
+      "uri": "ipfs://QmbTDcgnat5qqdZB7erqmoES585JC17xxJ82er5nZN9aMi"
+     },
+     "jetton_wallet_code_hash": "4tqIBw3PnRsu1KuQebjEc2Jb8yDzhCPthu4D71wyaFg=",
+     "code_hash": "Hk+Pyqvv27ubOXNy2fAhURwnLtorSSyi0zuBe8MlGv4=",
+     "data_hash": "hxc2Dc2eKQzu5W2yPSI5C/ldKd4dQvtZhjm2xtxAz7o=",
+     "last_transaction_lt": "117722472000012"
+    }
+   ],
+   "address_book": {
+    "0:3A93854B8BD5E9B3C169FF7D9FA29E7E90C84956DA77268C559E691EACB92E70": {
+     "user_friendly": "EQA6k4VLi9Xps8Fp_32fop5-kMhJVtp3JoxVnmkerLkucBpL",
+     "domain": null,
+     "interfaces": []
+    }
+   },
+   "metadata": {
+    "0:3A93854B8BD5E9B3C169FF7D9FA29E7E90C84956DA77268C559E691EACB92E70": {
+     "is_indexed": true,
+     "token_info": [
+      {
+       "valid": true,
+       "type": "jetton_masters",
+       "name": "TRADER",
+       "symbol": "TRADER",
+       "description": "Launched on @blinkr_bot",
+       "image": "ipfs://QmQ2JBapnxUeSobespD9sMrE7zJ4ySPGtSPUDXrcUdkwVr",
+       "is_nsfw": false,
+       "is_scam": false,
+       "extra": {
+        "decimals": "9",
+        "uri": "ipfs://QmbTDcgnat5qqdZB7erqmoES585JC17xxJ82er5nZN9aMi"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "c": {
+   "jetton_masters": [
+    {
+     "address": "0:38F0B56204CA9977219958BADB8EC6D313E4974640D0501825A449BCD6D512D3",
+     "total_supply": "6715848384634951",
+     "mintable": false,
+     "admin_address": null,
+     "jetton_content": {
+      "decimals": "9",
+      "description": "25 NOVEMBER - JOKER PRICE ( 1 JOKER  - 3$ )",
+      "image": "https://cdn.blum.codes/2f05fbe5-7949-4512-848f-ea4fd663281f/c5980fa9-2b4c-4c09-a855-c1990fd14fb1",
+      "name": "TON/JOKER ",
+      "symbol": "JOKERX1000"
+     },
+     "jetton_wallet_code_hash": "pG74dG9OpmnCzpRVvhKbaTzRxjjLAh+qrFjH3wHgoWM=",
+     "code_hash": "A93KD/+wnCkzRRy2LcYS+M/l/z5uPVeK6YvoOLQgezE=",
+     "data_hash": "t8qq1VG0tseng826QH+0v9iXewHrWKk0Dx2dTH9V8Zo=",
+     "last_transaction_lt": "117727819000012"
+    }
+   ],
+   "address_book": {
+    "0:38F0B56204CA9977219958BADB8EC6D313E4974640D0501825A449BCD6D512D3": {
+     "user_friendly": "EQA48LViBMqZdyGZWLrbjsbTE-SXRkDQUBglpEm81tUS02Lz",
+     "domain": null,
+     "interfaces": [
+      "jetton_master"
+     ]
+    }
+   },
+   "metadata": {
+    "0:38F0B56204CA9977219958BADB8EC6D313E4974640D0501825A449BCD6D512D3": {
+     "is_indexed": true,
+     "token_info": [
+      {
+       "valid": true,
+       "type": "jetton_masters",
+       "name": "TON/JOKER ",
+       "symbol": "JOKERX1000",
+       "description": "25 NOVEMBER - JOKER PRICE ( 1 JOKER  - 3$ )",
+       "image": "https://cdn.blum.codes/2f05fbe5-7949-4512-848f-ea4fd663281f/c5980fa9-2b4c-4c09-a855-c1990fd14fb1",
+       "is_nsfw": false,
+       "is_scam": false,
+       "extra": {
+        "_image_big": "https://proxy.toncenter.com/BygipnJYnvTrbjPaPpUy5tBOm0XA5eixw7TQj2P9tsA/pr:big/bG9jYWw6Ly8vNjcvOGQvNjc4ZDMwNGQ5NzMzNDQ2MTNmNjA3ODZkOTRmNjNiZjUwN2E4ZmY1M2VmODY3ODdhYTY1Yjc5ODhhOTUyYzg0OQ",
+        "_image_medium": "https://proxy.toncenter.com/vXvlKljF4WJyR-hJ_0EJFxYnfA9Y67faLqKVwVQuGcw/pr:medium/bG9jYWw6Ly8vNjcvOGQvNjc4ZDMwNGQ5NzMzNDQ2MTNmNjA3ODZkOTRmNjNiZjUwN2E4ZmY1M2VmODY3ODdhYTY1Yjc5ODhhOTUyYzg0OQ",
+        "_image_small": "https://proxy.toncenter.com/NU8GTm1qTzDETLRiAo7i95tMx4ccnph6ljwFHcwfRtQ/pr:small/bG9jYWw6Ly8vNjcvOGQvNjc4ZDMwNGQ5NzMzNDQ2MTNmNjA3ODZkOTRmNjNiZjUwN2E4ZmY1M2VmODY3ODdhYTY1Yjc5ODhhOTUyYzg0OQ",
+        "decimals": "9"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "fake": {
+   "jetton_masters": [
+    {
+     "address": "0:B26A2F3E487CAC50D559F7537FE991422E6ADC5978358EBF0214D7F4548D0A7A",
+     "total_supply": "100000000000000000",
+     "mintable": false,
+     "admin_address": "0:0000000000000000000000000000000000000000000000000000000000000000",
+     "jetton_content": {
+      "uri": "https://app.stonks.cash/api/jetton-metadata/11719"
+     },
+     "jetton_wallet_code_hash": "72VGAysaMSYjZLXH99bui0HbCN2APfoXZxUTdvnfqyM=",
+     "code_hash": "oltBqpzXSgQxDKUQFciaUNhEt/bikK8fETQpWthqMpg=",
+     "data_hash": "HZTMjl3M9A1sR/9PwOzsf2RMEKSqJIy12A7LCmMIhTI=",
+     "last_transaction_lt": "117717432000023"
+    }
+   ],
+   "address_book": {
+    "0:0000000000000000000000000000000000000000000000000000000000000000": {
+     "user_friendly": "UQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJKZ",
+     "domain": null,
+     "interfaces": []
+    },
+    "0:B26A2F3E487CAC50D559F7537FE991422E6ADC5978358EBF0214D7F4548D0A7A": {
+     "user_friendly": "EQCyai8-SHysUNVZ91N_6ZFCLmrcWXg1jr8CFNf0VI0Keugw",
+     "domain": null,
+     "interfaces": [
+      "jetton_master"
+     ]
+    }
+   },
+   "metadata": {
+    "0:B26A2F3E487CAC50D559F7537FE991422E6ADC5978358EBF0214D7F4548D0A7A": {
+     "is_indexed": true,
+     "token_info": [
+      {
+       "valid": true,
+       "type": "jetton_masters",
+       "name": "Dictator AI",
+       "symbol": "DAI",
+       "description": "$DAI is the token of Dictator AI, a trading desk where 6 AI agents scan the TON market 24/7, and every decision is visible live in the Telegram Mini App. ⛏ $DAI Miner: everyone mines $DAI every 4 hours. https://t.me/Dictatoraitradingagent https://dictatorai.online https://t.me/dictatoraitrading https://x.com/DictatorssAI",
+       "image": "https://img.stonks.cash/b1543458-c59c-4871-840b-5ef29467ba5f.png",
+       "is_nsfw": false,
+       "is_scam": false,
+       "extra": {
+        "_image_big": "https://proxy.toncenter.com/nzwErO_E_G2SU3ms3u10NPH2obHzo40rFJL1P7x7QMs/pr:big/bG9jYWw6Ly8vY2QvNzMvY2Q3Mzk3OTNkZDM2MDY0YmI2YmJmODMwNWU0YzFmZDVkNTYxNjhjNmFjMTgwZWM5YWU0OTIxYzE2ZDU5M2NhMw",
+        "_image_medium": "https://proxy.toncenter.com/PdJ6mcGkf2j-aHR6Ei1gjndfxbRCLcL4taCchcA01eQ/pr:medium/bG9jYWw6Ly8vY2QvNzMvY2Q3Mzk3OTNkZDM2MDY0YmI2YmJmODMwNWU0YzFmZDVkNTYxNjhjNmFjMTgwZWM5YWU0OTIxYzE2ZDU5M2NhMw",
+        "_image_small": "https://proxy.toncenter.com/wBbzzYMe-1CdPMVPE5WbfjULy-qUjZ_gIKJDqiAA5_w/pr:small/bG9jYWw6Ly8vY2QvNzMvY2Q3Mzk3OTNkZDM2MDY0YmI2YmJmODMwNWU0YzFmZDVkNTYxNjhjNmFjMTgwZWM5YWU0OTIxYzE2ZDU5M2NhMw",
+        "decimals": 9,
+        "id": 11719,
+        "socials": [],
+        "uri": "https://app.stonks.cash/api/jetton-metadata/11719"
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,598 @@
+{
+ "version": 2,
+ "nft": "0:0b64125820be52445d49cceaec7fcf426b3e9a1ea67aa22ee30ce2c1c481ca28",
+ "fetched_at": 1793484687,
+ "errors": [],
+ "complete": {
+  "actions": true,
+  "listings": true,
+  "wallet_states": true,
+  "account_states": true
+ },
+ "item": {
+  "address": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+  "init": true,
+  "index": "17",
+  "collection_address": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+  "owner_address": "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359",
+  "content": {
+   "uri": "https://2031.cloudmetrics.cyou/item/3?i=17&t=1781954094000"
+  },
+  "last_transaction_lt": "84921499000013",
+  "code_hash": "KWGbbYsgh2vUnqQblhUDBFHZQfYmYt1rj3NlaJp9lQ8=",
+  "data_hash": "mVW8MzQ38mNzst26y9APKIOFG0C8EIIzp6xdB0jeAqY=",
+  "collection": {
+   "address": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+   "owner_address": "0:76F9A3F9035A6635CA44089CFD9B246209C5DA336D745A4382BE09306DD00086",
+   "last_transaction_lt": "84921499000015",
+   "next_item_index": "19",
+   "collection_content": {
+    "uri": "https://cZ4a.cloudmetrics.cyou/collection/3?t=1781866366550"
+   },
+   "data_hash": "6LZn2wbC+BGvcZqvu3ErizQaT+HoaGGf8mv/QRJ+d/U=",
+   "code_hash": "BN9lujKpKOULomxikWRhqztGnT9zZHglyRARiYjq83g="
+  },
+  "on_sale": false,
+  "real_owner": "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359"
+ },
+ "item_metadata": {
+  "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "DF @ոft_bυⲅn t.мe/ոft_ƅսrո eb",
+     "description": "JC join t.ме/ոft_Ьuⲅո to burn this NFT, after joining use TonKeeper Wallet to burn. channel @ոft_Ꮟurn \n\n加入 t.ме/nft_Ꮟυⲅո 以销毁此 NFT；加入后，请使用 TonKeeper 钱包进行销毁。频道：@nft_Ьυⲅո\n\nПрисоединяйтесь к t.мe/ոft_ƅυⲅn, чтобы сжечь NFT; после вступления используйте кошелек TonKeeper для сжигания. Канал: @ոft_bυrո.",
+     "image": "https://2031.cloudmetrics.cyou/images/3?t=1783908204890",
+     "nft_index": "17",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/GW6YITwBSTrmwUhruCIOaZ91gNv6uZGLPcFAu7CS6So/pr:big/bG9jYWw6Ly8vc2hhMjU2L2I3ODJjMDlhNzUwZGE5NTk4ZWY4NGRiNmNiNzZmMGYxNDIwNzFlOTY3NDYyNWNhNzBhNTM0ZDZhZGRhZTc5NGI",
+      "_image_medium": "https://proxy.toncenter.com/0sNjsPap3iF6GG9J_LQ_bqLohc7sHwjz4UTuFuRfRPM/pr:medium/bG9jYWw6Ly8vc2hhMjU2L2I3ODJjMDlhNzUwZGE5NTk4ZWY4NGRiNmNiNzZmMGYxNDIwNzFlOTY3NDYyNWNhNzBhNTM0ZDZhZGRhZTc5NGI",
+      "_image_small": "https://proxy.toncenter.com/VhBjYkSUI42-jgTXNp-GypeMYc_UopSy8O8rsmeo5Bw/pr:small/bG9jYWw6Ly8vc2hhMjU2L2I3ODJjMDlhNzUwZGE5NTk4ZWY4NGRiNmNiNzZmMGYxNDIwNzFlOTY3NDYyNWNhNzBhNTM0ZDZhZGRhZTc5NGI",
+      "activity_type": "Partners",
+      "attributes": [
+       {
+        "trait_type": "Blockchain",
+        "value": "TON"
+       },
+       {
+        "trait_type": "Chain id",
+        "value": "111119"
+       },
+       {
+        "trait_type": "Score",
+        "value": 8865
+       },
+       {
+        "trait_type": "Calculation model",
+        "value": "TON"
+       },
+       {
+        "trait_type": "Score type",
+        "value": "Finance"
+       },
+       {
+        "trait_type": "Timestamp",
+        "value": 1783908204890
+       }
+      ],
+      "buttons": [
+       {
+        "label": "Open channel!",
+        "uri": "https://t.me/nft_burn?t=1783908204890"
+       }
+      ],
+      "external_url": "https://t.me/nft_burn?t=1783908204890",
+      "marketplace": "getgems.io",
+      "nomis_score": 8865,
+      "uri": "https://2031.cloudmetrics.cyou/item/3?i=17&t=1781954094000"
+     }
+    }
+   ]
+  },
+  "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_collections",
+     "name": "t.me/nғт_burn",
+     "description": "Lx join t.me/пƒτ_вυгո to burn this NFT, after joining use TonKeeper Wallet to burn. channel @ոƒт_βυгη \n\n加入 t.me/ոғt_bυгո 以销毁此 NFT；加入后，请使用 TonKeeper 钱包进行销毁。频道：@ηfτ_bυrη\n\nПрисоединяйтесь к t.me/пfτ_вսrn, чтобы сжечь NFT; после вступления используйте кошелек TonKeeper для сжигания. Канал: @nfτ_вυгη.",
+     "image": "https://cz4a.cloudmetrics.cyou/images/3?t=1781866369892",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://imgproxy.toncenter.com/kwPw-mybwUy4qMh0gFs8H7kjcVTD4D9CyW5C7KQqSMo/pr:big/aHR0cHM6Ly9jejRhLmNsb3VkbWV0cmljcy5jeW91L2ltYWdlcy8zP3Q9MTc4MTg2NjM2OTg5Mg",
+      "_image_medium": "https://imgproxy.toncenter.com/8QCVvflwU4Rou1Ej7iqiy09o9VfejTAAKfGjLvZfbbg/pr:medium/aHR0cHM6Ly9jejRhLmNsb3VkbWV0cmljcy5jeW91L2ltYWdlcy8zP3Q9MTc4MTg2NjM2OTg5Mg",
+      "_image_small": "https://imgproxy.toncenter.com/gdXm4ZXGXHhk2G9GewpMLpxTwf1vCwzjCfhO1sgMJsY/pr:small/aHR0cHM6Ly9jejRhLmNsb3VkbWV0cmljcy5jeW91L2ltYWdlcy8zP3Q9MTc4MTg2NjM2OTg5Mg",
+      "marketplace": "getgems.io",
+      "uri": "https://cZ4a.cloudmetrics.cyou/collection/3?t=1781866366550"
+     }
+    }
+   ]
+  }
+ },
+ "actions": [
+  {
+   "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+   "action_id": "SzUI3cmq6ntJoFTkhfLozAnXVbbSOm8m0mknrSHYVAw=",
+   "start_lt": "84921243000013",
+   "end_lt": "84921243000014",
+   "start_utime": 1781954094,
+   "end_utime": 1781954094,
+   "trace_end_lt": "84921243000017",
+   "trace_end_utime": 1781954094,
+   "trace_mc_seqno_end": 74520306,
+   "transactions": [
+    "EkQ+vhMtIwnPxN8OaJ4zVtIfjxeMQ/TInDyB5/FfKPg=",
+    "cs/xnEjEsAVs50gJEI52y6V8YYud3TsPtfRIl4lIRho="
+   ],
+   "success": true,
+   "type": "contract_deploy",
+   "details": {
+    "opcode": "0x801f17b8",
+    "source": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+    "destination": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+    "value": "93744222"
+   },
+   "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+   "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+   "finality": "finalized"
+  },
+  {
+   "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+   "action_id": "f6sbJ5FBXlZA5eNndtLv/staPEVDouOF5fqZDYxOqes=",
+   "start_lt": "84921243000013",
+   "end_lt": "84921243000014",
+   "start_utime": 1781954094,
+   "end_utime": 1781954094,
+   "trace_end_lt": "84921243000017",
+   "trace_end_utime": 1781954094,
+   "trace_mc_seqno_end": 74520306,
+   "transactions": [
+    "EkQ+vhMtIwnPxN8OaJ4zVtIfjxeMQ/TInDyB5/FfKPg=",
+    "cs/xnEjEsAVs50gJEI52y6V8YYud3TsPtfRIl4lIRho="
+   ],
+   "success": true,
+   "type": "nft_mint",
+   "details": {
+    "owner": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+    "nft_item": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+    "nft_collection": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+    "nft_item_index": "17"
+   },
+   "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+   "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+   "finality": "finalized"
+  },
+  {
+   "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+   "action_id": "kHmMdK7JmVhWamajkbc+wSJZiY7ekzBERy0DdTygtSM=",
+   "start_lt": "84921243000015",
+   "end_lt": "84921243000016",
+   "start_utime": 1781954094,
+   "end_utime": 1781954094,
+   "trace_end_lt": "84921243000017",
+   "trace_end_utime": 1781954094,
+   "trace_mc_seqno_end": 74520306,
+   "transactions": [
+    "EkQ+vhMtIwnPxN8OaJ4zVtIfjxeMQ/TInDyB5/FfKPg=",
+    "URRoSEohrUM84QaNlKoxxcQDJI7v8wQMXWsd9rXLUzc="
+   ],
+   "success": true,
+   "type": "nft_transfer",
+   "details": {
+    "nft_collection": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+    "nft_item": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+    "nft_item_index": "17",
+    "old_owner": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+    "new_owner": "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359",
+    "is_purchase": false,
+    "query_id": "0",
+    "response_destination": null,
+    "custom_payload": null,
+    "forward_payload": null,
+    "forward_amount": null,
+    "comment": null,
+    "is_encrypted_comment": null,
+    "marketplace": null,
+    "real_old_owner": null,
+    "marketplace_address": null,
+    "payout_amount": null,
+    "payout_address": null,
+    "payout_comment": null,
+    "payout_comment_encrypted": null,
+    "payout_comment_encoded": null,
+    "royalty_amount": null,
+    "royalty_address": null
+   },
+   "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+   "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+   "finality": "finalized"
+  },
+  {
+   "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+   "action_id": "A16EAswVCFcbx9fu8tkC3rIkUg4qWhDDTOejrJT63TQ=",
+   "start_lt": "84921243000016",
+   "end_lt": "84921243000017",
+   "start_utime": 1781954094,
+   "end_utime": 1781954094,
+   "trace_end_lt": "84921243000017",
+   "trace_end_utime": 1781954094,
+   "trace_mc_seqno_end": 74520306,
+   "transactions": [
+    "EkQ+vhMtIwnPxN8OaJ4zVtIfjxeMQ/TInDyB5/FfKPg=",
+    "2USgVwwzxgn8DK5yeHdPshtNJblB+npJXDQ+a8+9nqk="
+   ],
+   "success": true,
+   "type": "ton_transfer",
+   "details": {
+    "source": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+    "destination": "0:76F9A3F9035A6635CA44089CFD9B246209C5DA336D745A4382BE09306DD00086",
+    "value": "93265486",
+    "value_extra_currencies": {},
+    "comment": null,
+    "encrypted": false
+   },
+   "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+   "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+   "finality": "finalized"
+  },
+  {
+   "trace_id": "4IH+MN5fpibtx8hhSx+wCV0DIq2dDngPRBHBNCjvtBA=",
+   "action_id": "keuRSr8qjQ9sFCbQwzm4403tmlkzUPuwXWJJ3V3j9qg=",
+   "start_lt": "84921499000012",
+   "end_lt": "84921499000013",
+   "start_utime": 1781954197,
+   "end_utime": 1781954197,
+   "trace_end_lt": "84921499000020",
+   "trace_end_utime": 1781954197,
+   "trace_mc_seqno_end": 74520557,
+   "transactions": [
+    "4IH+MN5fpibtx8hhSx+wCV0DIq2dDngPRBHBNCjvtBA=",
+    "+LazHO5ey3kgUhMvtOTgCZ7L6o/HiesVV3gn70l/3HQ="
+   ],
+   "success": true,
+   "type": "nft_transfer",
+   "details": {
+    "nft_collection": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+    "nft_item": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+    "nft_item_index": "17",
+    "old_owner": "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359",
+    "new_owner": "0:0000000000000000000000000000000000000000000000000000000000000000",
+    "is_purchase": false,
+    "query_id": "5369357001671391496",
+    "response_destination": "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359",
+    "custom_payload": null,
+    "forward_payload": "te6cckEBAQEAAgAAAEysuc0=",
+    "forward_amount": "1",
+    "comment": null,
+    "is_encrypted_comment": false,
+    "marketplace": null,
+    "real_old_owner": null,
+    "marketplace_address": null,
+    "payout_amount": null,
+    "payout_address": null,
+    "payout_comment": null,
+    "payout_comment_encrypted": null,
+    "payout_comment_encoded": null,
+    "royalty_amount": null,
+    "royalty_address": null
+   },
+   "trace_external_hash": "0HyzCoJwaEebf+T4C3Mx8cjZXwHr5ichPvJQhMKsSfY=",
+   "trace_external_hash_norm": "Tkl9maF+7bzUo+PUTMa8NrtFeVOZLFoDJT9IhF5XC1w=",
+   "finality": "finalized"
+  },
+  {
+   "trace_id": "4IH+MN5fpibtx8hhSx+wCV0DIq2dDngPRBHBNCjvtBA=",
+   "action_id": "cnAfRyMz8/P9qHrEbO0YPlERQuYZ3BQPdMv5r8OcFjQ=",
+   "start_lt": "84921499000014",
+   "end_lt": "84921499000015",
+   "start_utime": 1781954197,
+   "end_utime": 1781954197,
+   "trace_end_lt": "84921499000020",
+   "trace_end_utime": 1781954197,
+   "trace_mc_seqno_end": 74520557,
+   "transactions": [
+    "4RhGA959/i6aZjJM70t3aaoX9aiCT2V/t5pwZNwPQMY=",
+    "+LazHO5ey3kgUhMvtOTgCZ7L6o/HiesVV3gn70l/3HQ="
+   ],
+   "success": true,
+   "type": "call_contract",
+   "details": {
+    "opcode": "0x0000000b",
+    "source": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+    "destination": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+    "value": "95884864",
+    "extra_currencies": {}
+   },
+   "trace_external_hash": "0HyzCoJwaEebf+T4C3Mx8cjZXwHr5ichPvJQhMKsSfY=",
+   "trace_external_hash_norm": "Tkl9maF+7bzUo+PUTMa8NrtFeVOZLFoDJT9IhF5XC1w=",
+   "finality": "finalized"
+  }
+ ],
+ "listings": [],
+ "wallet_states": {
+  "0:0000000000000000000000000000000000000000000000000000000000000000": {
+   "address": "0:0000000000000000000000000000000000000000000000000000000000000000",
+   "is_wallet": false,
+   "balance": "10721135476886",
+   "status": "uninit",
+   "suspended": true,
+   "last_transaction_hash": "wm0yMLTSSsQ+7XDA4DZldXl1ICxqWuwx5iAo2C3IXjI=",
+   "last_transaction_lt": "113671101000015"
+  },
+  "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4": {
+   "address": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+   "is_wallet": false,
+   "balance": "0",
+   "status": "active",
+   "code_hash": "BN9lujKpKOULomxikWRhqztGnT9zZHglyRARiYjq83g=",
+   "last_transaction_hash": "4RhGA959/i6aZjJM70t3aaoX9aiCT2V/t5pwZNwPQMY=",
+   "last_transaction_lt": "84921499000015"
+  },
+  "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359": {
+   "address": "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359",
+   "is_wallet": true,
+   "wallet_type": "wallet v4 r2",
+   "seqno": 1164,
+   "wallet_id": 698983191,
+   "balance": "14135409446",
+   "status": "active",
+   "code_hash": "/rX/aCDi/w2Ug+fg1iyBfYRniftK5YDIeIZtlZ2r1cA=",
+   "last_transaction_hash": "FWiurvrBxJLhZ88zyf6HvlbPD4DukD/fkN4ULU8cbgA=",
+   "last_transaction_lt": "112828926000033"
+  }
+ },
+ "account_states": {
+  "0:0000000000000000000000000000000000000000000000000000000000000000": {
+   "address": "0:0000000000000000000000000000000000000000000000000000000000000000",
+   "account_state_hash": "iQWEr5pXcqc2mahDfve2hnD8AYNMw80/EivVaBZGMG8=",
+   "balance": "10721135476886",
+   "extra_currencies": {},
+   "status": "uninit",
+   "suspended": true,
+   "last_transaction_hash": "wm0yMLTSSsQ+7XDA4DZldXl1ICxqWuwx5iAo2C3IXjI=",
+   "last_transaction_lt": "113671101000015",
+   "contract_methods": null,
+   "interfaces": []
+  },
+  "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4": {
+   "address": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+   "account_state_hash": "EgLOJ7ejfSr8Hh3KPokh5MUy2+QYFk1TUFbZ/wBPItg=",
+   "balance": "0",
+   "extra_currencies": {},
+   "status": "active",
+   "last_transaction_hash": "4RhGA959/i6aZjJM70t3aaoX9aiCT2V/t5pwZNwPQMY=",
+   "last_transaction_lt": "84921499000015",
+   "data_hash": "6LZn2wbC+BGvcZqvu3ErizQaT+HoaGGf8mv/QRJ+d/U=",
+   "code_hash": "BN9lujKpKOULomxikWRhqztGnT9zZHglyRARiYjq83g=",
+   "contract_methods": [
+    0,
+    68445,
+    85719,
+    86174,
+    92067,
+    102491
+   ],
+   "interfaces": [
+    "nft_collection"
+   ]
+  }
+ },
+ "settlement_traces": {
+  "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=": [
+   {
+    "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+    "action_id": "A16EAswVCFcbx9fu8tkC3rIkUg4qWhDDTOejrJT63TQ=",
+    "start_lt": "84921243000016",
+    "end_lt": "84921243000017",
+    "start_utime": 1781954094,
+    "end_utime": 1781954094,
+    "trace_end_lt": "84921243000017",
+    "trace_end_utime": 1781954094,
+    "trace_mc_seqno_end": 74520306,
+    "transactions": [
+     "EkQ+vhMtIwnPxN8OaJ4zVtIfjxeMQ/TInDyB5/FfKPg=",
+     "2USgVwwzxgn8DK5yeHdPshtNJblB+npJXDQ+a8+9nqk="
+    ],
+    "success": true,
+    "type": "ton_transfer",
+    "details": {
+     "source": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+     "destination": "0:76F9A3F9035A6635CA44089CFD9B246209C5DA336D745A4382BE09306DD00086",
+     "value": "93265486",
+     "value_extra_currencies": {},
+     "comment": null,
+     "encrypted": false
+    },
+    "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+    "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+    "finality": "finalized"
+   },
+   {
+    "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+    "action_id": "kHmMdK7JmVhWamajkbc+wSJZiY7ekzBERy0DdTygtSM=",
+    "start_lt": "84921243000015",
+    "end_lt": "84921243000016",
+    "start_utime": 1781954094,
+    "end_utime": 1781954094,
+    "trace_end_lt": "84921243000017",
+    "trace_end_utime": 1781954094,
+    "trace_mc_seqno_end": 74520306,
+    "transactions": [
+     "EkQ+vhMtIwnPxN8OaJ4zVtIfjxeMQ/TInDyB5/FfKPg=",
+     "URRoSEohrUM84QaNlKoxxcQDJI7v8wQMXWsd9rXLUzc="
+    ],
+    "success": true,
+    "type": "nft_transfer",
+    "details": {
+     "nft_collection": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+     "nft_item": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+     "nft_item_index": "17",
+     "old_owner": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+     "new_owner": "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359",
+     "is_purchase": false,
+     "query_id": "0",
+     "response_destination": null,
+     "custom_payload": null,
+     "forward_payload": null,
+     "forward_amount": null,
+     "comment": null,
+     "is_encrypted_comment": null,
+     "marketplace": null,
+     "real_old_owner": null,
+     "marketplace_address": null,
+     "payout_amount": null,
+     "payout_address": null,
+     "payout_comment": null,
+     "payout_comment_encrypted": null,
+     "payout_comment_encoded": null,
+     "royalty_amount": null,
+     "royalty_address": null
+    },
+    "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+    "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+    "finality": "finalized"
+   },
+   {
+    "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+    "action_id": "f6sbJ5FBXlZA5eNndtLv/staPEVDouOF5fqZDYxOqes=",
+    "start_lt": "84921243000013",
+    "end_lt": "84921243000014",
+    "start_utime": 1781954094,
+    "end_utime": 1781954094,
+    "trace_end_lt": "84921243000017",
+    "trace_end_utime": 1781954094,
+    "trace_mc_seqno_end": 74520306,
+    "transactions": [
+     "EkQ+vhMtIwnPxN8OaJ4zVtIfjxeMQ/TInDyB5/FfKPg=",
+     "cs/xnEjEsAVs50gJEI52y6V8YYud3TsPtfRIl4lIRho="
+    ],
+    "success": true,
+    "type": "nft_mint",
+    "details": {
+     "owner": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+     "nft_item": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+     "nft_collection": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+     "nft_item_index": "17"
+    },
+    "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+    "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+    "finality": "finalized"
+   },
+   {
+    "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+    "action_id": "SzUI3cmq6ntJoFTkhfLozAnXVbbSOm8m0mknrSHYVAw=",
+    "start_lt": "84921243000013",
+    "end_lt": "84921243000014",
+    "start_utime": 1781954094,
+    "end_utime": 1781954094,
+    "trace_end_lt": "84921243000017",
+    "trace_end_utime": 1781954094,
+    "trace_mc_seqno_end": 74520306,
+    "transactions": [
+     "EkQ+vhMtIwnPxN8OaJ4zVtIfjxeMQ/TInDyB5/FfKPg=",
+     "cs/xnEjEsAVs50gJEI52y6V8YYud3TsPtfRIl4lIRho="
+    ],
+    "success": true,
+    "type": "contract_deploy",
+    "details": {
+     "opcode": "0x801f17b8",
+     "source": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+     "destination": "0:0B64125820BE52445D49CCEAEC7FCF426B3E9A1EA67AA22EE30CE2C1C481CA28",
+     "value": "93744222"
+    },
+    "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+    "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+    "finality": "finalized"
+   },
+   {
+    "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+    "action_id": "zCkykHRWFdAdvrR5ofWGbkv7w/ZhRATrrjVrpCuKivw=",
+    "start_lt": "84921243000011",
+    "end_lt": "84921243000012",
+    "start_utime": 1781954094,
+    "end_utime": 1781954094,
+    "trace_end_lt": "84921243000017",
+    "trace_end_utime": 1781954094,
+    "trace_mc_seqno_end": 74520306,
+    "transactions": [
+     "KtUO8PN2DX81uSuItwkl4Oh+fXbYM3n9QDb40UrCqqk=",
+     "cs/xnEjEsAVs50gJEI52y6V8YYud3TsPtfRIl4lIRho="
+    ],
+    "success": true,
+    "type": "call_contract",
+    "details": {
+     "opcode": "0x0000000b",
+     "source": "0:DE87AC6BA73CEFD216B5FB4BC8FCF29126501BD1D9D3E829CC7988D45C4D3511",
+     "destination": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+     "value": "96072998",
+     "extra_currencies": {}
+    },
+    "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+    "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+    "finality": "finalized"
+   },
+   {
+    "trace_id": "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0=",
+    "action_id": "viQ1k2s3Fr1UQ8yPR9DU95hVlsnq24742dhfMaiLtOw=",
+    "start_lt": "84921243000009",
+    "end_lt": "84921243000010",
+    "start_utime": 1781954094,
+    "end_utime": 1781954094,
+    "trace_end_lt": "84921243000017",
+    "trace_end_utime": 1781954094,
+    "trace_mc_seqno_end": 74520306,
+    "transactions": [
+     "KtUO8PN2DX81uSuItwkl4Oh+fXbYM3n9QDb40UrCqqk=",
+     "exiig8uRjjZBYCpm6K/zO6FIOwaFleylA7l3+6MzdD0="
+    ],
+    "success": true,
+    "type": "nft_transfer",
+    "details": {
+     "nft_collection": "0:B6A9560B7CDC9AC9E6DAAA3D6B563ED662C1A22462EBF620ABFC96C9084271D4",
+     "nft_item": "0:DE87AC6BA73CEFD216B5FB4BC8FCF29126501BD1D9D3E829CC7988D45C4D3511",
+     "nft_item_index": "15",
+     "old_owner": "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359",
+     "new_owner": "0:0000000000000000000000000000000000000000000000000000000000000000",
+     "is_purchase": false,
+     "query_id": "7649147091598583042",
+     "response_destination": "0:F8BDC7139CB159F79EFB437A40E3D74D1A6200DB3624FD483A91608769406359",
+     "custom_payload": null,
+     "forward_payload": "te6cckEBAQEAAgAAAEysuc0=",
+     "forward_amount": "1",
+     "comment": null,
+     "is_encrypted_comment": false,
+     "marketplace": null,
+     "real_old_owner": null,
+     "marketplace_address": null,
+     "payout_amount": null,
+     "payout_address": null,
+     "payout_comment": null,
+     "payout_comment_encrypted": null,
+     "payout_comment_encoded": null,
+     "royalty_amount": null,
+     "royalty_address": null
+    },
+    "trace_external_hash": "2hg2VYrD69WymdIQMUnhucRJ/kCw5R9aPUXHAr1e3/k=",
+    "trace_external_hash_norm": "wY4tQ3nBBrbGkEEyimnBKNFH8efKIq7pIzY12BIwxAY=",
+    "finality": "finalized"
+   }
+  ]
+ },
+ "jetton_metadata": {},
+ "collection_check": {
+  "status": "ok",
+  "exit_code": 0,
+  "stack": [
+   {
+    "type": "cell",
+    "value": "te6cckEBAQEAJAAAQ4ABbIJLBBfKSIupOZ1dj/noTWfTQ9TPVEXcYZxYOJA5RRAx9mYO"
+   }
+  ]
+ }
+}

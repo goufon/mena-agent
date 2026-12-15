@@ -1,0 +1,668 @@
+"""Our own store of gift traits (ADR-0079): one SQLite file, no server.
+
+Traits of a gift (model, backdrop, symbol) never change after it is minted, so they are
+kept here and searched locally. Owners and listings change all the time: they are never
+stored — the search asks Toncenter for them fresh, only for the gifts that fit.
+
+Per gift: the address (32 bytes), the collection and trait ids, the number — and the same
+in the search index. The gift's name is not stored: it is the registry's gift name and the number. WAL lets searches read while a sync writes.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import time
+from pathlib import Path
+from typing import Callable
+
+from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
+
+from .fetch import (
+    all_gifts, detect_unflagged_sales, fresh_states_by_address,
+    recent_gifts, recent_listing_changes, sale_prices,
+)
+
+DEFAULT_PATH = Path(__file__).resolve().parents[3] / ".cache" / "gifts.sqlite"
+TRAITS = ("model", "backdrop", "symbol")
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS collection(id INTEGER PRIMARY KEY, address TEXT NOT NULL UNIQUE, synced_at REAL, gifts INTEGER);
+CREATE TABLE IF NOT EXISTS trait(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL, UNIQUE(kind, value));
+CREATE TABLE IF NOT EXISTS gift(
+    address BLOB PRIMARY KEY, collection INTEGER NOT NULL, number INTEGER,
+    model INTEGER, backdrop INTEGER, symbol INTEGER) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS gift_traits ON gift(collection, model, backdrop, symbol);
+CREATE TABLE IF NOT EXISTS listing(
+    address BLOB PRIMARY KEY,
+    collection INTEGER NOT NULL,
+    sale_contract TEXT,
+    price_nano INTEGER,
+    price_kind TEXT NOT NULL,
+    updated_at REAL NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS listing_coll_price ON listing(collection, price_kind, price_nano);
+CREATE TABLE IF NOT EXISTS listing_sync(
+    collection INTEGER PRIMARY KEY,
+    full_at REAL,
+    quick_at REAL,
+    max_lt INTEGER,
+    on_sale_count INTEGER NOT NULL DEFAULT 0,
+    priced_count INTEGER NOT NULL DEFAULT 0,
+    floor_nano INTEGER
+);
+CREATE TABLE IF NOT EXISTS floor_snapshot(
+    collection INTEGER NOT NULL,
+    model INTEGER,
+    ts REAL NOT NULL,
+    floor_nano INTEGER,
+    median_nano INTEGER,
+    priced_count INTEGER NOT NULL,
+    on_sale_count INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS floor_snap_coll_ts ON floor_snapshot(collection, model, ts);
+"""
+
+
+class GiftStore:
+    def __init__(self, path: Path = DEFAULT_PATH) -> None:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(path, check_same_thread=False)
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=NORMAL")
+        self._db.executescript(_SCHEMA)
+        columns = {r[1] for r in self._db.execute("PRAGMA table_info(collection)")}
+        with self._db:  # stores made before the quick update (2026-11-20)
+            if "full_at" not in columns:
+                self._db.execute("ALTER TABLE collection ADD COLUMN full_at REAL")
+                self._db.execute("UPDATE collection SET full_at = synced_at")
+            if "max_lt" not in columns:
+                self._db.execute("ALTER TABLE collection ADD COLUMN max_lt INTEGER")
+
+    def close(self) -> None:
+        self._db.close()
+
+    def _trait_id(self, kind: str, value: str | None) -> int | None:
+        if value is None:
+            return None
+        self._db.execute("INSERT OR IGNORE INTO trait(kind, value) VALUES (?, ?)", (kind, value))
+        return self._db.execute("SELECT id FROM trait WHERE kind = ? AND value = ?", (kind, value)).fetchone()[0]
+
+    def _collection_id(self, address: str) -> int:
+        self._db.execute("INSERT OR IGNORE INTO collection(address) VALUES (?)", (address,))
+        return self._db.execute("SELECT id FROM collection WHERE address = ?", (address,)).fetchone()[0]
+
+    def sync(self, client: ToncenterClient, collection: str, *, now: Callable[[], float] = time.time) -> int | None:
+        """Download the whole collection and store its traits; the number of gifts, or None when the
+        download failed or was cut (then the store keeps what it had)."""
+        try:
+            gifts, complete, top = all_gifts(client, collection)
+        except ToncenterError:
+            return None
+        if not complete:
+            return None
+        with self._db:  # one transaction: a search never sees half a collection
+            cid = self._put(collection, gifts)
+            self._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = ?, max_lt = ? WHERE id = ?",
+                             (now(), now(), len(gifts), top, cid))
+        return len(gifts)
+
+    def update(self, client: ToncenterClient, collection: str, *, now: Callable[[], float] = time.time) -> int | None:
+        """Quick update: only the gifts with transactions newer than the last update (new ones are among them);
+        the number of new gifts, or None when the collection was never fully loaded or the download failed."""
+        row = self._db.execute("SELECT id, max_lt, full_at FROM collection WHERE address = ?", (collection,)).fetchone()
+        if row is None or row[2] is None:
+            return None
+        cid, since = row[0], row[1]
+        known = lambda address: self._db.execute(  # noqa: E731
+            "SELECT 1 FROM gift WHERE address = ?", (bytes.fromhex(address.split(":")[1]),)).fetchone() is not None
+        try:
+            gifts, complete, top = recent_gifts(client, collection, since, known)
+        except ToncenterError:
+            return None
+        if not complete:
+            return None
+        new = sum(not known(g["address"]) for g in gifts)
+        with self._db:
+            self._put(collection, gifts)
+            count = self._db.execute("SELECT COUNT(*) FROM gift WHERE collection = ?", (cid,)).fetchone()[0]
+            self._db.execute("UPDATE collection SET synced_at = ?, gifts = ?, max_lt = MAX(COALESCE(max_lt, 0), ?) "
+                             "WHERE id = ?", (now(), count, top or 0, cid))
+        return new
+
+    def _put(self, collection: str, gifts: list[dict]) -> int:
+        cid = self._collection_id(collection)
+        rows = [(bytes.fromhex(g["address"].split(":")[1]), cid, g["number"],
+                 *(self._trait_id(t, g[t]) for t in TRAITS)) for g in gifts]
+        self._db.executemany("INSERT OR REPLACE INTO gift VALUES (?, ?, ?, ?, ?, ?)", rows)
+        return cid
+
+    def full_at(self, collection: str) -> float | None:
+        row = self._db.execute("SELECT full_at FROM collection WHERE address = ?", (collection,)).fetchone()
+        return row[0] if row else None
+
+    def synced_at(self, collection: str) -> float | None:
+        row = self._db.execute("SELECT synced_at FROM collection WHERE address = ?", (collection,)).fetchone()
+        return row[0] if row else None
+
+    def get(self, address: str) -> dict | None:
+        """One gift by raw address (`0:<hex>`), or None if absent from the store."""
+        parts = address.split(":", 1)
+        if len(parts) != 2 or parts[0] != "0":
+            return None
+        try:
+            key = bytes.fromhex(parts[1])
+        except ValueError:
+            return None
+        joins = " ".join(f"LEFT JOIN trait t_{t} ON t_{t}.id = g.{t}" for t in TRAITS)
+        row = self._db.execute(
+            f"SELECT c.address, g.number, t_model.value, t_backdrop.value, t_symbol.value "
+            f"FROM gift g JOIN collection c ON c.id = g.collection {joins} WHERE g.address = ?", (key,)).fetchone()
+        if row is None:
+            return None
+        return {"address": address, "collection": row[0], "number": row[1],
+                "model": row[2], "backdrop": row[3], "symbol": row[4]}
+
+    def find(self, collections: list[str], wanted: dict[str, str]) -> list[dict]:
+        """Gifts of these collections whose traits are exactly the wanted values."""
+        where = [f"c.address IN ({','.join('?' * len(collections))})"]
+        args: list = list(collections)
+        for trait, value in wanted.items():
+            if trait not in TRAITS:
+                raise ValueError(trait)
+            where.append(f"t_{trait}.value = ?")
+            args.append(value)
+        joins = " ".join(f"LEFT JOIN trait t_{t} ON t_{t}.id = g.{t}" for t in TRAITS)
+        rows = self._db.execute(
+            f"SELECT g.address, c.address, g.number, t_model.value, t_backdrop.value, t_symbol.value "
+            f"FROM gift g JOIN collection c ON c.id = g.collection {joins} WHERE {' AND '.join(where)}", args).fetchall()
+        return [{"address": "0:" + r[0].hex(), "collection": r[1], "number": r[2],
+                 "model": r[3], "backdrop": r[4], "symbol": r[5]} for r in rows]
+
+    def values(self, collections: list[str], trait: str) -> set[str]:
+        """Every value of a trait that the gifts of these collections have (for matching what the user typed)."""
+        if trait not in TRAITS:
+            raise ValueError(trait)
+        rows = self._db.execute(
+            f"SELECT DISTINCT t.value FROM gift g JOIN trait t ON t.id = g.{trait} JOIN collection c ON c.id = g.collection "
+            f"WHERE c.address IN ({','.join('?' * len(collections))})", collections).fetchall()
+        return {r[0] for r in rows}
+
+    def combo_stats(self, collections: list[str]) -> tuple[dict[tuple[str, str | None, str | None], int], dict[str, int]]:
+        """Local population counts: ((coll, model, backdrop) -> count, coll -> total_gifts)."""
+        if not collections:
+            return {}, {}
+        placeholders = ",".join("?" * len(collections))
+        totals_rows = self._db.execute(
+            f"SELECT c.address, COUNT(*) FROM gift g JOIN collection c ON c.id = g.collection "
+            f"WHERE c.address IN ({placeholders}) GROUP BY c.address",
+            collections,
+        ).fetchall()
+        totals = {r[0]: r[1] for r in totals_rows}
+        combo_rows = self._db.execute(
+            f"SELECT c.address, t_m.value, t_b.value, COUNT(*) FROM gift g "
+            f"JOIN collection c ON c.id = g.collection "
+            f"LEFT JOIN trait t_m ON t_m.id = g.model "
+            f"LEFT JOIN trait t_b ON t_b.id = g.backdrop "
+            f"WHERE c.address IN ({placeholders}) GROUP BY c.address, t_m.value, t_b.value",
+            collections,
+        ).fetchall()
+        combos = {(r[0], r[1], r[2]): r[3] for r in combo_rows}
+        return combos, totals
+
+    # --- Active listing & true floor index (Stage 2.3) ---
+
+    @staticmethod
+    def _addr_bytes(address: str | None) -> bytes | None:
+        if not address:
+            return None
+        parts = address.split(":", 1)
+        if len(parts) != 2 or parts[0] != "0":
+            return None
+        try:
+            return bytes.fromhex(parts[1])
+        except ValueError:
+            return None
+
+    @staticmethod
+    def _median_int(sorted_vals: list[int]) -> int | None:
+        n = len(sorted_vals)
+        if n == 0:
+            return None
+        mid = n // 2
+        return sorted_vals[mid] if n % 2 else (sorted_vals[mid - 1] + sorted_vals[mid]) // 2
+
+    def _listing_row(self, g: dict, cid: int, price, ts: float) -> tuple | None:
+        key = self._addr_bytes(g.get("address"))
+        if key is None:
+            return None
+        if price is not None and not price.complete and price.nano > 0:
+            kind, nano = "priced", int(price.nano)
+        elif price is not None and not price.complete and price.jettons:
+            kind, nano = "jettons", None
+        else:
+            kind, nano = "hidden", None
+        return (key, cid, g.get("sale_contract"), nano, kind, ts)
+
+    def _record_snapshots(self, cid: int, ts: float) -> tuple[int, int, int | None]:
+        """Compute collection & per-model floor stats from `listing` and append to `floor_snapshot`."""
+        rows = self._db.execute(
+            "SELECT l.price_kind, l.price_nano, g.model FROM listing l "
+            "LEFT JOIN gift g ON g.address = l.address WHERE l.collection = ?",
+            (cid,),
+        ).fetchall()
+        on_sale_count = len(rows)
+        all_priced = sorted(r[1] for r in rows if r[0] == "priced" and r[1] is not None)
+        floor_nano = all_priced[0] if all_priced else None
+        med_nano = self._median_int(all_priced)
+        snaps = [(cid, None, ts, floor_nano, med_nano, len(all_priced), on_sale_count)]
+
+        by_model: dict[int, list[int]] = {}
+        by_model_total: dict[int, int] = {}
+        for kind, nano, mid in rows:
+            if mid is None:
+                continue
+            by_model_total[mid] = by_model_total.get(mid, 0) + 1
+            if kind == "priced" and nano is not None:
+                by_model.setdefault(mid, []).append(nano)
+        for mid, tot in by_model_total.items():
+            mp = sorted(by_model.get(mid) or [])
+            snaps.append((cid, mid, ts, mp[0] if mp else None, self._median_int(mp), len(mp), tot))
+        self._db.executemany(
+            "INSERT INTO floor_snapshot(collection, model, ts, floor_nano, median_nano, priced_count, on_sale_count) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            snaps,
+        )
+        return on_sale_count, len(all_priced), floor_nano
+
+    # Above this size Toncenter's /nft/items?collection_address=...&offset=... fails with 500 on deep pages;
+    # use offset-free address batching against our already-synced local `gift` catalog instead.
+    LARGE_COLLECTION_THRESHOLD = 45_000
+
+    def _stored_gifts_with_recent(self, client: ToncenterClient, collection: str) -> tuple[list[dict], bool, int | None]:
+        """Refresh newly minted/transferred gifts via `recent_gifts`, then fetch fresh sale states
+        for every stored gift in `collection` without using deep `offset` pagination."""
+        row = self._db.execute("SELECT max_lt FROM collection WHERE address = ?", (collection,)).fetchone()
+        since_lt = row[0] if row else None
+        known_fn = lambda address: self._db.execute(  # noqa: E731
+            "SELECT 1 FROM gift WHERE address = ?", (self._addr_bytes(address) or b"",)
+        ).fetchone() is not None
+        recent_top: int | None = None
+        try:
+            touched, _, recent_top = recent_gifts(client, collection, since_lt, known_fn)
+            if touched:
+                with self._db:
+                    self._put(collection, touched)
+        except ToncenterError:
+            pass
+        stored = self.find([collection], {})
+        if not stored:
+            return [], False, None
+        gifts, complete, top = fresh_states_by_address(client, stored)
+        best_top = max([t for t in (top, recent_top, since_lt) if t is not None], default=None)
+        return gifts, complete, best_top
+
+    def sync_listings(
+        self,
+        client: ToncenterClient,
+        collection: str,
+        registry,
+        *,
+        now: Callable[[], float] = time.time,
+    ) -> dict | None:
+        """Full listing index for one gift collection: every active `on_sale` gift + decoded price."""
+        stored_row = self._db.execute(
+            "SELECT gifts, full_at FROM collection WHERE address = ?", (collection,),
+        ).fetchone()
+        use_addr_batches = bool(
+            stored_row and stored_row[1] is not None and (stored_row[0] or 0) >= self.LARGE_COLLECTION_THRESHOLD
+        )
+        if use_addr_batches:
+            gifts, complete, top = self._stored_gifts_with_recent(client, collection)
+        else:
+            try:
+                gifts, complete, top = all_gifts(client, collection)
+            except ToncenterError:
+                gifts, complete, top = [], False, None
+            if not complete and stored_row and stored_row[1] is not None and (stored_row[0] or 0) > 0:
+                gifts, complete, top = self._stored_gifts_with_recent(client, collection)
+        if not complete:
+            return None
+        gateways = registry.gift_gateways
+        active_on_sale = [
+            g for g in gifts
+            if g.get("on_sale") and (g.get("real_owner") or g.get("owner")) not in gateways
+        ]
+        prices, errs = sale_prices(client, active_on_sale, registry)
+        extra_prices, extra_contracts, extra_errs = detect_unflagged_sales(client, gifts, registry)
+        errs = errs + extra_errs
+        if extra_contracts:
+            prices = {**prices, **extra_prices}
+            by_addr = {g["address"]: g for g in gifts}
+            for addr, (sale_addr, seller) in extra_contracts.items():
+                if seller in gateways:
+                    continue
+                base = by_addr.get(addr)
+                if base is not None:
+                    active_on_sale.append({**base, "on_sale": True, "sale_contract": sale_addr, "real_owner": seller})
+        ts = now()
+        with self._db:
+            cid = self._put(collection, gifts)
+            self._db.execute(
+                "UPDATE collection SET synced_at = ?, full_at = ?, gifts = ?, max_lt = MAX(COALESCE(max_lt, 0), ?) WHERE id = ?",
+                (ts, ts, len(gifts), top or 0, cid),
+            )
+            self._db.execute("DELETE FROM listing WHERE collection = ?", (cid,))
+            lrows = [
+                row for g in active_on_sale
+                if (row := self._listing_row(g, cid, prices.get(g["address"]), ts)) is not None
+            ]
+            if lrows:
+                self._db.executemany("INSERT OR REPLACE INTO listing VALUES (?, ?, ?, ?, ?, ?)", lrows)
+            on_sale_n, priced_n, floor_nano = self._record_snapshots(cid, ts)
+            self._db.execute(
+                "INSERT OR REPLACE INTO listing_sync(collection, full_at, quick_at, max_lt, on_sale_count, priced_count, floor_nano) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (cid, ts, ts, top, on_sale_n, priced_n, floor_nano),
+            )
+        return {
+            "total_gifts": len(gifts),
+            "on_sale": on_sale_n,
+            "priced": priced_n,
+            "hidden": on_sale_n - priced_n,
+            "floor_nano": floor_nano,
+            "errors": errs,
+        }
+
+    DEFAULT_LISTING_TTL_S = 60.0
+
+    def update_listings(
+        self,
+        client: ToncenterClient,
+        collection: str,
+        registry,
+        *,
+        max_pages: int = 10,
+        now: Callable[[], float] = time.time,
+    ) -> dict | None:
+        """Fast incremental listing update via `sort_by_last_transaction_lt`: fetches and
+        decodes ONLY gifts with `lt > since_lt` (typically 0.3–2s for hot collections)."""
+        row = self._db.execute(
+            "SELECT c.id, ls.max_lt, ls.full_at FROM collection c "
+            "JOIN listing_sync ls ON ls.collection = c.id WHERE c.address = ?",
+            (collection,),
+        ).fetchone()
+        if row is None or row[2] is None:
+            return None
+        cid, since_lt = row[0], row[1]
+        try:
+            touched, complete, top = recent_listing_changes(client, collection, since_lt, max_pages=max_pages)
+        except ToncenterError:
+            return None
+        if not complete:
+            return None
+        ts = now()
+        if not touched:
+            with self._db:
+                self._db.execute(
+                    "UPDATE listing_sync SET quick_at = ?, max_lt = MAX(COALESCE(max_lt, 0), ?) WHERE collection = ?",
+                    (ts, top or 0, cid),
+                )
+            srow = self._db.execute(
+                "SELECT on_sale_count, priced_count, floor_nano FROM listing_sync WHERE collection = ?",
+                (cid,),
+            ).fetchone()
+            on_sale_n = int(srow[0] or 0) if srow else 0
+            priced_n = int(srow[1] or 0) if srow else 0
+            floor_nano = srow[2] if srow else None
+            return {
+                "touched": 0,
+                "on_sale": on_sale_n,
+                "priced": priced_n,
+                "hidden": on_sale_n - priced_n,
+                "floor_nano": floor_nano,
+                "errors": [],
+            }
+        gateways = registry.gift_gateways
+        touched_on_sale = [
+            g for g in touched
+            if g.get("on_sale") and (g.get("real_owner") or g.get("owner")) not in gateways
+        ]
+        prices, errs = sale_prices(client, touched_on_sale, registry)
+        extra_prices, extra_contracts, extra_errs = detect_unflagged_sales(client, touched, registry)
+        errs = errs + extra_errs
+        if extra_contracts:
+            prices = {**prices, **extra_prices}
+        with self._db:
+            self._put(collection, touched)
+            for g in touched:
+                key = self._addr_bytes(g.get("address"))
+                if key is None:
+                    continue
+                addr = g["address"]
+                if addr in extra_contracts and extra_contracts[addr][1] not in gateways:
+                    sale_addr, seller = extra_contracts[addr]
+                    g_eff = {**g, "on_sale": True, "sale_contract": sale_addr, "real_owner": seller}
+                    lrow = self._listing_row(g_eff, cid, prices.get(addr), ts)
+                    if lrow is not None:
+                        self._db.execute("INSERT OR REPLACE INTO listing VALUES (?, ?, ?, ?, ?, ?)", lrow)
+                elif g.get("on_sale") and (g.get("real_owner") or g.get("owner")) not in gateways:
+                    lrow = self._listing_row(g, cid, prices.get(addr), ts)
+                    if lrow is not None:
+                        self._db.execute("INSERT OR REPLACE INTO listing VALUES (?, ?, ?, ?, ?, ?)", lrow)
+                else:
+                    self._db.execute("DELETE FROM listing WHERE address = ?", (key,))
+            on_sale_n, priced_n, floor_nano = self._record_snapshots(cid, ts)
+            count = self._db.execute("SELECT COUNT(*) FROM gift WHERE collection = ?", (cid,)).fetchone()[0]
+            self._db.execute(
+                "UPDATE collection SET synced_at = ?, gifts = ?, max_lt = MAX(COALESCE(max_lt, 0), ?) WHERE id = ?",
+                (ts, count, top or 0, cid),
+            )
+            self._db.execute(
+                "UPDATE listing_sync SET quick_at = ?, max_lt = MAX(COALESCE(max_lt, 0), ?), "
+                "on_sale_count = ?, priced_count = ?, floor_nano = ? WHERE collection = ?",
+                (ts, top or 0, on_sale_n, priced_n, floor_nano, cid),
+            )
+        return {
+            "touched": len(touched),
+            "on_sale": on_sale_n,
+            "priced": priced_n,
+            "hidden": on_sale_n - priced_n,
+            "floor_nano": floor_nano,
+            "errors": errs,
+        }
+
+    def ensure_fresh_listings(
+        self,
+        client: ToncenterClient | None,
+        collection: str,
+        registry,
+        *,
+        ttl_s: float = DEFAULT_LISTING_TTL_S,
+        max_pages: int = 5,
+        now: Callable[[], float] = time.time,
+    ) -> float | None:
+        """On-demand incremental refresh for a single already-indexed collection (no cron needed).
+
+        - Not full-indexed yet -> returns None (never blocks on a slow full sync).
+        - Fresh (`age <= ttl_s`) -> 0 network calls, returns `synced_at`.
+        - Stale (`age > ttl_s`) and `client` provided -> runs fast `update_listings(..., max_pages=max_pages)`
+          so newly listed cheap gifts from seconds ago are immediately visible. On error, falls back
+          to the existing timestamp without failing the caller."""
+        synced_at = self.listing_synced_at(collection)
+        if synced_at is None:
+            return None
+        if ttl_s >= 0 and (now() - synced_at) <= ttl_s:
+            return synced_at
+        if client is None:
+            return synced_at
+        try:
+            self.update_listings(client, collection, registry, max_pages=max_pages, now=now)
+        except Exception:
+            return synced_at
+        return self.listing_synced_at(collection)
+
+    def listing_synced_at(self, collection: str) -> float | None:
+        row = self._db.execute(
+            "SELECT COALESCE(ls.quick_at, ls.full_at) FROM listing_sync ls "
+            "JOIN collection c ON c.id = ls.collection WHERE c.address = ? AND ls.full_at IS NOT NULL",
+            (collection,),
+        ).fetchone()
+        return float(row[0]) if row and row[0] is not None else None
+
+    def collection_floor(self, collection: str, *, exclude_address: str | None = None) -> dict | None:
+        """True full-collection floor across all indexed active listings (excluding `exclude_address`)."""
+        row = self._db.execute(
+            "SELECT c.id, c.gifts, COALESCE(ls.quick_at, ls.full_at) FROM collection c "
+            "JOIN listing_sync ls ON ls.collection = c.id WHERE c.address = ? AND ls.full_at IS NOT NULL",
+            (collection,),
+        ).fetchone()
+        if row is None:
+            return None
+        cid, total_gifts, synced_at = row[0], int(row[1] or 0), float(row[2])
+        excl = self._addr_bytes(exclude_address)
+        if excl is not None:
+            lrows = self._db.execute(
+                "SELECT price_kind, price_nano FROM listing WHERE collection = ? AND address != ?",
+                (cid, excl),
+            ).fetchall()
+        else:
+            lrows = self._db.execute(
+                "SELECT price_kind, price_nano FROM listing WHERE collection = ?",
+                (cid,),
+            ).fetchall()
+        priced = sorted(r[1] for r in lrows if r[0] == "priced" and r[1] is not None)
+        return {
+            "min_nano": priced[0] if priced else None,
+            "median_nano": self._median_int(priced),
+            "on_sale_priced": len(priced),
+            "on_sale_total": len(lrows),
+            "checked": max(0, total_gifts - (1 if excl else 0)),
+            "total": max(0, total_gifts - (1 if excl else 0)),
+            "sampled": False,
+            "synced_at": synced_at,
+            "source": "listing_index",
+        }
+
+    def trait_floor(
+        self,
+        collection: str,
+        *,
+        model: str | None = None,
+        backdrop: str | None = None,
+        symbol: str | None = None,
+        exclude_address: str | None = None,
+    ) -> dict | None:
+        """True full-population floor for any combination of (model, backdrop, symbol) from `listing` index (excluding self)."""
+        row = self._db.execute(
+            "SELECT c.id, COALESCE(ls.quick_at, ls.full_at) FROM collection c "
+            "JOIN listing_sync ls ON ls.collection = c.id WHERE c.address = ? AND ls.full_at IS NOT NULL",
+            (collection,),
+        ).fetchone()
+        if row is None:
+            return None
+        cid, synced_at = row[0], float(row[1])
+        where = ["g.collection = ?"]
+        params: list = [cid]
+        joins = []
+        if model is not None:
+            joins.append("JOIN trait t_m ON t_m.id = g.model")
+            where.append("t_m.value = ?")
+            params.append(model)
+        if backdrop is not None:
+            joins.append("JOIN trait t_b ON t_b.id = g.backdrop")
+            where.append("t_b.value = ?")
+            params.append(backdrop)
+        if symbol is not None:
+            joins.append("JOIN trait t_s ON t_s.id = g.symbol")
+            where.append("t_s.value = ?")
+            params.append(symbol)
+        excl = self._addr_bytes(exclude_address)
+        if excl is not None:
+            where.append("g.address != ?")
+            params.append(excl)
+        join_sql = " ".join(joins)
+        where_sql = " AND ".join(where)
+        total = int(self._db.execute(f"SELECT COUNT(*) FROM gift g {join_sql} WHERE {where_sql}", params).fetchone()[0])
+        lrows = self._db.execute(
+            f"SELECT l.price_kind, l.price_nano FROM gift g {join_sql} "
+            f"JOIN listing l ON l.address = g.address WHERE {where_sql}",
+            params,
+        ).fetchall()
+        priced = sorted(r[1] for r in lrows if r[0] == "priced" and r[1] is not None)
+        return {
+            "min_nano": priced[0] if priced else None,
+            "median_nano": self._median_int(priced),
+            "on_sale_priced": len(priced),
+            "on_sale_total": len(lrows),
+            "checked": total,
+            "total": total,
+            "sampled": False,
+            "synced_at": synced_at,
+            "source": "listing_index",
+        }
+
+    def model_price_map(self, collection: str, *, limit: int = 50) -> list[dict]:
+        """Per-model price map (total, on_sale, priced, floor_nano, median_nano) across a whole indexed collection."""
+        row = self._db.execute(
+            "SELECT c.id FROM collection c JOIN listing_sync ls ON ls.collection = c.id "
+            "WHERE c.address = ? AND ls.full_at IS NOT NULL",
+            (collection,),
+        ).fetchone()
+        if row is None:
+            return []
+        cid = row[0]
+        totals = {
+            r[0]: int(r[1])
+            for r in self._db.execute(
+                "SELECT t.value, COUNT(*) FROM gift g JOIN trait t ON t.id = g.model "
+                "WHERE g.collection = ? GROUP BY t.value",
+                (cid,),
+            ).fetchall()
+        }
+        lrows = self._db.execute(
+            "SELECT t.value, l.price_kind, l.price_nano FROM listing l "
+            "JOIN gift g ON g.address = l.address JOIN trait t ON t.id = g.model "
+            "WHERE l.collection = ?",
+            (cid,),
+        ).fetchall()
+        by_m_total: dict[str, int] = {}
+        by_m_priced: dict[str, list[int]] = {}
+        for mname, kind, nano in lrows:
+            by_m_total[mname] = by_m_total.get(mname, 0) + 1
+            if kind == "priced" and nano is not None:
+                by_m_priced.setdefault(mname, []).append(nano)
+        out = []
+        for mname, tot in totals.items():
+            mp = sorted(by_m_priced.get(mname) or [])
+            out.append({
+                "model": mname,
+                "total": tot,
+                "on_sale": by_m_total.get(mname, 0),
+                "priced": len(mp),
+                "floor_nano": mp[0] if mp else None,
+                "median_nano": self._median_int(mp),
+            })
+        out.sort(key=lambda x: (x["floor_nano"] is None, x["floor_nano"] or 0, x["model"]))
+        return out[:limit]
+
+
+def sync_many(sync: Callable[[str], int | None], entries: list, *, retries: int = 1, pause: float = 300,
+              sleep: Callable[[float], None] = time.sleep, report: Callable[[str], None] = print) -> list[str]:
+    """Sync each collection; those that failed are tried again after the others, after a pause (Toncenter
+    timeouts on deep pages pass with time: Lol Pops, 2026-11-20). Returns the names still not loaded."""
+    todo = list(entries)
+    for attempt in range(retries + 1):
+        if attempt:
+            sleep(pause)
+        failed = []
+        for entry in todo:
+            started = time.time()
+            n = sync(entry.address)
+            again = f" (повтор {attempt})" if attempt else ""
+            report(f"{entry.name}: {'НЕ ЗАГРУЖЕНА' if n is None else n} за {time.time() - started:.0f} с{again}")
+            if n is None:
+                failed.append(entry)
+        todo = failed
+        if not todo:
+            break
+    return [e.name for e in todo]

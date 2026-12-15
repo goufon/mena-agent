@@ -1,0 +1,51 @@
+{
+ "_note": "POST /runGetMethod get_bonding_curve_data on a TRADED topblast curve (old factory), contract balance 183.71 GRAM; sold=index 2, collected=index 7 confirmed by balance",
+ "_date": "2026-11-19",
+ "address": "0:26BB9250D0AF40CFAA47DA36DD3AF05EAB51830A208443C1FC9C48D05C20AF6D",
+ "response": {
+  "gas_used": 1472,
+  "exit_code": 0,
+  "stack": [
+   {
+    "type": "num",
+    "value": "0x0"
+   },
+   {
+    "type": "num",
+    "value": "0xde0b6b3a7640000"
+   },
+   {
+    "type": "num",
+    "value": "0x2085c93df276043"
+   },
+   {
+    "type": "num",
+    "value": "0x9b6e64a8ec60000"
+   },
+   {
+    "type": "num",
+    "value": "0x429d069189e0000"
+   },
+   {
+    "type": "num",
+    "value": "0x15d3ef79800"
+   },
+   {
+    "type": "num",
+    "value": "0xba43b7400"
+   },
+   {
+    "type": "num",
+    "value": "0x25daabdf4c"
+   },
+   {
+    "type": "num",
+    "value": "0x116faa78b17da41a"
+   },
+   {
+    "type": "num",
+    "value": "0x11edbfaa083"
+   }
+  ]
+ }
+}

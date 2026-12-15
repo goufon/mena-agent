@@ -1,0 +1,169 @@
+{
+ "arguments": {
+  "collections": [
+   "Plush Pepe"
+  ],
+  "backdrop": "Black",
+  "order": "not_on_sale"
+ },
+ "result": {
+  "collections": [
+   "Plush Pepes"
+  ],
+  "wanted": {
+   "backdrop": "Black"
+  },
+  "order": "not_on_sale",
+  "page": 1,
+  "shown": [
+   {
+    "kind": "page",
+    "address": "0:ffdbb2bebdd859a9e49e9884861574156bd5e01601c9fb0b71f7448d99dfe85e",
+    "number": 84,
+    "collection": "Plush Pepes",
+    "owner": "0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07",
+    "on_sale": false,
+    "untrusted": {
+     "name": {
+      "text": "Plush Pepe #84",
+      "flags": []
+     },
+     "model": {
+      "text": "Ninja Mike",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Trophy",
+      "flags": []
+     }
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:eff8c0ea7a162b269138b83dee1dc331bedadfb075220845bb09c72e68538c9e",
+    "number": 229,
+    "collection": "Plush Pepes",
+    "owner": "0:fdd15d963d9865fd15687bd1fab115b54f4a485d01a216f928e32613c82f738d",
+    "on_sale": false,
+    "untrusted": {
+     "name": {
+      "text": "Plush Pepe #229",
+      "flags": []
+     },
+     "model": {
+      "text": "Stripes",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Coin Purse",
+      "flags": []
+     }
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:eb2981e6a38fc5ea5700ba2aedb918eb78feef4a90f13fac5fd52616b82b24dc",
+    "number": 367,
+    "collection": "Plush Pepes",
+    "owner": "0:a3b8e667cb9958d09caad2ca890514a2fe98aa124c282b803772c9ef24bf2d53",
+    "on_sale": false,
+    "untrusted": {
+     "name": {
+      "text": "Plush Pepe #367",
+      "flags": []
+     },
+     "model": {
+      "text": "Aqua Plush",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Sauron",
+      "flags": []
+     }
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:69fbf3ff0679ff2eebb1d8d2ac2b91eb42e8cfec6a873cd90b9a53b8c49dcf3f",
+    "number": 673,
+    "collection": "Plush Pepes",
+    "owner": "0:35e4289bc3d476f7ff2538e932f10b1c5c051a0edddeabd61465670ff80c7078",
+    "on_sale": false,
+    "untrusted": {
+     "name": {
+      "text": "Plush Pepe #673",
+      "flags": []
+     },
+     "model": {
+      "text": "Stripes",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Coconut",
+      "flags": []
+     }
+    }
+   },
+   {
+    "kind": "page",
+    "address": "0:a091b1dc953318c46d15b85e4957c64ce9c679f019de2680b9ae15c43497c6cb",
+    "number": 680,
+    "collection": "Plush Pepes",
+    "owner": "0:8c4b9dcc251d67a39b3246f56156a30c19a96e442522babc2a886b2cfd978169",
+    "on_sale": false,
+    "untrusted": {
+     "name": {
+      "text": "Plush Pepe #680",
+      "flags": []
+     },
+     "model": {
+      "text": "Yellow Hug",
+      "flags": []
+     },
+     "backdrop": {
+      "text": "Black",
+      "flags": []
+     },
+     "symbol": {
+      "text": "Fish Skeleton",
+      "flags": []
+     }
+    }
+   }
+  ],
+  "total": 42,
+  "on_sale_total": 6,
+  "price_hidden": 1,
+  "no_state": 0,
+  "too_many_for_order": 36,
+  "history_limit": 20,
+  "traits_as_of": "2026-11-16T22:53:56Z",
+  "other_orders": [
+   "cheapest",
+   "recent",
+   "on_sale"
+  ],
+  "not_visible": [
+   "подарки, которые не выведены из Telegram в блокчейн",
+   "продажи и цены внутри Telegram: там подарок может стоить иначе",
+   "цены на площадках, которые держат подарок у себя без открытого контракта продажи"
+  ],
+  "errors": []
+ }
+}

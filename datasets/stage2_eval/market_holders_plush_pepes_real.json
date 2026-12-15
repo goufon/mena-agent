@@ -1,0 +1,220 @@
+{
+ "scope": "holders",
+ "as_of": "2026-12-12T14:51:48Z",
+ "complete": true,
+ "errors": [],
+ "collection": {
+  "address": "0:46fa0e9a864014196a5e7d66f1f83ffdb10f2859bbf2ea9baeabbf14d9ce0d50",
+  "name": "Plush Pepes",
+  "in_registry": true
+ },
+ "filters": {
+  "owner_active_days": 30,
+  "exclude_on_sale": true,
+  "min_nfts_in_collection": 1
+ },
+ "scan_summary": {
+  "scanned_nfts": 200,
+  "skipped_on_sale": 15,
+  "skipped_in_telegram": 5,
+  "wallets_checked": 20,
+  "active_holders_found": 5
+ },
+ "total_matched": 5,
+ "shown_count": 5,
+ "items": [
+  {
+   "wallet": "0:b6399c5da1b1405ed4a0cb7b2145205352d30c91f81aca5ca5c72806bd2ac79c",
+   "balance_gram": "908.978384517",
+   "last_active": "2026-12-12T08:00:07Z",
+   "active_days_ago": 0,
+   "nfts_count": 6,
+   "nfts": [
+    {
+     "address": "0:22d87981730f17579b9f5350202b0d92a36166b7ddcf4f560292d00675b8749a",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 870,
+      "model": "Tropical",
+      "backdrop": "Silver Blue",
+      "symbol": "Lips"
+     }
+    },
+    {
+     "address": "0:906834f922b96afb478d575c3cc2f7bff1d50609d6c9980efca29dae083c883b",
+     "on_sale": false
+    },
+    {
+     "address": "0:09ba946c56b5df3206bc32749c16b3378bc116db9e4c19959575e6ec01445799",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 1051,
+      "model": "Puppy Pug",
+      "backdrop": "Electric Purple",
+      "symbol": "Gold"
+     }
+    },
+    {
+     "address": "0:6d95f1ae89b27b9958dcd60e03eba8c236939dac3fc596c2e940f2c39ca5eb93",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 2795,
+      "model": "Puppy Pug",
+      "backdrop": "Sky Blue",
+      "symbol": "Like"
+     }
+    },
+    {
+     "address": "0:fd378d0bc42deedcd4fb3071ad7a1d18bb9a92dee7c8acda0196541d318be3f5",
+     "on_sale": false
+    }
+   ]
+  },
+  {
+   "wallet": "0:c493e03022cd17f0ae2a3f2721afc24b095513270600277398a875cc06aab5c8",
+   "balance_gram": "36454.481543304",
+   "last_active": "2026-12-12T08:00:08Z",
+   "active_days_ago": 0,
+   "nfts_count": 5,
+   "nfts": [
+    {
+     "address": "0:958954d84f2855b5de990b75bfe2b97a3448cba3c8f7e69090294b52af88e6ac",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 1393,
+      "model": "Amalgam",
+      "backdrop": "Purple",
+      "symbol": "Kite"
+     }
+    },
+    {
+     "address": "0:d83d9843e25b890571e9a34289c07e2ada93bffbf5488cb7d72f91e5486fa895",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 2669,
+      "model": "Fifty Shades",
+      "backdrop": "French Blue",
+      "symbol": "Inguz Rune"
+     }
+    },
+    {
+     "address": "0:e963c84d9f1be666938f6c8624c6be341a1d6e250b0a3a2947ef2d9116a1de44",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 1998,
+      "model": "Santa Pepe",
+      "backdrop": "Jade Green",
+      "symbol": "Star"
+     }
+    },
+    {
+     "address": "0:25369213f285e3d12775273f47eebf37aad2350848596c491f88bc571cef35af",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 2106,
+      "model": "Puppy Pug",
+      "backdrop": "Lavender",
+      "symbol": "Sun Mountain"
+     }
+    },
+    {
+     "address": "0:e55340f1587dbdbe98f8df8db32a082f9ead43d2888bbf7f56ca2b0957f33c97",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 108,
+      "model": "Puppy Pug",
+      "backdrop": "Sapphire",
+      "symbol": "Coin Purse"
+     }
+    }
+   ]
+  },
+  {
+   "wallet": "0:96f5aeccbc9fbf597c1a664b4084d22d69ed6378caba5c223d4d28fcf0bb743d",
+   "balance_gram": "8226.562452839",
+   "last_active": "2026-12-12T14:38:19Z",
+   "active_days_ago": 0,
+   "nfts_count": 2,
+   "nfts": [
+    {
+     "address": "0:6ba63c907a42f9b56451665a1a0119826c1b8e56bb3778c23d951e5ca84d08f9",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 814,
+      "model": "Pepemint",
+      "backdrop": "Dark Lilac",
+      "symbol": "Ghost"
+     }
+    },
+    {
+     "address": "0:fd6712217d1fd688fb3ca37756628fbd34a3acb99b7df723a3d11dab11864222",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 2591,
+      "model": "Sunset",
+      "backdrop": "Jade Green",
+      "symbol": "The Eye"
+     }
+    }
+   ]
+  },
+  {
+   "wallet": "0:bc36837538f8ba55ebd78137d168cf212fa3c32b8213f4bcbee1fbd9c3eebb6e",
+   "balance_gram": "1556.818341783",
+   "last_active": "2026-12-12T14:49:40Z",
+   "active_days_ago": 0,
+   "nfts_count": 2,
+   "nfts": [
+    {
+     "address": "0:5e858cbffc85784734e2cb3e11cb209358ed2d5285c7082aa4b33a5e6d5132a1",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 1404,
+      "model": "Gucci Leap",
+      "backdrop": "Cappuccino",
+      "symbol": "Apple"
+     }
+    },
+    {
+     "address": "0:38b43b0ba23b07316ab9441ccce8a8ce294e78bf89cefb4d8bebeb064895a36a",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 1224,
+      "model": "Fifty Shades",
+      "backdrop": "Carrot Juice",
+      "symbol": "Mask"
+     }
+    }
+   ]
+  },
+  {
+   "wallet": "0:069aae9c16414ff9e30c134deb7da90f124e4dda7f0edb73cacbf36b95590101",
+   "balance_gram": "0.105105569",
+   "last_active": "2026-12-11T23:11:00Z",
+   "active_days_ago": 0,
+   "nfts_count": 1,
+   "nfts": [
+    {
+     "address": "0:7f9042bece3d3143eb8053b8616d8f8910a6b462329323e90084e848fb7b094e",
+     "on_sale": false,
+     "gift_traits": {
+      "number": 2050,
+      "model": "Yellow Hug",
+      "backdrop": "Indigo Dye",
+      "symbol": "Lovely Kiss"
+     }
+    }
+   ]
+  }
+ ],
+ "signals": [],
+ "roles": {
+  "кошелёк": [
+   "0:b6399c5da1b1405ed4a0cb7b2145205352d30c91f81aca5ca5c72806bd2ac79c",
+   "0:c493e03022cd17f0ae2a3f2721afc24b095513270600277398a875cc06aab5c8",
+   "0:96f5aeccbc9fbf597c1a664b4084d22d69ed6378caba5c223d4d28fcf0bb743d",
+   "0:bc36837538f8ba55ebd78137d168cf212fa3c32b8213f4bcbee1fbd9c3eebb6e",
+   "0:069aae9c16414ff9e30c134deb7da90f124e4dda7f0edb73cacbf36b95590101"
+  ]
+ }
+}

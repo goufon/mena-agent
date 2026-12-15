@@ -1,0 +1,901 @@
+{
+  "_about": "Биржи и кастодиальные сервисы: с них пополняют и на них выводят тысячи людей, поэтому перевод через них — не связь между людьми (ADR-0068, спека 04). Источник — открытый список Tonkeeper github.com/tonkeeper/ton-assets, accounts/custodians.yaml, коммит e1da96f (2026-07-28), скачан 2026-11-10. Сторонний список: полнота и обновление вне нашего контроля. Список утверждён владельцем целиком 2026-11-11 («утверждаю»).",
+  "exchanges": [
+    {
+      "address": "0:ad8afecfacc248996885d8be6824280f9f3a7e54c2f6080b7971b9f556c280c4",
+      "user_friendly": "EQCtiv7PrMJImWiF2L5oJCgPnzp-VML2CAt5cbn1VsKAxLiE",
+      "name": "Crypto Bot",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:dddcd3cdad60af4c0d69389f567ad51d0c263fa4968d655ab424c69aadaf9322",
+      "user_friendly": "EQDd3NPNrWCvTA1pOJ9WetUdDCY_pJaNZVq0JMaara-TIp90",
+      "name": "Wallet Bot 1",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:436a76c2794a88e3fbfec6b9c0374fc8db046f10868b835420d9937973a665d4",
+      "user_friendly": "EQBDanbCeUqI4_v-xrnAN0_I2wRvEIaLg1Qg2ZN5c6Zl1KOh",
+      "name": "Wallet Bot 2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:6e814e6450e8c578067bb656298fb4d01397dd15018d7f34dc369eaba4c2111c",
+      "user_friendly": "EQBugU5kUOjFeAZ7tlYpj7TQE5fdFQGNfzTcNp6rpMIRHLwm",
+      "name": "Wallet Bot 3",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:5f00decb7da51881764dc3959cec60609045f6ca1b89e646bde49d492705d77f",
+      "user_friendly": "EQBfAN7LfaUYgXZNw5Wc7GBgkEX2yhuJ5ka95J1JJwXXf4a8",
+      "name": "OKX 1",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:f15db2c62cd86aff0860d39c491fc73a31395fafeb5945e644498562260c782e",
+      "user_friendly": "EQDxXbLGLNhq_whg05xJH8c6MTlfr-tZReZESYViJgx4Lg4_",
+      "name": "OKX 2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:e7e86da08742ed933434ffeb8f08a63c7e100ee842e25f599a9cbf0891574a6c",
+      "user_friendly": "UQDn6G2gh0LtkzQ0_-uPCKY8fhAO6ELiX1manL8IkVdKbDEu",
+      "name": "OKX 3",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:0338def34b84c6ee9134a04ab1601450be446340a37ae259de57cb37bdb590cd",
+      "user_friendly": "UQADON7zS4TG7pE0oEqxYBRQvkRjQKN64lneV8s3vbWQzTjL",
+      "name": "OKX 4",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:a30a49ec725e9f57244b66af4c2da7ab76004b4fce80d3a34b1cd0c37762abce",
+      "user_friendly": "UQCjCknscl6fVyRLZq9MLaerdgBLT86A06NLHNDDd2Krztab",
+      "name": "OKX 5",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:24da1e7b8da901e5b3dd0f98c397feb6e5a5ea483195a8b6bd0682cf2c5327ae",
+      "user_friendly": "UQAk2h57jakB5bPdD5jDl_625aXqSDGVqLa9BoLPLFMnrnbQ",
+      "name": "OKX 6",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:7f2e84c723d8b6b6b1aacf810c8c26ab23c22022b464b87104b2d3065b0ea70b",
+      "user_friendly": "EQB_LoTHI9i2trGqz4EMjCarI8IgIrRkuHEEstMGWw6nC3Nw",
+      "name": "OKX 7",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:854ec4521efd52ad43bcf1988e4c44ebdf9a26ad18fa51abfdb685fc3b348a5c",
+      "user_friendly": "EQCFTsRSHv1SrUO88ZiOTETr35omrRj6Uav9toX8OzSKXGkS",
+      "name": "OKX 8",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:f9bdc0de461c1a2e002fada9550bbb095c8f9f73668d70c517a9cc7e050f8e5a",
+      "user_friendly": "EQD5vcDeRhwaLgAvralVC7sJXI-fc2aNcMUXqcx-BQ-OWnOZ",
+      "name": "OKX 9",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:9b9b739de2527ae72d21083f5198d710c7288453b4733e57ecadb2e189ac829c",
+      "user_friendly": "EQCbm3Od4lJ65y0hCD9RmNcQxyiEU7RzPlfsrbLhiayCnNuU",
+      "name": "OKX 10",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:b31535e934db05bbc220267467903c8108bdabcbc2a06588838b726ddf589ef0",
+      "user_friendly": "EQCzFTXpNNsFu8IgJnRnkDyBCL2ry8KgZYiDi3Jt31ie8EIQ",
+      "name": "FTX",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:57eb74407604a19f7e04005315ef70aeb7b675e6551977586756f6baf12125ee",
+      "user_friendly": "EQBX63RAdgShn34EAFMV73Cut7Z15lUZd1hnVva68SEl7sxi",
+      "name": "MEXC 1",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:1c7bd690f4f93de8b93db5790129dab65926c6e1fc9b57380089db5529516630",
+      "user_friendly": "UQAce9aQ9Pk96Lk9tXkBKdq2WSbG4fybVzgAidtVKVFmMHCX",
+      "name": "MEXC 2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:d887d0e2d1c4fc4126e71c970d33ab1896940000eae703bb1ab6cecc830777e3",
+      "user_friendly": "EQDYh9Di0cT8QSbnHJcNM6sYlpQAAOrnA7sats7Mgwd3497j",
+      "name": "MEXC 3",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:7994848c1fcbcbc57a6a5a987b66eb424b8b54e10759b6b514a66b600c2b0eef",
+      "user_friendly": "EQB5lISMH8vLxXpqWph7ZutCS4tU4QdZtrUUpmtgDCsO73JR",
+      "name": "EXMO",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:8d195793baad9a08c46dc353aebe999341dabd07721b9725f19e18abc3d10d92",
+      "user_friendly": "EQCNGVeTuq2aCMRtw1OuvpmTQdq9B3IblyXxnhirw9ENkhLa",
+      "name": "EXMO Cold Storage 1",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:26ab8ae763a3a7c3067d882b7b01cd5d37254cb8768f57b6a47c00028effc7b8",
+      "user_friendly": "EQAmq4rnY6OnwwZ9iCt7Ac1dNyVMuHaPV7akfAACjv_HuO5H",
+      "name": "EXMO Cold Storage 2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:0130c77346e9ed82df677d107ad6a775c11f9c18f6a05c0dd17906b355850dad",
+      "user_friendly": "EQABMMdzRuntgt9nfRB61qd1wR-cGPagXA3ReQazVYUNrT7p",
+      "name": "EXMO Deposit",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:342a359e38357c083968129fddddf049ef5c47315bfbef27505a356bf9f02d65",
+      "user_friendly": "EQA0KjWeODV8CDloEp_d3fBJ71xHMVv77ydQWjVr-fAtZSqw",
+      "name": "CoinEx",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:555f3053e257130374bb831ae0e219e5e5f9ec0ca8f8a0d133369d3d690c64c2",
+      "user_friendly": "EQBVXzBT4lcTA3S7gxrg4hnl5fnsDKj4oNEzNp09aQxkwj1f",
+      "name": "Huobi Deposit",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:85af78e8d035e920117cda654615cdf371d464480b629e110d3c5310d85ab362",
+      "user_friendly": "EQCFr3jo0DXpIBF82mVGFc3zcdRkSAtinhENPFMQ2FqzYqDB",
+      "name": "Huobi",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:ce3cdcf95089b75ee5ce9824a4ff506f40b75090c4be96637c2b8d38b1097224",
+      "user_friendly": "EQDOPNz5UIm3XuXOmCSk_1BvQLdQkMS-lmN8K404sQlyJPrd",
+      "name": "Mobile",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:80d4123841167ca989ac912443cc99a4b9c1a87584536427ff6fd85c92395ae9",
+      "user_friendly": "EQCA1BI4QRZ8qYmskSRDzJmkucGodYRTZCf_b9hckjla6dZl",
+      "name": "Kucoin 1",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:b37e57033db21d10b950e6143b658c10c3bf425bd193025960aef7f22dbcf4fc",
+      "user_friendly": "EQCzflcDPbIdELlQ5hQ7ZYwQw79CW9GTAllgrvfyLbz0_OZs",
+      "name": "Kucoin 2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:07ce60b7e5f255a88c3707f3fbc79e2cf924ed6b4b7d09c6324f0ba2338a48fa",
+      "user_friendly": "UQAHzmC35fJVqIw3B_P7x54s-STta0t9CcYyTwuiM4pI-t4E",
+      "name": "Kucoin 3",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:a14b1f452385b2bb984ad2c4441e1d23cae071fdfc096dfba53ebba3b6ff1d10",
+      "user_friendly": "EQChSx9FI4Wyu5hK0sREHh0jyuBx_fwJbfulPrujtv8dENct",
+      "name": "lbank.info",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:75726a716f747e60b0371cb0d5d35471e8e1e931003fecc3a0961a8bd82c09c7",
+      "user_friendly": "EQB1cmpxb3R-YLA3HLDV01Rx6OHpMQA_7MOglhqL2CwJx_dz",
+      "name": "xRocket Bot Cold Storage (Old)",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:c1dc654b598ab84cda4f12372efed8907cedf0901865a58649087373e01b1c24",
+      "user_friendly": "EQDB3GVLWYq4TNpPEjcu_tiQfO3wkBhlpYZJCHNz4BscJPaV",
+      "name": "xRocket Bot (Old)",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:45614fee399c43d77bb597558791831bc0ee31754cbb2b5b1fbf5a3488ed9940",
+      "user_friendly": "EQBFYU_uOZxD13u1l1WHkYMbwO4xdUy7K1sfv1o0iO2ZQDLL",
+      "name": "xRocket Bot Cold Storage",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:011a8f0a0b36b779af033473274966666d1cd6fb4e77df679375fbd6f970d012",
+      "user_friendly": "EQABGo8KCza3ea8DNHMnSWZmbRzW-05332eTdfvW-XDQEjQM",
+      "name": "xRocket Bot",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:097dc94a6f87c58b4b5683e3d5830c1d5f11d12262d66cef7fec765ca489425a",
+      "user_friendly": "EQAJfclKb4fFi0tWg-PVgwwdXxHRImLWbO9_7HZcpIlCWkTg",
+      "name": "BitGo FTX Bankruptcy Custody",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:c3f1da8ecda8f8cd42bace224ea3f1b6971eaa7f54c492d4d190527b4f573f7c",
+      "user_friendly": "EQDD8dqOzaj4zUK6ziJOo_G2lx6qf1TEktTRkFJ7T1c_fPQb",
+      "name": "Bybit 1",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:4a1f3ebcc66bdcefa90245bdf541a50ada1c688a487534b1587abffd93038834",
+      "user_friendly": "UQBKHz68xmvc76kCRb31QaUK2hxoikh1NLFYer_9kwOINDtf",
+      "name": "Bybit 2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:cd525c15904d7b4027eae08b318624260f371ce8c9f4fcca0cdb7b583854107c",
+      "user_friendly": "UQDNUlwVkE17QCfq4IsxhiQmDzcc6Mn0_MoM23tYOFQQfBIU",
+      "name": "Bybit 3",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:ae62a192da96e266161a702cc9f6de91c0c3441f17ceba51bc442dfb2031a30a",
+      "user_friendly": "UQCuYqGS2pbiZhYacCzJ9t6RwMNEHxfOulG8RC37IDGjCjpR",
+      "name": "Bybit 4",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:e3ce05c4da977132c24a3b102da8b5fbf2ea9173337b49de346e4a4b057f7579",
+      "user_friendly": "UQDjzgXE2pdxMsJKOxAtqLX78uqRczN7Sd40bkpLBX91eeH3",
+      "name": "Bybit 5",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:e33ef85d174eb457c072d1ee10215b69ab9b64192f7421302ab1c8e26b7ad4bd",
+      "user_friendly": "UQDjPvhdF060V8By0e4QIVtpq5tkGS90ITAqscjia3rUvYhY",
+      "name": "Bybit 6",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:7f97f36dda3f7dedc9e12f8c09c4f89e7fbc17527ab3f67de4c3b155297a56e4",
+      "user_friendly": "UQB_l_Nt2j997cnhL4wJxPief7wXUnqz9n3kw7FVKXpW5ODF",
+      "name": "Bybit 7",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:7d133d4e425c8e00de015513a44e66e6d163b21e71720aec7579965e5de28c55",
+      "user_friendly": "UQB9Ez1OQlyOAN4BVROkTmbm0WOyHnFyCux1eZZeXeKMVQN6",
+      "name": "Bybit 8",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:f2dc1860686cd658987e2bed8216532d8c004460dadea907cc7d4ad7236c496b",
+      "user_friendly": "UQDy3BhgaGzWWJh-K-2CFlMtjABEYNreqQfMfUrXI2xJa5C1",
+      "name": "Bybit 9",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:4a1c20bc9a6f9294f75f1c87a7f383a8b73a483a2e6dcb3630ddbe78b3ccad00",
+      "user_friendly": "UQBKHCC8mm-SlPdfHIen84OotzpIOi5tyzYw3b54s8ytAIWX",
+      "name": "Bybit 10",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:008bb088e81e38d583826901093567027cc1575ec744ac354fa4eeec302d166d",
+      "user_friendly": "EQAAi7CI6B441YOCaQEJNWcCfMFXXsdErDVPpO7sMC0WbSVp",
+      "name": "bit.com",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:a1376e8bf9f266ec7c6b11ce6e5cd02a9bda363b9ea888a2e239d2383572bc9a",
+      "user_friendly": "UQChN26L-fJm7HxrEc5uXNAqm9o2O56oiKLiOdI4NXK8mjK_",
+      "name": "AvanChange 2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:c61d67a1dbd45f591e10edab79d0493ed54598de7cfafc2dd309d49892541d7e",
+      "user_friendly": "UQDGHWeh29RfWR4Q7at50Ek-1UWY3nz6_C3TCdSYklQdft88",
+      "name": "AvanChange 3",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:6cb01e7df63f7da1c428d4bb460891b1bbcc5d7a6f91805c82036ccf967a5474",
+      "user_friendly": "UQBssB599j99ocQo1LtGCJGxu8xdem-RgFyCA2zPlnpUdP_W",
+      "name": "AvanChange 4",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:e7a0127fb4bb658c4bcad2ed15e746a9c8cf146cf60fdc1c8159cdde80e88c75",
+      "user_friendly": "UQDnoBJ_tLtljEvK0u0V50apyM8UbPYP3ByBWc3egOiMdWxQ",
+      "name": "AvanChange 5",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:1882478daef1b7ed200cbbdc201bd4ed0b24c2e5f1a4c7c15aeb7e3b1a759193",
+      "user_friendly": "EQAYgkeNrvG37SAMu9wgG9TtCyTC5fGkx8Fa6347GnWRk0v_",
+      "name": "Coinone Deposit",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:a4d2072b1edc1355fc7fbee0095beec7889a2d3cfaa9edcf2ce9e128631abbd6",
+      "user_friendly": "EQCk0gcrHtwTVfx_vuAJW-7HiJotPPqp7c8s6eEoYxq71hcS",
+      "name": "Coinone Withdrawal",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:f3f4ed0913ab555d023745058f1a6c55a49d4876593cb9bdab1f780a99b185bc",
+      "user_friendly": "EQDz9O0JE6tVXQI3RQWPGmxVpJ1Idlk8ub2rH3gKmbGFvCuG",
+      "name": "Paribu",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:f9873509de5a2f97f7b2805f5f7aafab447f43c91e751cc8efabc6d2ea09d78a",
+      "user_friendly": "EQD5hzUJ3lovl_eygF9feq-rRH9DyR51HMjvq8bS6gnXimGv",
+      "name": "BingX",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:dfb5074f2139dbfb1f3e823ddfd7976da506e7f78175c98c627ed2e840f78606",
+      "user_friendly": "EQDftQdPITnb-x8-gj3f15dtpQbn94F1yYxiftLoQPeGBizQ",
+      "name": "FixedFloat",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:b496b8f73b469ff06a2d89e62c4d70a103fc228c821537b49dff092060bc281f",
+      "user_friendly": "EQC0lrj3O0af8GotieYsTXChA_wijIIVN7Sd_wkgYLwoH07q",
+      "name": "Gate.io",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:60ff0b28e2b3839bef250a81be9f2e78a6265b980ec5d24df4e44bbff2c3fb25",
+      "user_friendly": "EQBg_wso4rODm-8lCoG-ny54piZbmA7F0k305Eu_8sP7JQSC",
+      "name": "TIDEX",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:23eef28b6da5a368d6c0b8028fd5ed47c26758676bc9db1b5653caaadc969f91",
+      "user_friendly": "EQAj7vKLbaWjaNbAuAKP1e1HwmdYZ2vJ2xtWU8qq3JafkfxF",
+      "name": "CWallet",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:00ffafa9fb3d4f837824436d19953c792be6632af73a9b82c4dc69ca07195087",
+      "user_friendly": "EQAA_6-p-z1Pg3gkQ20ZlTx5K-ZjKvc6m4LE3GnKBxlQh-Jl",
+      "name": "Matrixport",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:b58c73481f25a280f9705ab3424be850614d823256263ecfa049fa9fb917720d",
+      "user_friendly": "UQC1jHNIHyWigPlwWrNCS-hQYU2CMlYmPs-gSfqfuRdyDXhJ",
+      "name": "QMall",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:00b402b789e5626e1c61b50c5dbe2024426e92f16c0c2fb735396df96046b5fa",
+      "user_friendly": "UQAAtAK3ieVibhxhtQxdviAkQm6S8WwML7c1OW35YEa1-kX3",
+      "name": "BIT",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:3e07c6dc0c47a0470a7f708aeb5ab1631f108649c9faf61ed758f824a1719222",
+      "user_friendly": "UQA-B8bcDEegRwp_cIrrWrFjHxCGScn69h7XWPgkoXGSImAV",
+      "name": "bc.game",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:2c54797319837b4c6d014fc991c1a8d4294dfd4d6cec4937e370f1f27db0423f",
+      "user_friendly": "UQAsVHlzGYN7TG0BT8mRwajUKU39TWzsSTfjcPHyfbBCP3mX",
+      "name": "Bitforex",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:6a5a76a1538cf9596590ec3708470649c342624bf92e63a6a7a15254ededa904",
+      "user_friendly": "UQBqWnahU4z5WWWQ7DcIRwZJw0JiS_kuY6anoVJU7e2pBEZK",
+      "name": "Bitfinex",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:59b065c5d66261a5317660e96eee476aa6a11b749bdcbe8c0d1f3dbf24200d1c",
+      "user_friendly": "UQBZsGXF1mJhpTF2YOlu7kdqpqEbdJvcvowNHz2_JCANHCo7",
+      "name": "OMPFinex",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:2c711f3e9fbe7d9e0c5550e98f0cecee7bb09f06dff122bf9b8bb91ec7fc9de4",
+      "user_friendly": "UQAscR8-n759ngxVUOmPDOzue7CfBt_xIr-bi7kex_yd5CQr",
+      "name": "SportsBet.io",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:3cd5ad54b190a71caab984b0f210e3742c7f2147b7e9073377d7c6b470017362",
+      "user_friendly": "UQA81a1UsZCnHKq5hLDyEON0LH8hR7fpBzN318a0cAFzYham",
+      "name": "Bitrue",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:6c53cd87cc0d33486db42c1c7fc03dfaeb2f7b815afc368ab1aee567edda3f72",
+      "user_friendly": "UQBsU82HzA0zSG20LBx_wD366y97gVr8NoqxruVn7do_cicK",
+      "name": "Coinspot",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:9a582c23266b8ea47eb71118a3c040d42b230b2266fecffe2d3cd390c0922c35",
+      "user_friendly": "UQCaWCwjJmuOpH63ERijwEDUKyMLImb-z_4tPNOQwJIsNZuT",
+      "name": "BigOne",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:dd528505af15c6e5206bdd8f6c9a3b541f80ca98ae8a5066ab3ff8de1ff5e678",
+      "user_friendly": "UQDdUoUFrxXG5SBr3Y9smjtUH4DKmK6KUGarP_jeH_XmeM3K",
+      "name": "Farhad Exchange",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:2b6f3cda567c385f0645486f3c665a451f56b2969d1be57d86eb77c6077a81d1",
+      "user_friendly": "UQArbzzaVnw4XwZFSG88ZlpFH1aylp0b5X2G63fGB3qB0aUK",
+      "name": "BitTime",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:cdf7f0d7c09036f064272e3c429ed570be49ef29eb3a735b64bbc17915073732",
+      "user_friendly": "UQDN9_DXwJA28GQnLjxCntVwvknvKes6c1tku8F5FQc3Mhut",
+      "name": "Bitget",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:e9c0a24ffaa6aa4f228890e71ae9550bfc53a6c57e643bc31c240e18727ac1ce",
+      "user_friendly": "EQDpwKJP-qaqTyKIkOca6VUL_FOmxX5kO8McJA4YcnrBzlwi",
+      "name": "Bitget2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:336502faf83ef5b532d315ba71450b661c90e83fce64d8bc1fd2bf642f3555d9",
+      "user_friendly": "EQAzZQL6-D71tTLTFbpxRQtmHJDoP85k2Lwf0r9kLzVV2VRy",
+      "name": "Bitget3",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:b308c7f9b4f596f6250175885972549871b05c70ed3619fd5a939401eea972e4",
+      "user_friendly": "EQCzCMf5tPWW9iUBdYhZclSYcbBccO02Gf1ak5QB7qly5Gsl",
+      "name": "Bitget4",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:e2d1df206b372db1f3b890e60d185b67aa0c9f1b6b6ff60a05091c8c01b40ac4",
+      "user_friendly": "EQDi0d8gazctsfO4kOYNGFtnqgyfG2tv9goFCRyMAbQKxMA3",
+      "name": "Bitget5",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:7a0dc94da9f48b968dfb87be38d4fab7286288db7a04d3081feee177376d9089",
+      "user_friendly": "EQB6DclNqfSLlo37h7441Pq3KGKI23oE0wgf7uF3N22QicZ7",
+      "name": "Bitget6",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:8785ef5ebb0fd24c6911d10f43c00961e9748fa54297a1ac517e3c5fe76bb0be",
+      "user_friendly": "EQCHhe9euw_STGkR0Q9DwAlh6XSPpUKXoaxRfjxf52uwvmGB",
+      "name": "Bitget7",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:213b6804c2082135a4a803da8e3b30cfed51aee9af2ad2100334b7f4711d3bcc",
+      "user_friendly": "EQAhO2gEwgghNaSoA9qOOzDP7VGu6a8q0hADNLf0cR07zMQr",
+      "name": "Bitget8",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:573dfe99490a041703e977e4724135c5b8bea0bea67839612247451ca9d5c4cb",
+      "user_friendly": "EQBXPf6ZSQoEFwPpd-RyQTXFuL6gvqZ4OWEiR0UcqdXEywxy",
+      "name": "Bitget9",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:de2519a527de7e1d4c1028bdb74e022b28a6e370e4fec3fc27d8d971308f99bb",
+      "user_friendly": "EQDeJRmlJ95-HUwQKL23TgIrKKbjcOT-w_wn2NlxMI-Zu6i2",
+      "name": "Bitget10",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:06476e580e250d0abec5c365a711833483c581d57b908be37d56bdb0e338c312",
+      "user_friendly": "EQAGR25YDiUNCr7Fw2WnEYM0g8WB1XuQi-N9Vr2w4zjDEhg5",
+      "name": "Bitget11",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:c9959a997e1d4e4383d8db37b86d2101ce78dcf1f1b3904d9888fe572ef0efd4",
+      "user_friendly": "EQDJlZqZfh1OQ4PY2ze4bSEBznjc8fGzkE2YiP5XLvDv1M6u",
+      "name": "Bitget12",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:c07e51e5b694937758f45f4003071c84f4c4a68bdb168a22c3d6c8b89cd6186f",
+      "user_friendly": "EQDAflHltpSTd1j0X0ADBxyE9MSmi9sWiiLD1si4nNYYb7Kq",
+      "name": "Bitget13",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:1797a5c4c50a2b312ce9927ff6f12efd3b0b58ff311445118c2d2e64312b5d79",
+      "user_friendly": "EQAXl6XExQorMSzpkn_28S79OwtY_zEURRGMLS5kMStdeQng",
+      "name": "Bitget14",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:6083005b354ab1c4785aa8ce8293ee5c9c182e9248f27e9c9074f35c16342083",
+      "user_friendly": "EQBggwBbNUqxxHhaqM6Ck-5cnBgukkjyfpyQdPNcFjQggwrJ",
+      "name": "Bitget15",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:f99b14600ae44d2f12b178e8c6eabd78892ae82c5e45b6898f9deb7eb203f9c4",
+      "user_friendly": "EQD5mxRgCuRNLxKxeOjG6r14iSroLF5FtomPnet-sgP5xNJb",
+      "name": "Binance",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:8e91b50381c36dd42accdb51f5cb5d96848568b4924f8079b1a5ae7e10f43eda",
+      "user_friendly": "UQCOkbUDgcNt1CrM21H1y12WhIVotJJPgHmxpa5-EPQ-2iNl",
+      "name": "Binance Hot Wallet",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:ca1d9edeef40b3a9dbd9082f3767859547c3ce0bf641d09d58e33a3cf06fb309",
+      "user_friendly": "UQDKHZ7e70CzqdvZCC83Z4WVR8POC_ZB0J1Y4zo88G-zCSRH",
+      "name": "Binance Hot Wallet",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:a2faca7adfebd5c5970108d1f79065cef32b0c143fb13489066b684cdd7ee95c",
+      "user_friendly": "UQCi-sp63-vVxZcBCNH3kGXO8ysMFD-xNIkGa2hM3X7pXCoH",
+      "name": "BitMart",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:5d5a830e48214791f4ab5352900c624d3bff3c5efd630196b180158eb789990f",
+      "user_friendly": "UQBdWoMOSCFHkfSrU1KQDGJNO_88Xv1jAZaxgBWOt4mZDwmZ",
+      "name": "Nobitex",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:cad898b200a0934ee416c2039bbf3f5d7f1a323172875b3c19d378a6f540f7b1",
+      "user_friendly": "UQDK2JiyAKCTTuQWwgObvz9dfxoyMXKHWzwZ03im9UD3sXEb",
+      "name": "Nobitex",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:4532d5bcdfb05d3275cbf255bc91c3635cd48d63b719441581c5542a4750fdf5",
+      "user_friendly": "UQBFMtW837BdMnXL8lW8kcNjXNSNY7cZRBWBxVQqR1D99XCV",
+      "name": "Nobitex",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:a32d52ced80a23fe4fe90ba94593ef686de03f9fbdaa069e642826a95234b982",
+      "user_friendly": "UQCjLVLO2Aoj_k_pC6lFk-9obeA_n72qBp5kKCapUjS5guWp",
+      "name": "Nobitex",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:fac8ffcb6f89572a1232d59e91c65909ae408663fd2ceaecd35f35b5e9d670f4",
+      "user_friendly": "UQD6yP_Lb4lXKhIy1Z6RxlkJrkCGY_0s6uzTXzW16dZw9I7C",
+      "name": "Bitpin1",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:c14ce5d772539be26fde315a505a1e0514104e76eef776f0b845e57df0557ddb",
+      "user_friendly": "UQDBTOXXclOb4m_eMVpQWh4FFBBOdu73dvC4ReV98FV920B8",
+      "name": "Bitpin2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:dd36441bf4aa8a6a6ecfd763efde1eb82dd86bdcfb1456b45ff4b73f87657184",
+      "user_friendly": "UQDdNkQb9KqKam7P12Pv3h64Ldhr3PsUVrRf9Lc_h2VxhPeC",
+      "name": "Bitpin3",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:402f5d4f4f8bea7b0bd511b9d3771834c1a22bbbbc8a326035eb07aa24f5c9f9",
+      "user_friendly": "UQBAL11PT4vqewvVEbnTdxg0waIru7yKMmA16weqJPXJ-cql",
+      "name": "Crypto.com",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:ca6e8f2a3dfc875b8673d8677f3818c4b8c02d1aa481a86a0c61bd09f8269f1d",
+      "user_friendly": "UQDKbo8qPfyHW4Zz2Gd_OBjEuMAtGqSBqGoMYb0J-CafHcOL",
+      "name": "Foxbit",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:60def37fb0e6f41b18a73c2496d96b25442344864ca0ed97189a6f37e2439c56",
+      "user_friendly": "EQBg3vN_sOb0GxinPCSW2WslRCNEhkyg7ZcYmm834kOcVomh",
+      "name": "Richamster",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:e1d0815edcce61056038e1b2ce2c4b1999fefff1c8e8611f02d7468a03316ad6",
+      "user_friendly": "UQDh0IFe3M5hBWA44bLOLEsZmf7_8cjoYR8C10aKAzFq1gAu",
+      "name": "BFinance",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:97ad93444915089e812238ff10abe9066d0b03ea3dba2a8630fb9c9f88aa455c",
+      "user_friendly": "UQCXrZNESRUInoEiOP8Qq-kGbQsD6j26KoYw-5yfiKpFXKdd",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:1f5806c73d03bbc96eb7eebf16067f1f2e8e270cfa16d57001aa9eaf7456f008",
+      "user_friendly": "UQAfWAbHPQO7yW637r8WBn8fLo4nDPoW1XABqp6vdFbwCFsx",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:1b44ec553616b0e4551037038834bdf0bdaa1f0440e10f3331d9841585612a68",
+      "user_friendly": "UQAbROxVNhaw5FUQNwOINL3wvaofBEDhDzMx2YQVhWEqaC0x",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:cf06c94efdae26faaa1d85092fc4daee78eba09e69c36dac051c1d8ffde35f40",
+      "user_friendly": "UQDPBslO_a4m-qodhQkvxNrueOugnmnDbawFHB2P_eNfQAI1",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:91887059ba56a03790b0696d7a402ac0691dff62fcd398e813f97d3b2736fa58",
+      "user_friendly": "UQCRiHBZulagN5CwaW16QCrAaR3_YvzTmOgT-X07Jzb6WOof",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:6db0f022632b6269f0d4dbf8ea60a8448bbc2bcfc6812e31af8cc6405c268af7",
+      "user_friendly": "UQBtsPAiYytiafDU2_jqYKhEi7wrz8aBLjGvjMZAXCaK91YS",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:dd6ff02c59634745529b99a8d5beeea9f6c38a9188e6a7e96a424e3820c8ac0a",
+      "user_friendly": "UQDdb_AsWWNHRVKbmajVvu6p9sOKkYjmp-lqQk44IMisCnMY",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:023895aef955024920a291c6f3715e291df1b3dd254eafa8b09e21a2d58d5897",
+      "user_friendly": "UQACOJWu-VUCSSCikcbzcV4pHfGz3SVOr6iwniGi1Y1Yl6jF",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:f5066318091a8cfb530ec732104ce38f7783d92a6679ffcc0ce0960b0e94c7d0",
+      "user_friendly": "UQD1BmMYCRqM-1MOxzIQTOOPd4PZKmZ5_8wM4JYLDpTH0GcG",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:0c5684355f5410a923fb7dd59314905dc7ff157b28c9130671c7a4f17007e898",
+      "user_friendly": "UQAMVoQ1X1QQqSP7fdWTFJBdx_8VeyjJEwZxx6TxcAfomE1N",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:23fe558cdf44249381aef36472e64a5072a24ba97fb61b2f5791da6013aec92d",
+      "user_friendly": "UQAj_lWM30Qkk4Gu82Ry5kpQcqJLqX-2Gy9XkdpgE67JLZOc",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:b7be71ac1b40e436db36721d9c20e82d44e78fc1e86a8ad15e00b1cc16831dcf",
+      "user_friendly": "UQC3vnGsG0DkNts2ch2cIOgtROePwehqitFeALHMFoMdz3pW",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:55b7223f04dd1f2e1b3f28e4ad628fe6cab60004f280fb0a58cd27fc590b2eac",
+      "user_friendly": "UQBVtyI_BN0fLhs_KOStYo_myrYABPKA-wpYzSf8WQsurJs8",
+      "name": "Wallet in Telegram",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:1eb869d84ef6d7f88682bcc22c658815e9337510200085351927b1746138e374",
+      "user_friendly": "UQAeuGnYTvbX-IaCvMIsZYgV6TN1ECAAhTUZJ7F0YTjjdBYx",
+      "name": "TEC Pay",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:f069c060822b0443e87e1d6eb752223d9ad200fa54404f5ba95cf8a88b284290",
+      "user_friendly": "UQDwacBggisEQ-h-HW63UiI9mtIA-lRAT1upXPioiyhCkNdf",
+      "name": "Merchant WebMoney",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:3d2cb74e041df056045d3ba4bef650f938c553db86d1dab1f80bc9c238fe3ffe",
+      "user_friendly": "UQA9LLdOBB3wVgRdO6S-9lD5OMVT24bR2rH4C8nCOP4__rPr",
+      "name": "Rapira",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:708545cef8fc0118022596a056044a61833e923613bf70fd1e25f033fefd8a3c",
+      "user_friendly": "UQBwhUXO-PwBGAIllqBWBEphgz6SNhO_cP0eJfAz_v2KPEyB",
+      "name": "Rapira",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:659dbf460831a72795c4a9a9872fb4a3e7fd302783068dae53e8f2a5c150084a",
+      "user_friendly": "EQBlnb9GCDGnJ5XEqamHL7Sj5_0wJ4MGja5T6PKlwVAISgrW",
+      "name": "Flipster Deposit",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:d0a6eb95408e95ce97b0ca597fc523ff4809523635e8f519e00fdcbdf42f0c54",
+      "user_friendly": "EQDQpuuVQI6Vzpewyll_xSP_SAlSNjXo9RngD9y99C8MVJri",
+      "name": "Flipster Withdrawal",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:ec85cfc7fd1009362e421b5a0141f510d6540107ab73e7829fda1ef9e97a75e3",
+      "user_friendly": "EQDshc_H_RAJNi5CG1oBQfUQ1lQBB6tz54Kf2h756Xp14_Cv",
+      "name": "CryptoBot",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:817438e5b0e6eb113ab74d73fc95f7ec19247dbe6ee27a42c3d0164d614c3ca1",
+      "user_friendly": "EQCBdDjlsObrETq3TXP8lffsGSR9vm7iekLD0BZNYUw8oRAU",
+      "name": "Ourbit",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:66a1e72196d64d6faf48fa4b2ea861f67b0484d2d14a59caf701d8c286ce44e5",
+      "user_friendly": "UQBmoechltZNb69I-ksuqGH2ewSE0tFKWcr3AdjChs5E5Uii",
+      "name": "OKX 11",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:419712bc541c4489d6f1c38a105722d293b8847fd54f2717ad69142911b8be5c",
+      "user_friendly": "EQBBlxK8VBxEidbxw4oQVyLSk7iEf9VPJxetaRQpEbi-XG4U",
+      "name": "Bitfinex 2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:6c25b5f2fe5ef1a6a1978f611f61a50883fd50a0822b19176445fca931823263",
+      "user_friendly": "UQBsJbXy_l7xpqGXj2EfYaUIg_1QoIIrGRdkRfypMYIyY9Ql",
+      "name": "OKX 12",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:8b070edb01a700f3f6a4624c7e086e036da86060ebb04f19908ee61a3537335f",
+      "user_friendly": "UQCLBw7bAacA8_akYkx-CG4DbahgYOuwTxmQjuYaNTczX2jy",
+      "name": "Changelly",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:3d7ee4917dc75c195b975a17b8fb7d367978fdc30bd9649200aa1255a93a3e57",
+      "user_friendly": "UQA9fuSRfcdcGVuXWhe4-302eXj9wwvZZJIAqhJVqTo-VxtH",
+      "name": "Changelly 2",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    },
+    {
+      "address": "0:14de4b02647941779108b7b99be85596260ccde813351000055d744dd8aba04c",
+      "user_friendly": "UQAU3ksCZHlBd5EIt7mb6FWWJgzN6BM1EAAFXXRN2KugTJYl",
+      "name": "CoinEx",
+      "confirmed": true,
+      "source": "ton-assets custodians.yaml @ e1da96f"
+    }
+  ]
+}

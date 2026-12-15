@@ -1,0 +1,4243 @@
+{
+ "0:026221f4afc4d5c443372d9abe670b4d6493a1ef0e9ef6e5d255f2d3a2d748e9": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:36f5791a57cb25cbdc97c0c1cee0416e64f241fa3a5bbdac00688d7d353652f6",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 46
+ },
+ "0:062d8f664e2f34e3e3b1683d2a1013f170bea86ba7341a3d1c6850e155118801": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:6df87e06dc01a7464db422b45c076c75b313505ea41a7e2b06d3f9717d510827",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [
+   [
+    "0:94cca0438b0c2e781486b4f661b1953007fe8a1c9f5fbf1fba65e3f45c9d36c6",
+    "0:c7b282ae23d7c251bd8dc1490ba4f6f43e4bc7cc485e9d2a18ab50fbbfdda4a6",
+    "не определена",
+    [
+     "3000000000"
+    ]
+   ],
+   [
+    "0:94cca0438b0c2e781486b4f661b1953007fe8a1c9f5fbf1fba65e3f45c9d36c6",
+    "0:3720aa2eeeee0adceaa7ce45673b0f2a9b58bd234f8f1fbf0b237180c8095645",
+    "не определена",
+    [
+     "2500000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 361
+ },
+ "0:078cf420d84518c37fe149df3ad61d08ea0abdfb6ba11dfbba2f32152fbd9e42": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 2,
+   "ended_without_sale": 0
+  },
+  "owner": "0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07",
+  "owner_changes_via_contract": [
+   [
+    "0:123ea15566f5e77ca51931f40d730d1f38fd002c041ffa8f4d61c16d99f266ec",
+    "0:c708deda737561ae355fca014b23a274d47278da0832cd542f94d2dddbe1de96"
+   ]
+  ],
+  "owners_count": 7,
+  "sales": [
+   [
+    "0:959fd820aa18e5481fd5905b86f4cb520136e0c86e5915fc0e5b5f23929712f2",
+    "0:89a359bb5b83bbe4d8905947aae99a26d6c75fce901bf38275eaf333999fbdb3",
+    "Getgems",
+    [
+     "4500000000"
+    ]
+   ],
+   [
+    "0:89a359bb5b83bbe4d8905947aae99a26d6c75fce901bf38275eaf333999fbdb3",
+    "0:d603bf3516d472250190ddcd4f91e9a9e83587a0654935a9d628ef253078286a",
+    "Getgems",
+    [
+     "4180000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 13
+ },
+ "0:0b64125820be52445d49cceaec7fcf426b3e9a1ea67aa22ee30ce2c1c481ca28": {
+  "burned": false,
+  "complete": false,
+  "contracts": [],
+  "invariant_violations": [
+   "последний получатель по истории 0:0000000000000000000000000000000000000000000000000000000000000000 != текущий владелец 0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359"
+  ],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 2
+ },
+ "0:0ecf5ce0792c00417641bf5524df76af2b5b2527412f2c0576c001f60b53fb8f": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 216,
+   "ended_without_sale": 10
+  },
+  "owner": "0:c8014387d52493411a9cd9c3204a7715d6ab2e68a1a21a42a778e1cae3a7b8fa",
+  "owner_changes_via_contract": [],
+  "owners_count": 12,
+  "sales": [
+   [
+    "0:59fc015cba00e2d5d63be18896d6b1cacdf181bd252cd752ed512127d181c91e",
+    "0:b1f465307135d006aa15c506f111d100a7eb09656c705b3b744e8d1380c1ff83",
+    "Fragment",
+    [
+     "123000000000"
+    ]
+   ],
+   [
+    "0:5f0671eb81806350a77f667b45c863167ccff35c32e09b473a391bcd10ba43d9",
+    "0:bd5269dfc409052b064cdd11f3804ad06621d25ac7681ecf475ba972a035adde",
+    "Fragment",
+    [
+     "2715000000000"
+    ]
+   ],
+   [
+    "0:282ef3a1bce5e3dea8682b90eb7f0ea3ce407d4c09ec9221263c8c6d60e57942",
+    "0:3d8c8790d84e0ea863d8ae3b8d13086e6910e007777a7ee6aa313fa2f07605e5",
+    "Marketapp",
+    [
+     "2850000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 48
+ },
+ "0:0fc464c85e84583be8bc882c3b58a1175f035a258a4d7a51569531f04cddd467": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:cbd1886801370b4b562c921976a9700e912815e8338bc20e2fa5508534eb94e9",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 226
+ },
+ "0:11631b47c86be6880e6e2c6a75e898df015560d13db5efb668b90f1988bad527": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "контракт с неизвестным кодом",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 2,
+   "ended_without_sale": 0
+  },
+  "owner": "0:c29421a893b30cd1a5cc7153aece2726b3db98fcbec06941c4a5db40b66ce02e",
+  "owner_changes_via_contract": [],
+  "owners_count": 17,
+  "sales": [
+   [
+    null,
+    "0:7b3d2eb605ddb5cb18ab9163bc667ea5fa3a98a86342edc7dfbe3b448dc04885",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ],
+   [
+    "0:7b3d2eb605ddb5cb18ab9163bc667ea5fa3a98a86342edc7dfbe3b448dc04885",
+    "0:ddf8a182f30d72b10942d1ebbdea80c752222410453b75984a1e8dd45569e7e1",
+    "Marketapp",
+    [
+     "5960000000"
+    ]
+   ],
+   [
+    "0:3f0ee5400f90c342d4a5ab0d49048fd925da7d1d3ec3c1dca25ec51546ae4e78",
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "не определена",
+    [
+     "5722299000"
+    ]
+   ],
+   [
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "0:f09ac29ec62ef6dfab4245c05bd12f47c678466701d5b154c823260e726d0e39",
+    "Fragment",
+    [
+     "7000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 24
+ },
+ "0:1393cf4ef6386919aee9a8c39231b8362f622f28a2f8449d9c5e069da51a04e5": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "код контракта не получен",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 9,
+   "ended_without_sale": 0
+  },
+  "owner": "0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07",
+  "owner_changes_via_contract": [],
+  "owners_count": 8,
+  "sales": [
+   [
+    "0:ceb6eb95ee423802d9da2c108b7853a57c1012b1c22d7d6726394ea420a2e433",
+    "0:2a01644b5b1f5594e484b54c1ded60dab57345bf339115ff4fddcbd4818f8b3a",
+    "Fragment",
+    [
+     "4000000000"
+    ]
+   ],
+   [
+    "0:2a01644b5b1f5594e484b54c1ded60dab57345bf339115ff4fddcbd4818f8b3a",
+    "0:ea6cfaf9977c242145965c88ba6a6e586bd4954116b24d6a5ab9ef8658bf63df",
+    "Getgems",
+    [
+     "3500000000"
+    ]
+   ],
+   [
+    "0:e68c21ad9b2e98810b7f3d51ff3b92dfe5f178128fefaa59d0632fdaa024e932",
+    "0:e9d5b1bf77a9c5c7040ec62761ed45ddff0cfcd75a134dc1b9c6784030584f10",
+    "Getgems",
+    [
+     "4231062000"
+    ]
+   ],
+   [
+    "0:e9d5b1bf77a9c5c7040ec62761ed45ddff0cfcd75a134dc1b9c6784030584f10",
+    "0:b3b7e39d80c6b8044b3b5b2002a1dd61238a5bac9c48306cdc6dbb432adab8b0",
+    "Fragment",
+    [
+     "5000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 14
+ },
+ "0:15a4b1da8702c73bc7fb5a013b9673aa160cfe16d7ee969019fbacae519b3c5f": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:7302e15971a1e875b3044a71b80a55c719f4e664d1b92f49f2061e6a3622960c",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 209
+ },
+ "0:178585c65cb903347d495f141f33c8c03c8d6661fdc49d214c971173d74f543f": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [],
+  "swaps": 2,
+  "swaps_by_marketplace": {
+   "не определена": 2
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 4
+ },
+ "0:1a542a6d7ed6af651269b0b5cfd8634817ae696f40cb8b27c5681cf2f412126e": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 2,
+   "ended_without_sale": 0
+  },
+  "owner": "0:a72908941fdc7fcb2cfa9db9b14d1f2c03374654701fd09c2b4cde89965d9fc3",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [
+   [
+    "0:ec0e83bb31b9d4c469fdc72a39d43fd41d0518aed6067bb3adda0abc5b26dbb5",
+    "0:ffd6d67872c3ef9522bd3571896e0fee091cb74d554e6beb386c60dbe02b1f26",
+    "Getgems",
+    [
+     "7500000000"
+    ]
+   ],
+   [
+    "0:ffd6d67872c3ef9522bd3571896e0fee091cb74d554e6beb386c60dbe02b1f26",
+    "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+    "Marketapp",
+    [
+     "5910000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 7
+ },
+ "0:1ca16fc1d2fc5b88bc5d646a33e74d01a05aa398d8b98c0eb0da7c70baa0fca8": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 33,
+   "ended_without_sale": 19
+  },
+  "owner": "0:36e9c658e5e762386ef25c5259b16e687e877c2c165fa2a41ab89a3b4379c9e0",
+  "owner_changes_via_contract": [],
+  "owners_count": 7,
+  "sales": [
+   [
+    "0:3ea580164054579b6021f6aa861aa753acdd045fd46b50bf14fde09f01eb5caf",
+    "0:6199ea9441e051fdfb001d66cf9a558c9bb6c655631c1b45a78aa232c558b169",
+    "Getgems",
+    [
+     "6200000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 86
+ },
+ "0:22299dd2775413a22f92d25114396a4c76b6eb511c8462f3d5a25b2c2dff3c80": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "код контракта не получен",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:c3024bd6e12d940d4a63f50f7e7373ce85908c74e5ac74c127861703b77a4438",
+  "owner_changes_via_contract": [],
+  "owners_count": 4,
+  "sales": [],
+  "swaps": 3,
+  "swaps_by_marketplace": {
+   "Mena": 2,
+   "не определена": 1
+  },
+  "taken_by_escrow_supervisor": 1,
+  "transfers_count": 9
+ },
+ "0:22fdd135b20d63f305e0775b9d72862e88add289751a7cfe2568ba3a08776bbf": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 130,
+   "ended_without_sale": 0
+  },
+  "owner": "0:e7dd3a35e83fb5186779bb7fcb4008b4e7c0ae0e148374c11baace310dcc1c65",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [
+   [
+    null,
+    "0:6acd4e47ba66b96e9009512c3e4cd6d902453736e6227f3a403c5e574cde42d5",
+    "Fragment",
+    [
+     "15000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 3
+ },
+ "0:23cc34509753de80b2418b01095b725696be8b358c91191177adf9ea3a5e8579": {
+  "burned": true,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:0000000000000000000000000000000000000000000000000000000000000000",
+  "owner_changes_via_contract": [
+   [
+    "0:6697a284a5e13133ce159f1d44f2500b0227ed804eed3d092148d24a2750a0e7",
+    "0:0000000000000000000000000000000000000000000000000000000000000000"
+   ]
+  ],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 3
+ },
+ "0:244810d656d093ed29ca9cb15353a00fc2ecdb85f003197a695cd48eff5e00fa": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [],
+  "swaps": 11,
+  "swaps_by_marketplace": {
+   "Mena": 5,
+   "не определена": 6
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 26
+ },
+ "0:258bc1e6f55a909931ddd6c2f6e7f1bf7c8f8b94a77c2e77cd89e3c2b39615bf": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:7ae6af1d3670f24ada6276787a5db45a6a9d22a7b49a1ee88b9824f56ed92b0f",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 209
+ },
+ "0:26d05550a167b5e029ea42edaa94183a5b8dc9240b30a67b205f7db6c999b4b4": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [],
+  "swaps": 2,
+  "swaps_by_marketplace": {
+   "не определена": 2
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 5
+ },
+ "0:283761dd43bf81180246cbcf34fa2259b6b87c609ed1b5b4da43ef5d8ac01424": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 2,
+   "ended_without_sale": 0
+  },
+  "owner": "0:713c0dc5841a8f0ab29da235c6cf4c07b276270dcf49c6103a2ff1820367ccb0",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [
+   [
+    null,
+    "0:713c0dc5841a8f0ab29da235c6cf4c07b276270dcf49c6103a2ff1820367ccb0",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 1
+ },
+ "0:2aa2c940e62f445d210b16c7aed572959a470260847a89da3da715dc439428da": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:86f82f6a00d595bad3d479a03a40f58bfacae6ec36c1430cbf6feff54488310e",
+  "owner_changes_via_contract": [],
+  "owners_count": 5,
+  "sales": [],
+  "swaps": 36,
+  "swaps_by_marketplace": {
+   "Mena": 5,
+   "не определена": 31
+  },
+  "taken_by_escrow_supervisor": 1,
+  "transfers_count": 79
+ },
+ "0:2d04616cc230648dd89991982f6fe40ab6456805c08a4260934ce12224a06aef": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 6,
+   "ended_without_sale": 1
+  },
+  "owner": "0:53aa10688278f76c1b348584e46d68a93b7b695af2ef42794f62752e25b76859",
+  "owner_changes_via_contract": [],
+  "owners_count": 9,
+  "sales": [
+   [
+    "0:096691002868398d8da7f75877ceb48ec057182375f4122076b3755b39af8d2b",
+    "0:bbf59f3413b6d28c629bbd241cf54bc419bb47ce0fac802d6cc8131d1d1ab658",
+    "Fragment",
+    [
+     "2199000000000"
+    ]
+   ],
+   [
+    "0:bbf59f3413b6d28c629bbd241cf54bc419bb47ce0fac802d6cc8131d1d1ab658",
+    "0:3b4ab57164f981668a8e732677c30cbe322ce0451efb8b25440f4e7ce1693166",
+    "Fragment",
+    [
+     "2600000000000"
+    ]
+   ],
+   [
+    "0:8d59b27798ce53787ce0b06c648c57a08822c4cd8e2f8981c98f5d67724e8d4b",
+    "0:f42e683a1732a24cb43447ccf9f282437a828e4ac36403c9c7397c7ea348f2b7",
+    "Getgems",
+    [
+     "2830000000000"
+    ]
+   ],
+   [
+    "0:f42e683a1732a24cb43447ccf9f282437a828e4ac36403c9c7397c7ea348f2b7",
+    "0:3f1bc5002a8fc00cca9b1480aaad59770082b28d366a7454467ae84321e738e0",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "2747308833333"
+    ]
+   ],
+   [
+    "0:3f1bc5002a8fc00cca9b1480aaad59770082b28d366a7454467ae84321e738e0",
+    "0:17343f483298f9a9452349e9e6e2aac3cfb59d74c95cf1b11c7cac207f6c3f56",
+    "Getgems",
+    [
+     "2847690000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 17
+ },
+ "0:2d967a62aa015296fc0a1cf62f05ec7d258f9c8694269872db1be2cd28a00093": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:86f82f6a00d595bad3d479a03a40f58bfacae6ec36c1430cbf6feff54488310e",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [],
+  "swaps": 11,
+  "swaps_by_marketplace": {
+   "Mena": 6,
+   "не определена": 5
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 22
+ },
+ "0:2ed76e3a9acaff3f51aea06e48f6f442500c8cba0558021be109ccb575de58a0": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 1,
+   "ended_without_sale": 0
+  },
+  "owner": "0:c9908af434caeaba4a653517e89bcf9ebed79f39ab6b50311adcc2f9e7eb442c",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [
+   [
+    null,
+    "0:c9908af434caeaba4a653517e89bcf9ebed79f39ab6b50311adcc2f9e7eb442c",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 1
+ },
+ "0:306fc88e534e0246f7291f2d589c65e088a740a702f4c9850e93b8743ca59911": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f84718f7d303fdb10f226a5458447abcbfd07ce49cf7c06373dc82e7e738c507",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 1
+ },
+ "0:33b5f7fd47b7ddf8b274bb7b802a83dba211e6448ce8b42de70c5e11ea6c7fb2": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "предложение цены (оффер); код контракта — открытый код Getgems NftOffer v1r3: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 8,
+   "ended_without_sale": 8
+  },
+  "owner": "0:1305ddc3497313824dad9217d0149d716a8d018c29a52650ea88b3894d2e3c22",
+  "owner_changes_via_contract": [
+   [
+    "0:d3800a5c29369d31ae756c87cad36481e762005595a55bbdd0699127e96d08d1",
+    "0:bf2f0a33a3223f251bc56de5fa5cea7407fbd4f647a4425b1acab7b737202014"
+   ],
+   [
+    "0:d6c4827edb67a0960ceb1843ff7b7b15f526ed02156747b3c8b5e8643e9fd4b1",
+    "0:19cd9286e91b45833ce9af3a51e22774cd85c999425dea3c6a100cd51b8570e8"
+   ]
+  ],
+  "owners_count": 6,
+  "sales": [
+   [
+    "0:5d8857bb342591c0a6867ebdae0225f293387c27a26ccaf72e7207ba28f14e49",
+    "0:67fefb867ba009b4829320d7bf108fd381481164e7dbeecfafcf55c922507754",
+    "не определена",
+    [
+     "5180000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 493
+ },
+ "0:34ce5ed7a836a0f5d3609b462f64af23e3fd6d4c7447dd88cbfd330c29de7316": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)",
+   "аукцион; код контракта — открытый код Getgems NftAuction v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 26,
+   "ended_without_sale": 24
+  },
+  "owner": "0:6c9adfdd8444b0d1e8b5b3f9f13bbd72498f6afaec9d26580c8019edc804638d",
+  "owner_changes_via_contract": [],
+  "owners_count": 4,
+  "sales": [
+   [
+    null,
+    "0:64c68a063c4b3fee68a8eebcc52f53037463df581f05d5b5f69a070b8be5cf96",
+    "Fragment",
+    [
+     "11000000000"
+    ]
+   ],
+   [
+    "0:64c68a063c4b3fee68a8eebcc52f53037463df581f05d5b5f69a070b8be5cf96",
+    "0:327eb6ebf99bc7bebb268d439d75dd67fdf843fd04718c1ffc99c300edf2ceef",
+    "Getgems",
+    [
+     "6000000000"
+    ]
+   ],
+   [
+    "0:a1bff874ab463e7bf00d9eaa339092945f73d86439525f2cbbdd0fe94459659e",
+    "0:6c9adfdd8444b0d1e8b5b3f9f13bbd72498f6afaec9d26580c8019edc804638d",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "5752323333"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 79
+ },
+ "0:35d4285b08e490049dd7a32182f9317dbe04e1f745449e3e1d0df459bb00f54e": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "код контракта не получен",
+   "код контракта не получен",
+   "код контракта не получен",
+   "код контракта не получен",
+   "код контракта не получен",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrow 2.0.0-stage2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:c3024bd6e12d940d4a63f50f7e7373ce85908c74e5ac74c127861703b77a4438",
+  "owner_changes_via_contract": [],
+  "owners_count": 6,
+  "sales": [
+   [
+    "0:c3024bd6e12d940d4a63f50f7e7373ce85908c74e5ac74c127861703b77a4438",
+    "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+    "Mena",
+    [
+     "3000000000",
+     "53473192"
+    ]
+   ]
+  ],
+  "swaps": 37,
+  "swaps_by_marketplace": {
+   "Mena": 5,
+   "не определена": 32
+  },
+  "taken_by_escrow_supervisor": 1,
+  "transfers_count": 88
+ },
+ "0:35dc2a4ed370df785b8f708410a1d59add29cac5d29ad2630b397dfe55f3cad6": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 15,
+   "ended_without_sale": 9
+  },
+  "owner": "0:8cd9179100490219a00cdf7654c7efef023d2a3e02394de050b48a75b638c57b",
+  "owner_changes_via_contract": [
+   [
+    "0:acf0f79a3cff3bf854777a4f6f383a41f3c0c41d2b67b5e49822b51a37f9e4ec",
+    "0:a2a04421cb021c2aee9ddf8612e647db5edb05cc818452e332bcd51da2804a31"
+   ]
+  ],
+  "owners_count": 12,
+  "sales": [
+   [
+    "0:15209e9e0b6d2812b2a3ff2ce1ca347bd368f356a456339215a09813e45df3e7",
+    "0:77f35518b362481ccac8cfbde4966f25f96fd2c8e1961aff957d781c5fecbb47",
+    "не определена",
+    [
+     "38000000000"
+    ]
+   ],
+   [
+    "0:77f35518b362481ccac8cfbde4966f25f96fd2c8e1961aff957d781c5fecbb47",
+    "0:e4829c8d5a1129076b6b867121b893f5d40a26bf8ae36dff26ac9b27e9bcc5da",
+    "Getgems",
+    [
+     "33000000000"
+    ]
+   ],
+   [
+    "0:e4829c8d5a1129076b6b867121b893f5d40a26bf8ae36dff26ac9b27e9bcc5da",
+    "0:da31795daeca71abd32bc5676dd863f0d1581606db6d3e858eba35a80969c157",
+    "не определена",
+    [
+     "36666000000"
+    ]
+   ],
+   [
+    "0:da31795daeca71abd32bc5676dd863f0d1581606db6d3e858eba35a80969c157",
+    "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "не определена",
+    [
+     "32990000000"
+    ]
+   ],
+   [
+    "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "0:1476ef048c05af3f6d469761917973d05511efdcc973913c10072e7d4d3ac064",
+    "не определена",
+    [
+     "37000000000"
+    ]
+   ],
+   [
+    "0:3cd21d4981a07b2b3c1f180e285e3ec9b1d4d21c666f31fcfd7f73790d233076",
+    "0:acf0f79a3cff3bf854777a4f6f383a41f3c0c41d2b67b5e49822b51a37f9e4ec",
+    "Getgems",
+    [
+     "5749000000"
+    ]
+   ],
+   [
+    "0:c01c53cd4d003b527da622a2d88b8e427441a3350b958a50b9957876b8046b8f",
+    "0:6fa2b95e27a739993aa542e8016a50c1056cb0519cc94555f03d05a6b345c9cf",
+    "Getgems",
+    [
+     "2500000000"
+    ]
+   ],
+   [
+    "0:ce913ca12d864f04fcd05bf6dcbe3445cad45d2949fb8af6bfa83a25928be981",
+    "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "Getgems",
+    [
+     "2900000000"
+    ]
+   ],
+   [
+    "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "0:03dd43a27a0417197a65ac9ef26ab4b0c4a3c521f6c0a50d9c96ba924e3a5bac",
+    "Getgems",
+    [
+     "3500000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 62
+ },
+ "0:369c5cc59832e9d363c24a54ba24dea6be1194112a9f976d104498f9440b2eef": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "предложение цены (оффер); код контракта — открытый код Getgems NftOffer v1r3_2026: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 5,
+   "ended_without_sale": 2
+  },
+  "owner": "0:3cebc90abb816aa4faa7ce6299da95bb1019e07976d0f156406ca72c8096aa62",
+  "owner_changes_via_contract": [],
+  "owners_count": 5,
+  "sales": [
+   [
+    "0:facf5e98072ce6294b0f74c30379241d0f2fbbd1ca868e64f4b4df7240aeffca",
+    "0:35f782d3a9b8b1c15b369ee0f66e24830576d61acfa0d3fd4a43f133ac705643",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "1954000000"
+    ]
+   ],
+   [
+    "0:35f782d3a9b8b1c15b369ee0f66e24830576d61acfa0d3fd4a43f133ac705643",
+    "0:c01c53cd4d003b527da622a2d88b8e427441a3350b958a50b9957876b8046b8f",
+    "Marketapp",
+    [
+     "4440000000"
+    ]
+   ],
+   [
+    "0:c01c53cd4d003b527da622a2d88b8e427441a3350b958a50b9957876b8046b8f",
+    "0:c2d03ac30c1174c7e97237b834212bf44992d0a97a76f9c0c5d8dc821e8397cd",
+    "Getgems",
+    [
+     "2500000000"
+    ]
+   ],
+   [
+    "0:c2d03ac30c1174c7e97237b834212bf44992d0a97a76f9c0c5d8dc821e8397cd",
+    "0:862595dcf9037b71b3e474ca590af24e905f103a2cd78eb608d6a991071d5ba2",
+    "Marketapp",
+    [
+     "3900000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 19
+ },
+ "0:3b7e818b08931f1bb11d7616576aafee6691675e88205fc02bc5a0aac8cf4fb0": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [],
+  "swaps": 2,
+  "swaps_by_marketplace": {
+   "не определена": 2
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 4
+ },
+ "0:3e4c5d48668075ec6dfa41eea26150d061a1c23a0067ddc9b148cad12fe95cae": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 121,
+   "ended_without_sale": 6
+  },
+  "owner": "0:e25d4373e529bbcaed2d7f3a31cd90ee26813a71f6269e570c197be008862963",
+  "owner_changes_via_contract": [],
+  "owners_count": 19,
+  "sales": [
+   [
+    "0:05ca71949b75901ba7330cd068b9fd672da326d75bb99c5a057d38fb88772a3e",
+    "0:3d8c8790d84e0ea863d8ae3b8d13086e6910e007777a7ee6aa313fa2f07605e5",
+    "Marketapp",
+    [
+     "2572000000000"
+    ]
+   ],
+   [
+    "0:3d8c8790d84e0ea863d8ae3b8d13086e6910e007777a7ee6aa313fa2f07605e5",
+    "0:fd398d6d89deb8a738d089d73e5405a93b2876ea20b393d46f3569719d27c443",
+    "Marketapp",
+    [
+     "2630000000000"
+    ]
+   ],
+   [
+    "0:fd398d6d89deb8a738d089d73e5405a93b2876ea20b393d46f3569719d27c443",
+    "0:ab5c17b1995bb3eee508a8e4a2d64dcfdef49ef5ed9395e8ff86882746183286",
+    "Getgems",
+    [
+     "2699000000000"
+    ]
+   ],
+   [
+    "0:28862e32deadac38c2e3689d2e40e3e4ce8e45f19a7288bfba2b40266b423d37",
+    "0:fd40dcb0853d987eadd210ba012cb811a6a75ad953c8c73dce14b739f2d19372",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "2809916433333"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 49
+ },
+ "0:40f3ea5b681488e86f7c5d6dad0172a737e88d0a40128ce66a9771264c4177a6": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:b6e672b2910d0edf16f5ec69f5c6da015d6c06bd302da631fbf5be8036c4e254",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 1
+ },
+ "0:431ee9fa5486424e80dd71dfc897b195a5daf92ff491e50ca33dd3d6ce194342": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:23f7d9fbafd62e007d944f263e0647315b4ff0db3a9381b1ef23abe78e89f63c",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [
+   [
+    null,
+    "0:856695cf8fc1f0ab71c2895091a6e07dd5c36c8b23e877fb155ffa9b67e091eb",
+    "Fragment",
+    [
+     "21000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 2
+ },
+ "0:44a0dbf180eaaae4b2eed1ec4e751920c02adb3f320f7590e519e9b15a9d2c35": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:26ef0beb6d32a981923c5a499e2cc0a3c82270a1b63f222aa3eb1e479edb1494",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 223
+ },
+ "0:4654b41405e73f12a2fee86df72ee4375c349834b46919dfb7ccbfffdab15b76": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:15ad28c292bae02e6e1c17a1cdad6bf181aa50182c87d5354f3b7091baa34719",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [
+   [
+    null,
+    "0:312b89d3360a53793b4c8dc05c744112d68b28ad4815c6381dc13618326720c0",
+    "Fragment",
+    [
+     "21000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 2
+ },
+ "0:47f70c5a64db0657f7694ae9f6b3c57d6954a4eb86508fc4028ece3a61eea8da": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "предложение цены (оффер); код контракта — открытый код Getgems NftOffer v1r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "аукцион; код контракта — открытый код Getgems NftAuction v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 19,
+   "ended_without_sale": 10
+  },
+  "owner": "0:8dd22d1213796d0cf856e8c2c7a9c5f9be6a1bf42a655fba747751863330055d",
+  "owner_changes_via_contract": [
+   [
+    "0:78d107d61638e63cba5b915a6048063374bcfd6199c8aa5e77068e631b02e1fe",
+    "0:dc39041b0bec1856454996026279ccb7e43ebd64ce9d8c5c967c583eec0dd4ea"
+   ]
+  ],
+  "owners_count": 6,
+  "sales": [
+   [
+    "0:7cd9039cadab30547c0684804b21df79e0e6e3edf0396d28e4b231f636117d3d",
+    "0:78d107d61638e63cba5b915a6048063374bcfd6199c8aa5e77068e631b02e1fe",
+    "не определена",
+    [
+     "5900000000000"
+    ]
+   ],
+   [
+    "0:78d107d61638e63cba5b915a6048063374bcfd6199c8aa5e77068e631b02e1fe",
+    "0:a6f2a8629ce2af34e4f80fa6df5d3042b5303dc2dff93c1fd2420d1296694bb0",
+    "Getgems",
+    [
+     "5554500000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 126
+ },
+ "0:48bc00f0b920d130d48766e4666d27783eb57353b99837ed5bf8d026605677b2": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 25,
+   "ended_without_sale": 1
+  },
+  "owner": "0:a56469eb4b6d252d371aba561f3e4ef61b87a16a1c244634cb27714c54edf37f",
+  "owner_changes_via_contract": [
+   [
+    "0:32530b5d086d04ffd7530ecdd81eed8df048cf33a79ca51a0311768ffc62aa8b",
+    "0:d83bce88b66d91e11a3c83a0eeaadaa691ebca845c121e77383dff6a3d449ded"
+   ]
+  ],
+  "owners_count": 5,
+  "sales": [
+   [
+    "0:32530b5d086d04ffd7530ecdd81eed8df048cf33a79ca51a0311768ffc62aa8b",
+    "0:900d4ec054e654ac0ec855b09d4449c83ffcce7a03e6afdbf5bc6d3eb8129b6e",
+    "Fragment",
+    [
+     "2618000000000"
+    ]
+   ],
+   [
+    "0:d83bce88b66d91e11a3c83a0eeaadaa691ebca845c121e77383dff6a3d449ded",
+    "0:947fa7968af0a1d6049003bd508bf72ae31609ff108c7f99282d38d7a8962835",
+    "Getgems",
+    [
+     "2830000000000"
+    ]
+   ],
+   [
+    "0:947fa7968af0a1d6049003bd508bf72ae31609ff108c7f99282d38d7a8962835",
+    "0:3d8c8790d84e0ea863d8ae3b8d13086e6910e007777a7ee6aa313fa2f07605e5",
+    "Getgems",
+    [
+     "2800000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 15
+ },
+ "0:49d610d3773ccf45f4d9028bd269d2c0092f1528a155af0e1bb108559027a405": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 3,
+   "ended_without_sale": 1
+  },
+  "owner": "0:d849c235a6521d94d3149bfd81095971b59104ef038de406c0afed2990daa9fb",
+  "owner_changes_via_contract": [],
+  "owners_count": 7,
+  "sales": [
+   [
+    "0:24e69dcf5c060b22750f4927e70744ce3cee8bddffcf6f0771936467ef24ee9a",
+    "0:808aebda702e5a9f56d5e5cfded5a6e430c63e9bc7fb38e601b5ca1ffd159cb7",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "4303639956"
+    ]
+   ],
+   [
+    "0:808aebda702e5a9f56d5e5cfded5a6e430c63e9bc7fb38e601b5ca1ffd159cb7",
+    "0:bd4ab198f3001a396382f34482d2b99f2d50ed9322af155669b799e307ebaeca",
+    "Getgems",
+    [
+     "4300000000"
+    ]
+   ],
+   [
+    "0:bd4ab198f3001a396382f34482d2b99f2d50ed9322af155669b799e307ebaeca",
+    "0:c50758ca7be9a9324e2be1bd46e590fc1e305a48e73990a9caf0cb242b6b3f69",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "4036933334"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 15
+ },
+ "0:4bf28df585f809d1c887e86546f828441adf548218a14c7ffb59619dafe5d204": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:77a1a7452d89abdb02df0866ea97fc36d15dbd354f4ca9738543787433006d18",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [
+   [
+    null,
+    "0:77a1a7452d89abdb02df0866ea97fc36d15dbd354f4ca9738543787433006d18",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 1
+ },
+ "0:4cd26b4543512b7be6357d7f4c8b04a0011065565ce758d721bdb2a71cc005bd": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:e352b12f285bfd4eb9f94b3ef48c710a2c1c4ef61544f7d7258d48921e2f405c",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [
+   [
+    null,
+    "0:3504fe2896b3a81e9bdf093f5329703daf18c19e82de7210cd6b853d5008c097",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 2
+ },
+ "0:4f56869d3352d0043a9bed8ca7d2a8643f9a1a0b9a483b95a3699f2f5c735888": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "код контракта не получен",
+   "код контракта не получен",
+   "код контракта не получен",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:86f82f6a00d595bad3d479a03a40f58bfacae6ec36c1430cbf6feff54488310e",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [],
+  "swaps": 14,
+  "swaps_by_marketplace": {
+   "Mena": 5,
+   "не определена": 9
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 30
+ },
+ "0:4fd3e88baafc814f6dc0d66c0fab9b2b5d5e7bee2107309825fe87e9d4a875b1": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 14,
+   "ended_without_sale": 7
+  },
+  "owner": "0:84953e69414d39c4ca38e0da5f8d963565729b7e94bdb326f2c2f0d1c86e8449",
+  "owner_changes_via_contract": [],
+  "owners_count": 10,
+  "sales": [
+   [
+    "0:d0a9dc6bb3bfcce8c99dcfb025b36f550784e4f6a62c80a839b81601a202950d",
+    "0:364834a76ce0efd3f74b284f83356f60c0f4cc00b30faf405f5233269676547e",
+    "не определена",
+    [
+     "71394000000"
+    ]
+   ],
+   [
+    "0:11145eead67575dc4e7743a48f30fbb955a436ed86147cb8dd602258942db7d5",
+    "0:c21826da28840bfafcaa081e7f267a739abe056842dd8c759c13cacf64de388d",
+    "не определена",
+    [
+     "60000000000"
+    ]
+   ],
+   [
+    "0:c21826da28840bfafcaa081e7f267a739abe056842dd8c759c13cacf64de388d",
+    "0:c625aa8f4b770b23fb781f0b7f79a27dd4b6d51e659e73175e4a73fd575bf11c",
+    "не определена",
+    [
+     "60000000000"
+    ]
+   ],
+   [
+    "0:c625aa8f4b770b23fb781f0b7f79a27dd4b6d51e659e73175e4a73fd575bf11c",
+    "0:e2d68c2bca074b2b6ebc16717d2ff05b7bc1a99b0dbc481dd2fd6c91fa42a34b",
+    "не определена",
+    [
+     "60000000000"
+    ]
+   ],
+   [
+    "0:e2d68c2bca074b2b6ebc16717d2ff05b7bc1a99b0dbc481dd2fd6c91fa42a34b",
+    "0:31f7d3ccdd3a2b95627daf61cf6559b6152d883d0a14e8565c49796aa0c8ec38",
+    "не определена",
+    [
+     "60000000000"
+    ]
+   ],
+   [
+    "0:31f7d3ccdd3a2b95627daf61cf6559b6152d883d0a14e8565c49796aa0c8ec38",
+    "0:11145eead67575dc4e7743a48f30fbb955a436ed86147cb8dd602258942db7d5",
+    "не определена",
+    [
+     "60000000000"
+    ]
+   ],
+   [
+    "0:11145eead67575dc4e7743a48f30fbb955a436ed86147cb8dd602258942db7d5",
+    "0:c2d03ac30c1174c7e97237b834212bf44992d0a97a76f9c0c5d8dc821e8397cd",
+    "Getgems",
+    [
+     "5000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 48
+ },
+ "0:500941fd5d394fa466696efaa9cd49cc73d35df4c2948c5b8019c25d11ec730d": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)",
+   "аукцион; код контракта — открытый код Getgems NftAuction v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 7,
+   "ended_without_sale": 1
+  },
+  "owner": "0:f4c7632e2b233efce883ba17aeb563f8cc799fafdeae92eb5fcce760154ac1be",
+  "owner_changes_via_contract": [],
+  "owners_count": 8,
+  "sales": [
+   [
+    null,
+    "0:9ef1381432c144c5bd90c7a610d13ac24e36d2461996dbd72cd9f34dec97cbe5",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ],
+   [
+    "0:2d4e44ae02c26735cace3e6ad3f833f6ce65bd5c2e07cd94b68933b45e1e1158",
+    "0:c1f206e98622c70210ec606283f828088584ca932239fcad1cf7ed53003d369c",
+    "Getgems",
+    [
+     "5800000000"
+    ]
+   ],
+   [
+    "0:c1f206e98622c70210ec606283f828088584ca932239fcad1cf7ed53003d369c",
+    "0:b660482a175a7d9f7c918567501209497aac8f176f0d72ac5b646cf8fb94d5c4",
+    "Getgems",
+    [
+     "6900000000"
+    ]
+   ],
+   [
+    "0:b660482a175a7d9f7c918567501209497aac8f176f0d72ac5b646cf8fb94d5c4",
+    "0:89ad5f7f7d5f5de36d833516c840f25698416c060696f9269e65903842102638",
+    "Marketapp",
+    [
+     "7400000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 17
+ },
+ "0:51d6e1e244555030842f15025df6f9ddd157b1f3e8b320246bada94fa69971d9": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "код контракта не получен",
+   "код контракта не получен",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrow 2.0.0-stage2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrow 2.0.0-stage2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:c3024bd6e12d940d4a63f50f7e7373ce85908c74e5ac74c127861703b77a4438",
+  "owner_changes_via_contract": [],
+  "owners_count": 5,
+  "sales": [
+   [
+    "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+    "0:c3024bd6e12d940d4a63f50f7e7373ce85908c74e5ac74c127861703b77a4438",
+    "Mena",
+    [
+     "1000000000",
+     "60434463"
+    ]
+   ]
+  ],
+  "swaps": 49,
+  "swaps_by_marketplace": {
+   "Mena": 7,
+   "не определена": 42
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 109
+ },
+ "0:56189454883a5742dc0ab572cc539a465283ac95f46dd4ef97a449eba727ca9c": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 27,
+   "ended_without_sale": 24
+  },
+  "owner": "0:aea303457cfae97ad6894554dcdad2ac1d0296241b3463f680a05437a1510d8b",
+  "owner_changes_via_contract": [],
+  "owners_count": 9,
+  "sales": [
+   [
+    "0:15b771682c29d7bc0ee2c7cf26ea5bbe095743bfda34f22d7bc8b7b3f2734001",
+    "0:e5a742a9a4511b4c4fb6775c30f930a41c9afbd8cb6e17e6c2d1ca39d7823501",
+    "не определена",
+    [
+     "888000000000"
+    ]
+   ],
+   [
+    "0:131d22dc56532c61c7959ebd1d4950bffd728d09854d697381fc74aa91673d46",
+    "0:95c39cce9d9c2daf1bae02139c02427af946fd9e488222947fc19522ce7875d6",
+    "Marketapp",
+    [
+     "745000000000"
+    ]
+   ],
+   [
+    "0:0c1c8065b8117605a2a791fc6568ef57f1d9973667d235b4bf3b8f4bfb36d1fc",
+    "0:414ad80716eb6ad91c290d0a8132d65b0399a986b2f53c1ecc42aa4bc5124add",
+    "не определена",
+    [
+     "920000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 194
+ },
+ "0:5788d2d12d622cf95c72b1186b6f9e8669307212f5297732e27990fc797fb06d": {
+  "burned": true,
+  "complete": false,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "предложение цены (оффер); код контракта — открытый код Getgems NftOffer v1r3: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 8,
+   "ended_without_sale": 6
+  },
+  "owner": "0:0000000000000000000000000000000000000000000000000000000000000000",
+  "owner_changes_via_contract": [
+   [
+    "0:b07a956e36e84e2947bc4570f2b216d11e441ecb3e2ab910e6a6297fa90e6455",
+    "0:4ef9d5b255b7f3881b1f94f3bb6df1457e6cf4d30d4cb86b90cfb7e2920f6ac6"
+   ],
+   [
+    "0:b07a956e36e84e2947bc4570f2b216d11e441ecb3e2ab910e6a6297fa90e6455",
+    "0:4835a0ecf92059fa9861ccb280ba66eb94d14c8896940b2b124a2dd85d9624c8"
+   ],
+   [
+    "0:b07a956e36e84e2947bc4570f2b216d11e441ecb3e2ab910e6a6297fa90e6455",
+    "0:abfcdb8ecb605c83c0a1fd61699de155a44c934d4476c4d5511b117afa420dde"
+   ]
+  ],
+  "owners_count": 6,
+  "sales": [
+   [
+    "0:012824ddf1e9d2517444c83a1c9082984a5257b03089c76958e36f6e881a754d",
+    "0:68e9e299bf184984c160fd4a5220631cbaf8b85b1fedd63504df21dd9648c2eb",
+    "Getgems",
+    [
+     "79990000000"
+    ]
+   ],
+   [
+    "0:f318b9502fa26124af361b3def2a5b8d116176ef13d622755e2c39255e26e088",
+    "0:0c295ccdf6849eed0a885edf68283a93103ac166e5f7da87d973fd47cf7bd009",
+    "не определена",
+    [
+     "84000000000"
+    ]
+   ],
+   [
+    "0:0c295ccdf6849eed0a885edf68283a93103ac166e5f7da87d973fd47cf7bd009",
+    "0:09a7e16ff7433e116b6e79e2b1ad4d38bc320fc7ba773224b00264086e215f92",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "67500000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 46
+ },
+ "0:582233fb755d20a5f8e7e622882d33616379e70348b76aefd213750ecb16275b": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:86f82f6a00d595bad3d479a03a40f58bfacae6ec36c1430cbf6feff54488310e",
+  "owner_changes_via_contract": [],
+  "owners_count": 5,
+  "sales": [],
+  "swaps": 53,
+  "swaps_by_marketplace": {
+   "Mena": 5,
+   "не определена": 48
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 111
+ },
+ "0:5bb3724dc88b113e0b4347ce15af3670e937b4156703c1462db8e274a562b538": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 3,
+   "ended_without_sale": 0
+  },
+  "owner": "0:0e92b3e4199ad4d768ecf5530b45078f096c1f8f36259338c001d2e619fadd7f",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [
+   [
+    null,
+    "0:8a52c27a9265a61847aa1eed2d173f22fa9637722a2674eb50c947db1eb73798",
+    "Fragment",
+    [
+     "30000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 2
+ },
+ "0:5d2c4dd339e7019c7dbab1e70b94b7fe8f5c47411c24bb0790e0fda2c6acd120": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 3,
+   "ended_without_sale": 2
+  },
+  "owner": "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+  "owner_changes_via_contract": [],
+  "owners_count": 5,
+  "sales": [
+   [
+    null,
+    "0:5f4d87bc7e30e8d50c7762794a239061610ef62a30af5625e1f8341c167e1b87",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ],
+   [
+    "0:1f82221db27ca86371eccfae9a451c2673d62c5400a15690c8c88e44156b570f",
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "5771133333"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 12
+ },
+ "0:60ef3282983d748fd64c50aa01d8f5f5b31abf1625c39f9cb4c00aed9a050559": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:e8ee0ba40ef8f532dbf6850d610970c20b7d7db1613604a44566646497803fce",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 233
+ },
+ "0:61ddd6cb35726e1e75406a28de6d4198c0372394219484532c05e675c3ae848e": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrow 2.0.0-stage2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "код контракта не получен",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrow 2.0.0-stage2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrow 2.0.0-stage2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrow 2.0.0-stage2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 5,
+  "sales": [
+   [
+    "0:c3024bd6e12d940d4a63f50f7e7373ce85908c74e5ac74c127861703b77a4438",
+    "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+    "Mena",
+    [
+     "1000000000",
+     "88193544"
+    ]
+   ]
+  ],
+  "swaps": 35,
+  "swaps_by_marketplace": {
+   "Mena": 10,
+   "не определена": 25
+  },
+  "taken_by_escrow_supervisor": 1,
+  "transfers_count": 82
+ },
+ "0:622288f8d712c442abdf1bcb2e7fc34c306176108c1244108f8bb1e22d17bb5f": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 11,
+   "ended_without_sale": 8
+  },
+  "owner": "0:826ef6251ec0b43bd6811b62f3a2604fae9a27ee84b153551a66bc3a34913557",
+  "owner_changes_via_contract": [
+   [
+    "0:cdaeb34ca8f774d89b7b12e4e119e8c7b6097a35cac97cb5be20e347e4aaeb0d",
+    "0:d83bce88b66d91e11a3c83a0eeaadaa691ebca845c121e77383dff6a3d449ded"
+   ]
+  ],
+  "owners_count": 5,
+  "sales": [
+   [
+    "0:4792989c9ed1797f03a25192a7f079db2112137dddc1fd5b9e7caf5308f2bd04",
+    "0:20db0d1541c2ac3a318025cd3da3850c0aaee66d09fac565ca1a4c41ffb27785",
+    "Fragment",
+    [
+     "17000000000"
+    ]
+   ],
+   [
+    "0:cdaeb34ca8f774d89b7b12e4e119e8c7b6097a35cac97cb5be20e347e4aaeb0d",
+    "0:4bc22d56d475a76bf44836e9024d020ddeebdf655d566f88209abd339cf419db",
+    "Fragment",
+    [
+     "1900000000000"
+    ]
+   ],
+   [
+    "0:d83bce88b66d91e11a3c83a0eeaadaa691ebca845c121e77383dff6a3d449ded",
+    "0:bac347a8cabde48530484f59d44fc7f37cb5a923bc7bb0b8281969a79efb3f38",
+    "Getgems",
+    [
+     "1950000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 63
+ },
+ "0:7287e30c5f75a6f4db46edf4e4dc167347b95f540e44dfaec5404f0566108312": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:d99a0f1d25c5afd0bde0d0bd6eab914419803aedea7b875b241e9c6f4575c05e",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [
+   [
+    null,
+    "0:40d853e4d6b4f853125bd5940c9426a8fe96c4b8d6d78ce6d5aca06ebecbd57e",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 2
+ },
+ "0:76b810e95cdb134dc2e4051ce4bfbb41879907fa1691867d50f8ef052e511694": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 7,
+   "ended_without_sale": 4
+  },
+  "owner": "0:d17f28fff0cd5b86e768e911f66b656fb74d965bfb64f050643ded35dc772554",
+  "owner_changes_via_contract": [],
+  "owners_count": 6,
+  "sales": [
+   [
+    "0:fea0cecc3c1a3cee754d50f204f7b02d9e23e8be9a10741e40c6528451f1898e",
+    "0:ba38593f9b0d2acf8930d7403cff85bda9b408c688c77c6c8bb5627ebf12133e",
+    "не определена",
+    [
+     "230000000000"
+    ]
+   ],
+   [
+    "0:ff609309223f52c5946c58f84b78f1ac3ffa1c684e48b46ad9010499f97b68dd",
+    "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "Getgems",
+    [
+     "3800000000"
+    ]
+   ],
+   [
+    "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "0:9aa740ccb880df049577993b936837accbeb34ab0a1b699b4e796e9cf4fdc65a",
+    "Getgems",
+    [
+     "5700000000"
+    ]
+   ],
+   [
+    "0:9aa740ccb880df049577993b936837accbeb34ab0a1b699b4e796e9cf4fdc65a",
+    "0:d17f28fff0cd5b86e768e911f66b656fb74d965bfb64f050643ded35dc772554",
+    "Getgems",
+    [
+     "5000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 25
+ },
+ "0:792dbabd63426ea4f933ef7844a488c81435547ba8e10da1a4e4942330063da5": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 1,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [
+   [
+    "0:ce10233a5bdf40479a3ab2abaa08cef988ec7548b2988390d2f10e3e8dd7fe85",
+    "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+    "Getgems",
+    [
+     "600000000"
+    ]
+   ]
+  ],
+  "swaps": 2,
+  "swaps_by_marketplace": {
+   "не определена": 2
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 7
+ },
+ "0:79a8f3c04e80bf1674e74ca36abfe1137a5c2d20ba9361e6758f9be4d3894363": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "предложение цены (оффер); код контракта — открытый код Getgems NftOffer v1r3_2026: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Marketapp (наш реестр) сделка обмена Marketapp v1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Marketapp (наш реестр) сделка обмена Marketapp v2: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 43,
+   "ended_without_sale": 30
+  },
+  "owner": "0:c0e1ce1741d98a44114f0fefb23d40be26670fed7ad6ce03a8ab2669cfef37f8",
+  "owner_changes_via_contract": [
+   [
+    "0:49a7a69cc8815bd0ab49be85f80ab9f814cf6aedce5f40fb89cf4bf1d59279f1",
+    "0:f776fe40bcf7bd74655a697c47b5b45d8074227f9be9017fdd1aa24c7c32299a"
+   ],
+   [
+    "0:f776fe40bcf7bd74655a697c47b5b45d8074227f9be9017fdd1aa24c7c32299a",
+    "0:a013f9583d56925abcc3267985ba278e45388ea26d7c7171082d36140e7a3aa8"
+   ]
+  ],
+  "owners_count": 19,
+  "sales": [
+   [
+    "0:846c2d1c762ebdb7e215b63694fc1bddfa152f2a9a9c59b00bbcbbc510b037c1",
+    "0:49a7a69cc8815bd0ab49be85f80ab9f814cf6aedce5f40fb89cf4bf1d59279f1",
+    "Getgems",
+    [
+     "450000000000"
+    ]
+   ],
+   [
+    "0:7c0d685dc5f990cb4e8185da86c5599fd67458ecd4aa9d217b00ea14ac73e913",
+    "0:4c15538f4e4b9d8761ae3e3a66ec033c1ba05d1216ebdbecce118c7f2a809427",
+    "Getgems",
+    [
+     "5000000000000"
+    ]
+   ],
+   [
+    "0:91c5323b9ab00bd486e9082b719f5a8723b4429d633bf34dbcf6981e8ebe8e24",
+    "0:104cc31c80bacdd7c3486af191ff912c2ef0b1bad104abf9a386d7d99f784e9d",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "5733000000000"
+    ]
+   ]
+  ],
+  "swaps": 2,
+  "swaps_by_marketplace": {
+   "Marketapp": 2
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 134
+ },
+ "0:7c7cc46b0f3cd15698263a3bd13541e75d7231315bba2659dc3bb4f9322d0bee": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 2,
+   "ended_without_sale": 0
+  },
+  "owner": "0:769ab03abfa26e0f4b15b337b6480f3661e96f9f5c8d8b6361651e43c48ce79c",
+  "owner_changes_via_contract": [
+   [
+    "0:1b7133434490e5e828d5b89049c0a151473cdb9c61b2ec56810375ad64d0042a",
+    "0:c2baf558c36dd6630fff62c00dd76601f4a38835e570c4a0016e4e409fd2b8fa"
+   ],
+   [
+    "0:f5a55bcd9711692fdadbc8cfa0c41cb6a5573cca70530d3dccfd209e3057989b",
+    "0:02a48c2c63993043d48342c119421295e1c5ff316dcbe508a07064fbe0cbff48"
+   ]
+  ],
+  "owners_count": 7,
+  "sales": [
+   [
+    "0:2fef738e3588accab95fbcadce09f07757d116712b00d59ef7bd01cf0e8e46f8",
+    "0:1b7133434490e5e828d5b89049c0a151473cdb9c61b2ec56810375ad64d0042a",
+    "Getgems",
+    [
+     "94000000000"
+    ]
+   ],
+   [
+    "0:dd3eb3b248f584fca412d36c9c1cd1c17708a5204bd8b19e0ee1ec815ba3f203",
+    "0:f5a55bcd9711692fdadbc8cfa0c41cb6a5573cca70530d3dccfd209e3057989b",
+    "Getgems",
+    [
+     "638000000000"
+    ]
+   ],
+   [
+    "0:f5a55bcd9711692fdadbc8cfa0c41cb6a5573cca70530d3dccfd209e3057989b",
+    "0:5794510785cb83a821daa6c1953f00de25bab59fb8685eeeb395bb544664275b",
+    "не определена",
+    [
+     "1000000000"
+    ]
+   ],
+   [
+    "0:f5a55bcd9711692fdadbc8cfa0c41cb6a5573cca70530d3dccfd209e3057989b",
+    "0:92aee090da5280640754a038b919de720a97e54e412136f63ff60d9858009966",
+    "не определена",
+    [
+     "1000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 231
+ },
+ "0:7ebc1cf8c80f7363b925ccc82fd3ed5a2dd8e284cadab5e51a10d96f7b6ab174": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 9,
+   "ended_without_sale": 7
+  },
+  "owner": "0:2e64f70af551d3f4f148f907ee2674962c06f1b09bd9bf8753ba8f003e56432d",
+  "owner_changes_via_contract": [
+   [
+    "0:63705c4fd9d60022194fb70ea475ecc3be9b9bfa6b00b0450d84087886919095",
+    "0:9666feb3007b097c4d8ce40bbf0822cc367d3faeeb26da266ab1885069875b81"
+   ],
+   [
+    "0:61b6929cbb1ba1ac9d12b2be2582f33722b446f7f262028dbb3aa43f258fd8c5",
+    "0:d6c4827edb67a0960ceb1843ff7b7b15f526ed02156747b3c8b5e8643e9fd4b1"
+   ]
+  ],
+  "owners_count": 9,
+  "sales": [
+   [
+    "0:a6890d73ba14155b69a7ba694dc4e58986a5c6aa83607b44354aee061c880f1b",
+    "0:63705c4fd9d60022194fb70ea475ecc3be9b9bfa6b00b0450d84087886919095",
+    "Getgems",
+    [
+     "4850000000000"
+    ]
+   ],
+   [
+    "0:f90d3798e947ea5cfd251d0dcf4a844a92a0cfbac23530403182ad316ddcf2f2",
+    "0:edf3c3383e170350026128fb39b5fc257264928c24e8592f1e9f41873baa70e7",
+    "Getgems",
+    [
+     "8999000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 568
+ },
+ "0:8190637a6bf917f03af4bcdd914ba07b834b866cb920f17f25f20c08bf0210ed": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 14,
+   "ended_without_sale": 2
+  },
+  "owner": "0:a719034415fcd8b2173d44f9284bee1636fc2f3e4bab491c5734173dd4806109",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 154
+ },
+ "0:87449a2704b865028d568ea73d4d6022c647688a38dc333f857563124311c529": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 16,
+   "ended_without_sale": 2
+  },
+  "owner": "0:9f5ad8bec5fbc571cd05a0d72564889d60b6f5b9dca5d866580d601302bbddca",
+  "owner_changes_via_contract": [],
+  "owners_count": 12,
+  "sales": [
+   [
+    "0:56d40225f3ad9f661111741525994cc30659e85e2da57de56b5bab2db185c7e0",
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "Fragment",
+    [
+     "213150000000"
+    ]
+   ],
+   [
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "0:d119e4533574ff2596b241b283fd4c5df3ea950cf81641264f2a5a7a36497bde",
+    "Marketapp",
+    [
+     "219500000000"
+    ]
+   ],
+   [
+    "0:d119e4533574ff2596b241b283fd4c5df3ea950cf81641264f2a5a7a36497bde",
+    "0:dec61e2b3f9a2147b7117f32da9a0ab82d115eccda36dd76654b52f622ec5338",
+    "Getgems",
+    [
+     "217000000000"
+    ]
+   ],
+   [
+    "0:dec61e2b3f9a2147b7117f32da9a0ab82d115eccda36dd76654b52f622ec5338",
+    "0:476878c5156ac9331840b18db1b60bc644d80deea0f2ea31aa94a58f520a7142",
+    "Fragment",
+    [
+     "233000000000"
+    ]
+   ],
+   [
+    "0:43ee608f1c246bae2f03414d2de46d03a012c87ad606b49423e030950a46a384",
+    "0:e909eac20a73be3cd7610d12e4e01955977b95900b3e487a2c8b279ad6387c74",
+    "Fragment",
+    [
+     "2888000000000"
+    ]
+   ],
+   [
+    "0:3d8c8790d84e0ea863d8ae3b8d13086e6910e007777a7ee6aa313fa2f07605e5",
+    "0:9f5ad8bec5fbc571cd05a0d72564889d60b6f5b9dca5d866580d601302bbddca",
+    "Fragment",
+    [
+     "2970000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 37
+ },
+ "0:8b72e7eeaeb6afb5741aad2606d2bda6f564a47885d6b7026d932dce8d5de8de": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 8,
+   "ended_without_sale": 6
+  },
+  "owner": "0:163520dea618f4c739387d3b1806bbe632b116e020f2f7ed14c3046a64e8c005",
+  "owner_changes_via_contract": [],
+  "owners_count": 6,
+  "sales": [
+   [
+    "0:88ff161cb0512fbedeb96afefca6e1d98823eae9b05692facda054ca62e67b7b",
+    "0:23920f1a004d177a2a199781ccf6ad6af332add8e39cbda95c10dd94d1371639",
+    "не определена",
+    [
+     "130000000000"
+    ]
+   ],
+   [
+    "0:a732d044d31f709b6174024d7ae1898110f672c38443f2d5ae853a0ac474c893",
+    "0:fe8200127da56c0ba317fcc8ba30bef09dd68dff3b5cf476d887d9a283e797fe",
+    "Marketapp",
+    [
+     "5940000000"
+    ]
+   ],
+   [
+    "0:c33c7e18e4faa18a1c2564d8306578f3542889dd7e22d962102d3be7bd645181",
+    "0:163520dea618f4c739387d3b1806bbe632b116e020f2f7ed14c3046a64e8c005",
+    "Marketapp",
+    [
+     "10000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 55
+ },
+ "0:8bb68af9dbf95b1b17804623171d4213247f306a3389ffc0297757c71d0ef58f": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:26b6851c2efba8f52ee573d0c9da0fb13cd5049f7dca54a9bf35b692b2aad215",
+  "owner_changes_via_contract": [
+   [
+    "0:dd0e09f88fa60d3afc1f72f1ac634a6627cc5634b35eea2813b0820e18a6b900",
+    "0:c2baf558c36dd6630fff62c00dd76601f4a38835e570c4a0016e4e409fd2b8fa"
+   ],
+   [
+    "0:50eba6566acb34dfd4806c4e6eeec3db537bede05d6c7653129113e276895652",
+    "0:8b073a4267a38117001fb9dd1eb0a401d5c96a1234d97b84f19e9857275add59"
+   ]
+  ],
+  "owners_count": 5,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 131
+ },
+ "0:8fd6a1d4212a28c394af6ee958b7d1edbcfa67ea1d88f279bb8d88949771a2ab": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:c3024bd6e12d940d4a63f50f7e7373ce85908c74e5ac74c127861703b77a4438",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [],
+  "swaps": 2,
+  "swaps_by_marketplace": {
+   "Mena": 2
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 4
+ },
+ "0:92eea71810f366d50f7eab43febab1664b6a93ac1c33d16f0422560124152b47": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 258,
+   "ended_without_sale": 4
+  },
+  "owner": "0:9879f0db9970a1f70a0e06e2aea5d7b21ffd7c4e35bca44ed8c7378f2daf1fd5",
+  "owner_changes_via_contract": [
+   [
+    "0:ce79e609b37d66320f5d58da150cbe7c0ff9d9fb8c45056c00509adebee386d2",
+    "0:d83bce88b66d91e11a3c83a0eeaadaa691ebca845c121e77383dff6a3d449ded"
+   ]
+  ],
+  "owners_count": 21,
+  "sales": [
+   [
+    "0:38686b62d4242308f4dbb15fe9abc6fc130ca317cd766d7440a4ce0fe5c498f9",
+    "0:12e68c28ee15b8b8eaa65244347e98819ed574c593824b27632bc860571c2747",
+    "Fragment",
+    [
+     "20000000000"
+    ]
+   ],
+   [
+    "0:ce79e609b37d66320f5d58da150cbe7c0ff9d9fb8c45056c00509adebee386d2",
+    "0:7ff0246dd5cea23b90479f3d5e9df7167b4e2be69ac83541f1fac054e42a96f8",
+    "Fragment",
+    [
+     "955000000000"
+    ]
+   ],
+   [
+    "0:d83bce88b66d91e11a3c83a0eeaadaa691ebca845c121e77383dff6a3d449ded",
+    "0:3142088f00a50aae7d9663e802d23b751536b5c10431b1553d10ae3487a71cda",
+    "Getgems",
+    [
+     "1049000000000"
+    ]
+   ],
+   [
+    "0:f02cf31547a181a2373930e7804a613e60b9275f751bb0ad69554526470db46c",
+    "0:c93e258a2a8ea0a3530db1c58187fa42adc0de358d2e143f6eaef6c13498fc5d",
+    "Marketapp",
+    [
+     "1245000000000"
+    ]
+   ],
+   [
+    "0:bc20baa8d93ea129010f507a2d19d49141e0ea44f1df59bac3126cf06058a485",
+    "0:09103fce69f67c60c4baa163ead97ec3fc22ce6edd06120c5375ecb3565fb73f",
+    "Fragment",
+    [
+     "1838000000000"
+    ]
+   ],
+   [
+    "0:4b8999d9c5ee37b24abe02b58181c8b663c7b70817ecc353e6e2c00a255b287a",
+    "0:2b08ca36e00c75d205c38f14e0256dfe19e801df8df27afab11a991df7ae098b",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "2814519933333"
+    ]
+   ],
+   [
+    "0:2b08ca36e00c75d205c38f14e0256dfe19e801df8df27afab11a991df7ae098b",
+    "0:f3203d17a78c81b316f18d592b028df2feccda35745b9a30230926cd54d55c66",
+    "Getgems",
+    [
+     "2940000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 43
+ },
+ "0:961d2581af727c66077a20a02704a36ffe70731238edaf4436478740cbefead8": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 4,
+   "ended_without_sale": 1
+  },
+  "owner": "0:3d28c6201d416dc96f3ff2d24829cd9b6562520edde941ff00b21df73be78666",
+  "owner_changes_via_contract": [],
+  "owners_count": 5,
+  "sales": [
+   [
+    "0:a11b283ee2752a348badc5d716284cbe6b875f0cb0b016db12e2f4eca6fc1386",
+    "0:d3ab3d45638609063df2ba5c9bb784ee4c351229eb97314c2680b799cc5109ef",
+    "Fragment",
+    [
+     "480000000000"
+    ]
+   ],
+   [
+    "0:d3ab3d45638609063df2ba5c9bb784ee4c351229eb97314c2680b799cc5109ef",
+    "0:afed0ae66fc0a48ed4727a3e947b2656260def9f1caf5e40f14d9028ecfd2d82",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "391959733333"
+    ]
+   ],
+   [
+    "0:afed0ae66fc0a48ed4727a3e947b2656260def9f1caf5e40f14d9028ecfd2d82",
+    "0:ec9e4234654ce480f51e45fea4dce6bbf350410c4fca405415e920d31555a884",
+    "Getgems",
+    [
+     "434990000000"
+    ]
+   ],
+   [
+    "0:325077f24f8730b831db27505cfe6d7ad7cd4ec6c37cda53af77075af3f8c854",
+    "0:3d28c6201d416dc96f3ff2d24829cd9b6562520edde941ff00b21df73be78666",
+    "Getgems",
+    [
+     "425000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 16
+ },
+ "0:9644332750f85300e3267bf49b7ae2ce5e23b8da41151d765dee611fb797257f": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:a8e1bf46896ec7537b97d23c35b6372fce816b785033804b7fb41190a052a36d",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [
+   [
+    null,
+    "0:a8e1bf46896ec7537b97d23c35b6372fce816b785033804b7fb41190a052a36d",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 1
+ },
+ "0:97558a6feb6c93f2b8aed37bef092650c905e31994cdfd00507e3c2a99f8b56f": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 54,
+   "ended_without_sale": 2
+  },
+  "owner": "0:2ffe638f355fcd0a30c4e410529e3fa1737d2812d1f308ebc8b013b727ab0913",
+  "owner_changes_via_contract": [],
+  "owners_count": 13,
+  "sales": [
+   [
+    "0:3c15226a53345cc4ac03a7cc66846c043070e0f89fde815ad876c2703d8357f0",
+    "0:3914d294bbcb18bdbe0c64a2a5d805cad5746bef67a0212fe60eaa1d16427e7d",
+    "Fragment",
+    [
+     "185000000000"
+    ]
+   ],
+   [
+    "0:3914d294bbcb18bdbe0c64a2a5d805cad5746bef67a0212fe60eaa1d16427e7d",
+    "0:09fe8bad3e14735750dd176c67a1e81a4b61aa766ab293c0c872389d9e8d31b1",
+    "не определена",
+    [
+     "188500000000"
+    ]
+   ],
+   [
+    "0:09fe8bad3e14735750dd176c67a1e81a4b61aa766ab293c0c872389d9e8d31b1",
+    "0:cab7661ea3dd6a3ae3bb7620f57701ef03767c766d8014ebce591984e8c485c0",
+    "Marketapp",
+    [
+     "191100000000"
+    ]
+   ],
+   [
+    "0:941cf60e69dc6901b89c4b1fa65ef5d00db6659f108fa37e74f5eb7bc5af62a8",
+    "0:a22a6a656b8b7d2cf5fc3b503a7537a31e610d86869f2f396cd1ac3018e87cfe",
+    "Marketapp",
+    [
+     "0"
+    ]
+   ],
+   [
+    "0:a22a6a656b8b7d2cf5fc3b503a7537a31e610d86869f2f396cd1ac3018e87cfe",
+    "0:28862e32deadac38c2e3689d2e40e3e4ce8e45f19a7288bfba2b40266b423d37",
+    "Getgems",
+    [
+     "2810000000000"
+    ]
+   ],
+   [
+    "0:28862e32deadac38c2e3689d2e40e3e4ce8e45f19a7288bfba2b40266b423d37",
+    "0:2ffe638f355fcd0a30c4e410529e3fa1737d2812d1f308ebc8b013b727ab0913",
+    "Marketapp",
+    [
+     "2887000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 32
+ },
+ "0:9a36e5f9a5c1091df4b9325b92fde70ddca8e4a8f01c45bfbd98ff5408124017": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:c3024bd6e12d940d4a63f50f7e7373ce85908c74e5ac74c127861703b77a4438",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [],
+  "swaps": 8,
+  "swaps_by_marketplace": {
+   "Mena": 3,
+   "не определена": 5
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 16
+ },
+ "0:9e288e2b7d7341ce67b95aa732dc86d1a875c8056e6147343a8bcbd4796b2ed0": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 10,
+   "ended_without_sale": 9
+  },
+  "owner": "0:aea303457cfae97ad6894554dcdad2ac1d0296241b3463f680a05437a1510d8b",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [
+   [
+    "0:46e4e7c6afb29396820f9d1fea6c6212b5e01dea3878ac2d3f2c6a01ed61ea38",
+    "0:aea303457cfae97ad6894554dcdad2ac1d0296241b3463f680a05437a1510d8b",
+    "не определена",
+    [
+     "650000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 56
+ },
+ "0:ae933967648cea9b44cc07178e8ff96820237bb89ea2fb59b0a8a7c755a73b77": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [],
+  "swaps": 4,
+  "swaps_by_marketplace": {
+   "не определена": 4
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 8
+ },
+ "0:b2a9c139b35ebded791e59abb8eef9e98169004426c7ddb56c842e40647500fa": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [],
+  "swaps": 2,
+  "swaps_by_marketplace": {
+   "не определена": 2
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 5
+ },
+ "0:b58093f2664acf19417264e8b0c846bdda96f19ac92c0a8c638ac352898c1d0a": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 5,
+   "ended_without_sale": 3
+  },
+  "owner": "0:d17f28fff0cd5b86e768e911f66b656fb74d965bfb64f050643ded35dc772554",
+  "owner_changes_via_contract": [],
+  "owners_count": 8,
+  "sales": [
+   [
+    "0:b31ec5138c78a48e4e7214e06353eb1d12cb630d1e840ea38bffc4f8fc726df9",
+    "0:550e4d116f304266581de19f2317fb8929638ef1d8bed95a6303adf8d08a4c06",
+    "не определена",
+    [
+     "31000000000"
+    ]
+   ],
+   [
+    "0:2f74495ca817ca1c3a39cc4b5e1d7db95079f9ac2ddb07b9d3b821008e908d02",
+    "0:3b910fe5f49fd86fd2da43aefed4c2465601400e9a629fccc90485787b9f95b4",
+    "не определена",
+    [
+     "59000000000"
+    ]
+   ],
+   [
+    "0:3b910fe5f49fd86fd2da43aefed4c2465601400e9a629fccc90485787b9f95b4",
+    "0:ba38593f9b0d2acf8930d7403cff85bda9b408c688c77c6c8bb5627ebf12133e",
+    "не определена",
+    [
+     "76000000000"
+    ]
+   ],
+   [
+    "0:ff609309223f52c5946c58f84b78f1ac3ffa1c684e48b46ad9010499f97b68dd",
+    "0:9aa740ccb880df049577993b936837accbeb34ab0a1b699b4e796e9cf4fdc65a",
+    "Getgems",
+    [
+     "3500000000"
+    ]
+   ],
+   [
+    "0:9aa740ccb880df049577993b936837accbeb34ab0a1b699b4e796e9cf4fdc65a",
+    "0:d17f28fff0cd5b86e768e911f66b656fb74d965bfb64f050643ded35dc772554",
+    "Getgems",
+    [
+     "3800000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 32
+ },
+ "0:b8f27a05d6b0a482b80639d4db3fe825a0655f9802c1e6c8c9dfd5829b23489e": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 2,
+   "ended_without_sale": 0
+  },
+  "owner": "0:a6a95de82c2b5dc0e769e9a26d7d05805cd1022a008f64bf8c27e2f51bfb2ec1",
+  "owner_changes_via_contract": [],
+  "owners_count": 8,
+  "sales": [
+   [
+    null,
+    "0:da581de144ab85fbf28c3470e03e8f68352577ad7248bb085b8722a8d2038778",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ],
+   [
+    "0:5997d336904c91429f52390fcfafb58042109d063264e4103fea5ca851205450",
+    "0:92caba0648d53d2809ce0294335ee0864947af12a17943e2bea6189dea2f2f2d",
+    "Marketapp",
+    [
+     "5990000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 11
+ },
+ "0:b9b86596f834b0b028972ddc41c9b5373cc3cbab0c74599d44211bf30fecada2": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowNosup 1.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "эскроу; код контракта — код эскроу Mena (наш реестр) SwapEscrowV2 2.0.0-beta: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:c3024bd6e12d940d4a63f50f7e7373ce85908c74e5ac74c127861703b77a4438",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [],
+  "swaps": 7,
+  "swaps_by_marketplace": {
+   "Mena": 2,
+   "не определена": 5
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 14
+ },
+ "0:ba8e4d741752c7e59af9529714828ba866bd97579330762126048cf7846e6d30": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r2: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "аукцион; код контракта — открытый код Getgems NftAuction v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 8,
+   "ended_without_sale": 2
+  },
+  "owner": "0:4fec2124bda6de705639cf1a5d1e53d075293e413cb8233ed7d541cf3b95aca8",
+  "owner_changes_via_contract": [],
+  "owners_count": 10,
+  "sales": [
+   [
+    "0:323c33683e0c7bffe0d3bc0956a358062c2b02411e7b27ed4614e0ee50f03c22",
+    "0:fa03244aadfae207583fd78294268b542a043ee71073414b94a1c536f36ab602",
+    "не определена",
+    [
+     "260000000000"
+    ]
+   ],
+   [
+    "0:fa03244aadfae207583fd78294268b542a043ee71073414b94a1c536f36ab602",
+    "0:7925d545ed140c944e5a9842b6910d0317c27b624a66fdc94f827535f488c163",
+    "не определена",
+    [
+     "139990000000"
+    ]
+   ],
+   [
+    "0:7925d545ed140c944e5a9842b6910d0317c27b624a66fdc94f827535f488c163",
+    "0:94a8a5990c2ca6f13ccc107fe4bbb7fb646c4c7e94d129ae80f9564f3945ad7f",
+    "не определена",
+    [
+     "109000000000"
+    ]
+   ],
+   [
+    "0:94a8a5990c2ca6f13ccc107fe4bbb7fb646c4c7e94d129ae80f9564f3945ad7f",
+    "0:2a0c06a8fb994b10a943b7f2862069ad57080423eff7288eb3d607a993aaf063",
+    "не определена",
+    [
+     "77000000000"
+    ]
+   ],
+   [
+    "0:2a0c06a8fb994b10a943b7f2862069ad57080423eff7288eb3d607a993aaf063",
+    "0:f973f5de949e1681a83917669332dd6ac1cb08ee0e5b10d61d03fe9cbc73fc94",
+    "Getgems",
+    [
+     "7600000000"
+    ]
+   ],
+   [
+    "0:f973f5de949e1681a83917669332dd6ac1cb08ee0e5b10d61d03fe9cbc73fc94",
+    "0:91bf619dd94a852fe018ab1f83500b4af58ea467a4095f608f64ed7579fa8cbd",
+    "Getgems",
+    [
+     "14390000000"
+    ]
+   ],
+   [
+    "0:91bf619dd94a852fe018ab1f83500b4af58ea467a4095f608f64ed7579fa8cbd",
+    "0:5d3ebc529499b8b53af2a2cdce77ab39f97b0b495269b7ace534b4f4fb56e4d1",
+    "Getgems",
+    [
+     "1000000000"
+    ]
+   ],
+   [
+    "0:5d3ebc529499b8b53af2a2cdce77ab39f97b0b495269b7ace534b4f4fb56e4d1",
+    "0:4288893333643de1f1625a8fd0a1508e738c14bffbf5107334d4977d047dda85",
+    "Getgems",
+    [
+     "5000000000"
+    ]
+   ],
+   [
+    "0:4288893333643de1f1625a8fd0a1508e738c14bffbf5107334d4977d047dda85",
+    "0:4825f9e7e3f2973c8513ebb7caa9c9b1fd4c9db35da0c998dde7a1c57d121768",
+    "Getgems",
+    [
+     "8500000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 52
+ },
+ "0:c1047e9c4eda3c8f0524eff00c15a810e2607f70b6c44cd5640e43fc2bfa275b": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 28,
+   "ended_without_sale": 2
+  },
+  "owner": "0:c8014387d52493411a9cd9c3204a7715d6ab2e68a1a21a42a778e1cae3a7b8fa",
+  "owner_changes_via_contract": [],
+  "owners_count": 12,
+  "sales": [
+   [
+    "0:df7c3a558823d36f522bb7782792abe17eea424852a25c3427641b282a29ec7a",
+    "0:b78ce5f0aea9efd35e4d0bf34ef3395a856dd1b98938438c0cf0bfd91cc2b7d2",
+    "Fragment",
+    [
+     "15000000000"
+    ]
+   ],
+   [
+    "0:52430a00035d7f591d7ce754e9b71d23bf933f4091653a94d433a6b937f21ad0",
+    "0:279e75d0956083a92a86a3222bd02771dea2767855d928e36aa7e11dd4be12a1",
+    "Fragment",
+    [
+     "1780000000000"
+    ]
+   ],
+   [
+    "0:5222454ea23ad9e9f1481b91117ab24623cf0250ddab0110e8229c5cbb947a17",
+    "0:3d8c8790d84e0ea863d8ae3b8d13086e6910e007777a7ee6aa313fa2f07605e5",
+    "Getgems",
+    [
+     "2850000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 25
+ },
+ "0:c210fd596f2af3604e45a6c98cde8f406d0080d42284e63cf32a3172e9880511": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 8,
+   "ended_without_sale": 0
+  },
+  "owner": "0:2a3afc819b9f3bf1d11f2691c14456963ee7e17be01b02e934609beefd075db4",
+  "owner_changes_via_contract": [
+   [
+    "0:67dacc2933df5e6e89d0f867aad35566d1e43485660e8650a31ba81015432746",
+    "0:8ebfab0388de4b7ec4bd1c1281aa1ec379482bfad4f42ad1726e9074837fa8ac"
+   ]
+  ],
+  "owners_count": 4,
+  "sales": [
+   [
+    "0:67dacc2933df5e6e89d0f867aad35566d1e43485660e8650a31ba81015432746",
+    "0:6fc90b19a77edcb6385cd32094ab55d0ee9ae53165af2e6be6d402f997e77944",
+    "Fragment",
+    [
+     "3000000000"
+    ]
+   ],
+   [
+    "0:8ebfab0388de4b7ec4bd1c1281aa1ec379482bfad4f42ad1726e9074837fa8ac",
+    "0:959fd820aa18e5481fd5905b86f4cb520136e0c86e5915fc0e5b5f23929712f2",
+    "Getgems",
+    [
+     "4100000000"
+    ]
+   ],
+   [
+    "0:959fd820aa18e5481fd5905b86f4cb520136e0c86e5915fc0e5b5f23929712f2",
+    "0:89a359bb5b83bbe4d8905947aae99a26d6c75fce901bf38275eaf333999fbdb3",
+    "Getgems",
+    [
+     "4400000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 11
+ },
+ "0:c3810f6718fcc6879457efeb6348192450a36814f16fc22c210c921b9f0edd1d": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:84bf4fbf860d2be3606e1da624bc30cd80f01497791378da2cea05cb553ca929",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 192
+ },
+ "0:cb0d704fb4fec4b4c223db57bf438a5d1492c6563e9b99fe0b2f1cd2d2ce0135": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:4327ac00fa061be2aad8db0a5a6d5ad742c3f80b4e3915ec41290ed9b9f27971",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 86
+ },
+ "0:cb4ca0521ae16b817cac18c212d93b9a5f97e8660cb9f6e1b7d737d2a5d25b21": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — открытый код Getgems NftAuction v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "предложение цены (оффер); код контракта — открытый код Getgems NftOffer v1r3_2026: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 8,
+   "ended_without_sale": 6
+  },
+  "owner": "0:2a5eb11e309a20a3fb18c33bd59fd35f3a28205a1cbf4116da9fa99a7229af1c",
+  "owner_changes_via_contract": [],
+  "owners_count": 5,
+  "sales": [
+   [
+    "0:1e0eb4841c468a5851966ee84b3273d0ccc4746aeee3b3711fd1078e5c04c5fa",
+    "0:a189c7a310ec36e203629b2a543c20283311d507ea49e5895916ee2ded8f26d1",
+    "Getgems",
+    [
+     "74000000000"
+    ]
+   ],
+   [
+    "0:a189c7a310ec36e203629b2a543c20283311d507ea49e5895916ee2ded8f26d1",
+    "0:25b4df610675583cb4db25cde4f65286c9ec1cdbcead819885cc139df875177f",
+    "не определена",
+    [
+     "79000000000"
+    ]
+   ],
+   [
+    "0:3036eadd38887e400ab4dddd12bbfac80572cf41b070893a10e7ab12d6384776",
+    "0:2a5eb11e309a20a3fb18c33bd59fd35f3a28205a1cbf4116da9fa99a7229af1c",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "58464000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 31
+ },
+ "0:cc8e56b7d9326f6a30208d4285a158ef9348d9e034eb4a27e3666052b283dec1": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [],
+  "swaps": 4,
+  "swaps_by_marketplace": {
+   "не определена": 4
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 9
+ },
+ "0:ce7e2c68bea9b85ecfaad34c144e3a148e7e87c8e3166ce62cb163b69e085b20": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 6,
+   "ended_without_sale": 4
+  },
+  "owner": "0:53aa10688278f76c1b348584e46d68a93b7b695af2ef42794f62752e25b76859",
+  "owner_changes_via_contract": [],
+  "owners_count": 4,
+  "sales": [
+   [
+    "0:0ad8a221550f84a6f50ef3801dbdf54caf388f17d2dbfd18329beee468b96940",
+    "0:50f04aaaa89d47d016383504327247380a22c9890779e581abd4352c130aa4ce",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "2797689933333"
+    ]
+   ],
+   [
+    "0:9f108d769a36d17614a9a14caaac6a89b64f6ca397e1c82c4e9a0b9faaa5fa13",
+    "0:17343f483298f9a9452349e9e6e2aac3cfb59d74c95cf1b11c7cac207f6c3f56",
+    "не определена",
+    [
+     "2887000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 20
+ },
+ "0:cf3134d000bfb08cd2dff0ee0dc5d2d5d711885fcb93583063b6aab864986434": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [],
+  "swaps": 2,
+  "swaps_by_marketplace": {
+   "не определена": 2
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 4
+ },
+ "0:d11be10456f009345f85f91e9eafe6afdcd0d33f4350a51e40b131417814401f": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 3,
+   "ended_without_sale": 1
+  },
+  "owner": "0:4ab48316b152bace5c11b83136723cbea8622a242440d1e3d517a34ccebe00d7",
+  "owner_changes_via_contract": [],
+  "owners_count": 3,
+  "sales": [
+   [
+    "0:959fd820aa18e5481fd5905b86f4cb520136e0c86e5915fc0e5b5f23929712f2",
+    "0:31b7c6c832822a998ec14c84272bb9854b66446ca5566e74ab848bcce9e0e329",
+    "Getgems",
+    [
+     "4400000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 10
+ },
+ "0:d1754700c303a40e1a36a2ecb5dfa42c91ca19fee97525868c41f7030159a3eb": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:e2b3c2d96002ca52a99f11b70ca818581117598474fe383e34f27de68583de32",
+  "owner_changes_via_contract": [
+   [
+    "0:faf673633f12a27faef0a96f135147cf6e9c5d633b8cb1dc2814dda2754d9a61",
+    "0:7e8a158af13d200558f349bdcdd96dd9b506246328df97dd0df47773d332736b"
+   ],
+   [
+    "0:7e8a158af13d200558f349bdcdd96dd9b506246328df97dd0df47773d332736b",
+    "0:ffd7a62d7d0273f74b9bf5a88e2b67e3f2d770e82ce8fbb362afe9dda03dbcd5"
+   ]
+  ],
+  "owners_count": 4,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 9
+ },
+ "0:db718555f2f6766fe3d86dede5569482b8abaafb262ba43cfa7cf1dafc7916d7": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f3606be314d4add4812ee024dd8d0052161cb6f81eac392de864b1f2222d3443",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 1
+ },
+ "0:dc59aaf8f2aae88759288beafdcf2d0ae1024f2acb6749db2990b475f0b53a9b": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 9,
+   "ended_without_sale": 4
+  },
+  "owner": "0:a73cdef83f5ccf1e8fb1bc6afd4ca02d6181366ee4d6e2393c1706c946365d13",
+  "owner_changes_via_contract": [],
+  "owners_count": 8,
+  "sales": [
+   [
+    "0:f5f1d86400698a18989660f948cf496da2452b13acac5cfcc42a0c6ccf1beab3",
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "не определена",
+    [
+     "4000000000"
+    ]
+   ],
+   [
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "0:596b4554837e31cf0185ea5eb3e7ecffd9a2e710ab1fce5b9dacba3fd8bf9d5f",
+    "Marketapp",
+    [
+     "4150000000"
+    ]
+   ],
+   [
+    "0:596b4554837e31cf0185ea5eb3e7ecffd9a2e710ab1fce5b9dacba3fd8bf9d5f",
+    "0:5935d3e0d2d38cd4258acf8781bcc4df478c76999d4dcf51dd9c4afae59d9f64",
+    "Marketapp",
+    [
+     "4700000000"
+    ]
+   ],
+   [
+    "0:5935d3e0d2d38cd4258acf8781bcc4df478c76999d4dcf51dd9c4afae59d9f64",
+    "0:9ed0a73281d8c41eb6b6918337cd885f189ad3167be9190fcb2ff564b729ba07",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "2733933333"
+    ]
+   ],
+   [
+    "0:9ed0a73281d8c41eb6b6918337cd885f189ad3167be9190fcb2ff564b729ba07",
+    "0:4825f9e7e3f2973c8513ebb7caa9c9b1fd4c9db35da0c998dde7a1c57d121768",
+    "Marketapp",
+    [
+     "3900000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 39
+ },
+ "0:dc7e281cad758cef4ffa8f97c07422c5ae7d60b82150753f4fd265e34fb0e896": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "код контракта не получен",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 248,
+   "ended_without_sale": 6
+  },
+  "owner": "0:0ff2e658d30ed9b26e52fc376e95bd75bd6cc09aca48f63221901bc56af76830",
+  "owner_changes_via_contract": [],
+  "owners_count": 13,
+  "sales": [
+   [
+    "0:4b57be0685be6c3108a8570e5e3e54498322abb9c3f871a4df9edb1dcb7966a0",
+    "0:f209d24dfc1fa136a0fdc4ea4105a1a395d145540e031b3b0dbefc6e1fd3be0d",
+    "Fragment",
+    [
+     "264000000000"
+    ]
+   ],
+   [
+    "0:f209d24dfc1fa136a0fdc4ea4105a1a395d145540e031b3b0dbefc6e1fd3be0d",
+    "0:0a200115b7d5872ce550c1100522205ce1a9e50f637f060d92ccca405db1ab19",
+    "Getgems",
+    [
+     "299000000000"
+    ]
+   ],
+   [
+    "0:0a200115b7d5872ce550c1100522205ce1a9e50f637f060d92ccca405db1ab19",
+    "0:4867919af15ee4d17b8a94213a7025334258a6bde94be933412db95968dcb3a3",
+    "Getgems",
+    [
+     "302500000000"
+    ]
+   ],
+   [
+    "0:4867919af15ee4d17b8a94213a7025334258a6bde94be933412db95968dcb3a3",
+    "0:9e10b8aa72a63944d20c1355d74616092928d9b9710736c300c4d21ed308420c",
+    "Getgems",
+    [
+     "516000000000"
+    ]
+   ],
+   [
+    "0:a7726d6a859b0e743840ccb3e65ba932d8e76125c4dccfda9e9df869da21b516",
+    "0:1000001a95060186e1668394a5e00d1a0dfae9677394602c8e2404bafa85d296",
+    "Getgems",
+    [
+     "1120000000000"
+    ]
+   ],
+   [
+    "0:03b23f2c956265d776ffe35c4862151685088261585bb8691fff140ade153725",
+    "0:18e6da754ab35b100bb22993be55071da6bcead78c991b455f7d9cf7215f2467",
+    "Getgems",
+    [
+     "1160000000000"
+    ]
+   ],
+   [
+    "0:18e6da754ab35b100bb22993be55071da6bcead78c991b455f7d9cf7215f2467",
+    "0:0d658c93dcb27559f7c24ee51ac39996396fc28d42dbd926080b1f66ac548c3b",
+    "Getgems",
+    [
+     "1196999000000"
+    ]
+   ],
+   [
+    "0:0d658c93dcb27559f7c24ee51ac39996396fc28d42dbd926080b1f66ac548c3b",
+    "0:66a9227ea07d158ee24583cb4412be5c5b894e17364da7931e140d75c81feda6",
+    "Getgems",
+    [
+     "2820000000000"
+    ]
+   ],
+   [
+    "0:66a9227ea07d158ee24583cb4412be5c5b894e17364da7931e140d75c81feda6",
+    "0:3d8c8790d84e0ea863d8ae3b8d13086e6910e007777a7ee6aa313fa2f07605e5",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "2795808933333"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 54
+ },
+ "0:dcec2dc9126dc2e0d56e7ef2ed9f9bf1effe2442afa9e89be05a63001579aa74": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 43,
+   "ended_without_sale": 0
+  },
+  "owner": "0:8f64db1f5bca764f5f1b49dd91902d2cf24c9507f7ab6c92d3614bf455c77d1d",
+  "owner_changes_via_contract": [
+   [
+    "0:b74d4286ec8c5df35ca40fa53a84e6d0ab4c04065b6cfd86281a48467b9c1b43",
+    "0:8f64db1f5bca764f5f1b49dd91902d2cf24c9507f7ab6c92d3614bf455c77d1d"
+   ]
+  ],
+  "owners_count": 4,
+  "sales": [
+   [
+    null,
+    "0:ebe9e55e522a36443e8544dad6c4a9cccf356649f5929a357d7eb16d2b29d5f6",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 6
+ },
+ "0:de87ac6ba73cefd216b5fb4bc8fcf29126501bd1d9d3e829cc7988d45c4d3511": {
+  "burned": false,
+  "complete": false,
+  "contracts": [],
+  "invariant_violations": [
+   "последний получатель по истории 0:0000000000000000000000000000000000000000000000000000000000000000 != текущий владелец 0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359"
+  ],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 2
+ },
+ "0:e097cebaa448e77cfe1c5ecc754f1e792cfca78d9b51a7418f8f04730bfd2170": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 1,
+   "ended_without_sale": 0
+  },
+  "owner": "0:3151e8e2838f875d969cbe8aa06202546d2ad9b15ff0f967162714c04553244a",
+  "owner_changes_via_contract": [],
+  "owners_count": 10,
+  "sales": [
+   [
+    null,
+    "0:86437bfcaa885db5587ca83601961f98349eb965609ffb66acc34dffb70947c7",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 10
+ },
+ "0:e7e0c7c2ea75b187417573616afec835aaa3ffe0f09196e1f304728f9a4b29d8": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [],
+  "swaps": 2,
+  "swaps_by_marketplace": {
+   "не определена": 2
+  },
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 5
+ },
+ "0:ea346f13d7afd7f4f27bddd2eaf9d01aca9a587a67e2adbe238068c029d448c3": {
+  "burned": false,
+  "complete": true,
+  "contracts": [],
+  "invariant_violations": [],
+  "listings": {
+   "count": 2,
+   "ended_without_sale": 2
+  },
+  "owner": "0:2aabf05197f645ddeae1045b1727ccdbd1d22087f9f7bf1ee834ed3bd8d31564",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 82
+ },
+ "0:f05accbd00dc78c4b1cfd5cdec4c26d419c075a594ca6ae4f4734fc9e3167eff": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 463,
+   "ended_without_sale": 4
+  },
+  "owner": "0:c8014387d52493411a9cd9c3204a7715d6ab2e68a1a21a42a778e1cae3a7b8fa",
+  "owner_changes_via_contract": [],
+  "owners_count": 6,
+  "sales": [
+   [
+    "0:be7eda4b7a30c5c1253462799d211f55da58ae33016c247f1eab32bdd1dffc56",
+    "0:87fbfc3f16a6f47fd048c072bbefa674e79763abe091d445b1140edd9278dbb7",
+    "Fragment",
+    [
+     "193000000000"
+    ]
+   ],
+   [
+    "0:87fbfc3f16a6f47fd048c072bbefa674e79763abe091d445b1140edd9278dbb7",
+    "0:3d8c8790d84e0ea863d8ae3b8d13086e6910e007777a7ee6aa313fa2f07605e5",
+    "Fragment",
+    [
+     "2700000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 28
+ },
+ "0:f6339aecc4ed0e2c3ea7d3e49a877fa2670b21d24f87ee154f61b4acaaff6f8f": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "контракт с неизвестным кодом",
+   "контракт с неизвестным кодом"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:b45491e0eee67514c3fa48c6179361d6aeb1c98f0401603a3e1971f8294edd10",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [
+   [
+    "0:94cca0438b0c2e781486b4f661b1953007fe8a1c9f5fbf1fba65e3f45c9d36c6",
+    "0:e60f9850f48f2d38cb5d7a1c34124298f25a3ef3d25bc930b39c62f5873d5892",
+    "не определена",
+    [
+     "4000000000"
+    ]
+   ],
+   [
+    "0:94cca0438b0c2e781486b4f661b1953007fe8a1c9f5fbf1fba65e3f45c9d36c6",
+    "0:75cfe145fc860897e69728a3695612e78784dcca9acc4c4cbd60acacad5efbe2",
+    "не определена",
+    [
+     "2500000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 457
+ },
+ "0:f6455dea34de30935f80d466326a94710ff1c20efbcf1541181e2628e22186bc": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 3,
+   "ended_without_sale": 0
+  },
+  "owner": "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+  "owner_changes_via_contract": [
+   [
+    "0:fe3406a24ad1437b244c05a434a03961e9e385a6ec3c77f2a8fca37183765a07",
+    "0:03b23f2c956265d776ffe35c4862151685088261585bb8691fff140ade153725"
+   ]
+  ],
+  "owners_count": 17,
+  "sales": [
+   [
+    null,
+    "0:7b3d2eb605ddb5cb18ab9163bc667ea5fa3a98a86342edc7dfbe3b448dc04885",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ],
+   [
+    "0:7b3d2eb605ddb5cb18ab9163bc667ea5fa3a98a86342edc7dfbe3b448dc04885",
+    "0:3a38e358119e7bc978b41279b48c38af0064a0105d73da2402526993ea927535",
+    "Marketapp",
+    [
+     "5960000000"
+    ]
+   ],
+   [
+    "0:fe3406a24ad1437b244c05a434a03961e9e385a6ec3c77f2a8fca37183765a07",
+    "0:b369d78541290c4a157a4f45bf232f2b2216deb19d7b05405956b2eb9a0d2ffc",
+    "Fragment",
+    [
+     "5010000000"
+    ]
+   ],
+   [
+    "0:03b23f2c956265d776ffe35c4862151685088261585bb8691fff140ade153725",
+    "0:e23a9333e8ba29505432e0421021de1c80b499aaaed7a3a6830e5c8603538231",
+    "Getgems",
+    [
+     "5850000000"
+    ]
+   ],
+   [
+    "0:096bda497ed9b70a336403e66baf9f76cada832cda37bb8a6512f7fab7e79d58",
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "5771133333"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 24
+ },
+ "0:f77ac798b66deb596ef0bf7a430e299e2c8bb3a34647eab849f4c86ebfb00460": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "коллекционный оффер; код контракта — открытый код Getgems CollectionOffer v1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "код контракта не получен",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 14,
+   "ended_without_sale": 0
+  },
+  "owner": "0:a2768350715b1dc285b42016c21f4d2d63a96d838fee8b9a27ab7aabfbe65364",
+  "owner_changes_via_contract": [
+   [
+    "0:7d2fbc5f754d7ce17aee45b99d5659632214d6d8aab4ac305c300e4cea21611c",
+    "0:03b23f2c956265d776ffe35c4862151685088261585bb8691fff140ade153725"
+   ]
+  ],
+  "owners_count": 17,
+  "sales": [
+   [
+    null,
+    "0:cd860963bc9387c7b378b465cc05e544d01cc696e1c8c2a691ea2458f84482ce",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ],
+   [
+    "0:9489fbceb7594978c3100c13960c12113a34878f948c809a1051954986a0fcce",
+    "0:6aa65f5865fa7f8534d6b4a0b50a1944284c31dfd29930a011d627a3ac5e05a4",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "5556633003"
+    ]
+   ],
+   [
+    "0:6aa65f5865fa7f8534d6b4a0b50a1944284c31dfd29930a011d627a3ac5e05a4",
+    "0:33729d061bd91125703a4325d05e64c3f03baabfff41e68aee31e24f6f85396c",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "5553333333"
+    ]
+   ],
+   [
+    "0:33729d061bd91125703a4325d05e64c3f03baabfff41e68aee31e24f6f85396c",
+    "0:a5de8e5d26b52b8242ac2486a53cf438b58a114caa357dfbc17ff4c30d5f7744",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "27519166665"
+    ]
+   ],
+   [
+    "0:a5de8e5d26b52b8242ac2486a53cf438b58a114caa357dfbc17ff4c30d5f7744",
+    "0:8339bdafc6b33d2513308654ce419ea5ec711a4dec3ef28d3dd0fdc54dba9e22",
+    "Fragment",
+    [
+     "3950000000"
+    ]
+   ],
+   [
+    "0:7d2fbc5f754d7ce17aee45b99d5659632214d6d8aab4ac305c300e4cea21611c",
+    "0:4000c58597324e73e235b97cbffdd5834c2b2d459f986554d9f0f4651d3537fa",
+    "Fragment",
+    [
+     "5000000000"
+    ]
+   ],
+   [
+    "0:03b23f2c956265d776ffe35c4862151685088261585bb8691fff140ade153725",
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "Getgems",
+    [
+     "5800000000"
+    ]
+   ],
+   [
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "0:ce6b09aa6f82f2399a15c112390d9468a2b92baf3cf1d279f759c93a9ff5c59b",
+    "Fragment",
+    [
+     "7000000000"
+    ]
+   ],
+   [
+    "0:ce6b09aa6f82f2399a15c112390d9468a2b92baf3cf1d279f759c93a9ff5c59b",
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "Getgems",
+    [
+     "5860000000"
+    ]
+   ],
+   [
+    "0:cf01d60cc8924d3c34c54a5787b9175bcd8d45d9ada91371f93318df2b76ebdb",
+    "0:0c529a269f2db26a14e9217f26eda3488aa4d36609085da87ef141d01c7d150a",
+    "Fragment",
+    [
+     "6000000001"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 26
+ },
+ "0:f7a94378f9595db756e507fb72995ca74ffa3aa5e4f9ea6ce8df13bf1a3762d6": {
+  "burned": true,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v4r1: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 1,
+   "ended_without_sale": 0
+  },
+  "owner": "0:0000000000000000000000000000000000000000000000000000000000000000",
+  "owner_changes_via_contract": [],
+  "owners_count": 1,
+  "sales": [
+   [
+    "0:27e94a40998ae3ec4e46feb8aa764f05205741dabbb556898a248cb929dba1fa",
+    "0:e556a02afe55e018ff3bc2120ea85a9836d282a2679d47733bfe311da91dacae",
+    "Getgems",
+    [
+     "2199900000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 4
+ },
+ "0:f8ae04c974586f254a3d62f9d5d8da35ada59ae253f85b5bef10421c17e92740": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v2: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 0,
+   "ended_without_sale": 0
+  },
+  "owner": "0:d66a5f9f26188f3bb941a9f09951aa779ce765904b144d5c52a6637efba48fe5",
+  "owner_changes_via_contract": [],
+  "owners_count": 5,
+  "sales": [
+   [
+    "0:6680d907925c684bc58c8e2ac002e3a434d0596e84c35ab8d6391340d57bfd12",
+    "0:38686b62d4242308f4dbb15fe9abc6fc130ca317cd766d7440a4ce0fe5c498f9",
+    "не определена",
+    [
+     "61000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 35
+ },
+ "0:fa1b6b805f94e383e2a0f0473203d73504b1e12ffb9c9e6cfb2c1ed33a4227c1": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "предложение цены (оффер); код контракта — открытый код Getgems NftOffer v1r3: код говорит, какой это контракт, но не чей — площадку он не доказывает"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 2,
+   "ended_without_sale": 2
+  },
+  "owner": "0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07",
+  "owner_changes_via_contract": [],
+  "owners_count": 2,
+  "sales": [
+   [
+    "0:f8bdc7139cb159f79efb437a40e3d74d1a6200db3624fd483a91608769406359",
+    "0:d44c567ad843ec9eaebb741ab0130d7934c67d403474d68dfc8bf061b74c6e89",
+    "вероятно Getgems (не подтверждено)",
+    [
+     "70050000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 13
+ },
+ "0:fb4800cffdbc509949938054155363d3c222f68a80974b77d60de9ae312d5920": {
+  "burned": false,
+  "complete": true,
+  "contracts": [
+   "сделка без контракта продажи (NFT ушёл от кошелька)",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "контракт с неизвестным кодом",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "продажа по фиксированной цене; код контракта — открытый код Getgems NftFixPriceSale v3r3: код говорит, какой это контракт, но не чей — площадку он не доказывает",
+   "аукцион; код контракта — аукцион встроен в NFT (предметы Telegram)"
+  ],
+  "invariant_violations": [],
+  "listings": {
+   "count": 5,
+   "ended_without_sale": 0
+  },
+  "owner": "0:2f10a5992965165f4d0a5afbacf5b630612abf56e4963e48be949ea293e38a77",
+  "owner_changes_via_contract": [],
+  "owners_count": 9,
+  "sales": [
+   [
+    null,
+    "0:392a733f05bb14631fc5ad506e090dc68dcec4bd140c07342eab258557f2444f",
+    "Fragment",
+    [
+     "10000000000"
+    ]
+   ],
+   [
+    "0:ef900b36ac54e781d5d26fe74a6635eeb203cc1bb426636653adcd397504fee9",
+    "0:01bc6a566ca2608f8d57432e1e36eeb949a667427cdd10eecc12f5eba4deee44",
+    "Getgems",
+    [
+     "5200000000"
+    ]
+   ],
+   [
+    "0:01bc6a566ca2608f8d57432e1e36eeb949a667427cdd10eecc12f5eba4deee44",
+    "0:81ddc5dd1c52eba39b8b49118f6f0aa0e40a731e698cd2edd07ad31208b9f019",
+    "не определена",
+    [
+     "5660000000"
+    ]
+   ],
+   [
+    "0:81ddc5dd1c52eba39b8b49118f6f0aa0e40a731e698cd2edd07ad31208b9f019",
+    "0:7c50e3c31182111a1f6cfb616bca96da40af617e5da172ffaec6109c6b292f55",
+    "Getgems",
+    [
+     "5700000000"
+    ]
+   ],
+   [
+    "0:7c50e3c31182111a1f6cfb616bca96da40af617e5da172ffaec6109c6b292f55",
+    "0:6dc79f1136cef394e362efa6832fffc25b293e0bb447bb8ef846340c290c9bac",
+    "Marketapp",
+    [
+     "5990000000"
+    ]
+   ],
+   [
+    "0:6ae1ee1e38eef33b2c428fe5cabba70360c166108f2712a38000fb663ef14159",
+    "0:351d80596889afc17211c186d620a71c6da4e10256fcc31e1eec7db32166bebb",
+    "Fragment",
+    [
+     "7000000000"
+    ]
+   ]
+  ],
+  "swaps": 0,
+  "swaps_by_marketplace": {},
+  "taken_by_escrow_supervisor": 0,
+  "transfers_count": 16
+ }
+}

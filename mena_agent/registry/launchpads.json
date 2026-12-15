@@ -1,0 +1,42 @@
+{
+ "_about": "Лаунчпады с бондинг-кривой (спека 06, § 2.6). Жетон относим к лаунчпаду только если его мастер создан фабрикой из списка И код мастера из списка. content_hosts — адреса, на которые ссылаются описания жетонов лаунчпада: совпадение хоста без фабрики и кода = сигнал подделки. Адреса и хэши — из ответов Toncenter 2026-11-19 (тестовые фикстуры tests/fixtures/jetton). Пополняем по ходу (владелец 2026-11-19).",
+ "launchpads": [
+  {
+   "name": "topblast",
+   "note": "бывший Groypad (переименован в мае 2026); кривая = мастер жетона",
+   "factories": ["EQAmkd4Pd_xgUW4b9MLrygf0SOfR2EUVa_iCtVWGnYB2hItG",
+                 "0:3A8AF848381409BEA3B5498DC8BEEB6696E33577CD7B8190DE12389A54D04B78"],
+   "master_codes": ["9LpOvSZ43eDHUFZL0i7gh2qi85oejTqstga6DDmnHZo=",
+                    "Hk+Pyqvv27ubOXNy2fAhURwnLtorSSyi0zuBe8MlGv4="],
+   "get_method": "get_bonding_curve_data",
+   "layout": "topblast10",
+   "content_hosts": [],
+   "confirmed": true,
+   "checked": "2026-11-19"
+  },
+  {
+   "name": "stonks",
+   "note": "старая фабрика молчит с 2026-08; новая — с 2026-09-27; админ мастера — нулевой адрес",
+   "factories": ["EQDC9EI4cr5mG68Bw3gcErGwSNjRum_11UedLmyLYzBuanXZ",
+                 "0:A35F5CA51041DC966A8DA5B9ACB9E661E2464CB6F75485166E2CB70043050E23"],
+   "master_codes": ["XB+xeZkUWVQRpiMJktTTO+eFIbN2sAfarmV0GTomJF0=",
+                    "8Bcav9k1wSdw9e+fadfyrhOxRaq1V3v3g7V1tWxT1n0="],
+   "get_method": "68631",
+   "layout": "stonks",
+   "content_hosts": ["app.stonks.cash"],
+   "confirmed": true,
+   "checked": "2026-11-19"
+  },
+  {
+   "name": "Blum",
+   "note": "вероятно: фабрика с 2025-05, выпуск растёт при покупке; «Blum» — только по адресу картинки, подтвердить вторым жетоном",
+   "factories": ["0:5DCA1505C5FA921CFBEBDFC54E2BD5AFA37644EC887E328004871DAC10FAAB6F"],
+   "master_codes": ["A93KD/+wnCkzRRy2LcYS+M/l/z5uPVeK6YvoOLQgezE="],
+   "get_method": null,
+   "layout": null,
+   "content_hosts": ["cdn.blum.codes"],
+   "confirmed": false,
+   "checked": "2026-11-19"
+  }
+ ]
+}

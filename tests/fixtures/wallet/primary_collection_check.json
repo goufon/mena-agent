@@ -1,0 +1,18 @@
+{
+ "source": "Toncenter /nft/items + /runGetMethod, 2026-11-13",
+ "checks": {
+  "0:80f1d675d62661b783c9e163c9837d23ba01757f12a201735735ccc509324132": {
+   "collection": "0:80d78a35f955a14b679faa887ff4cd5bfc0f43b4a4eea2a7e6927f3701b273c2",
+   "check": {
+    "status": "ok",
+    "exit_code": 0,
+    "stack": [
+     {
+      "type": "cell",
+      "value": "te6cckEBAQEAJAAAQ4AQHjrOusTMNvB5PCx5MG+kd0Aur+JUQC5q5rmYoSZIJlBChpNj"
+     }
+    ]
+   }
+  }
+ }
+}

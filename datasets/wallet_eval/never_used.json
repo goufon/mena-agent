@@ -1,0 +1,22 @@
+{
+ "addresses": [
+  "0:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+ ],
+ "result": {
+  "wallets": [
+   {
+    "address": "0:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "complete": false,
+    "is_wallet": null,
+    "errors": [
+     "не кошелёк: у адреса нет кода: кошелёк ещё не развёрнут или адреса нет"
+    ]
+   }
+  ],
+  "links": [],
+  "paid_cycles": [],
+  "round_trips": {},
+  "links_note": "только в просмотренных данных: первые и последние транзакции и действия каждого кошелька; сделки с NFT — в последних 500 действиях каждого кошелька",
+  "errors": []
+ }
+}

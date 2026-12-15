@@ -1,0 +1,135 @@
+{
+ "scope": "deals",
+ "as_of": "2026-12-12T14:51:47Z",
+ "complete": true,
+ "errors": [],
+ "collection": null,
+ "filters": {},
+ "market_stats": {
+  "scanned": 60,
+  "active_found": 29,
+  "slice_min_price_gram": "6.81",
+  "median_gram": "12",
+  "by_marketplace": [
+   {
+    "marketplace": "Getgems",
+    "count": 20
+   },
+   {
+    "marketplace": "Marketapp",
+    "count": 9
+   }
+  ],
+  "scope_note": "только по просмотренному срезу, не флор всей коллекции"
+ },
+ "total_matched": 29,
+ "shown_count": 6,
+ "omitted": {
+  "not_shown": 23
+ },
+ "items": [
+  {
+   "deal_kind": "sale",
+   "contract": "0:734a3d8770f6e2a70effef165b7e0d639dd30fd5ab052eb2a428238815393e1d",
+   "nft": "0:d705f3268913369f60e7a33e04088d45e8e358783e18261df4921f681eb3783b",
+   "nfts": [
+    "0:d705f3268913369f60e7a33e04088d45e8e358783e18261df4921f681eb3783b"
+   ],
+   "seller": "0:1ba6c112426854aa65be5ee633b8c5edb1c3ac4046440395d3c18cf3cd368e6c",
+   "marketplace": "Getgems",
+   "program": "NftFixPriceSale v4r1",
+   "price_gram": "10"
+  },
+  {
+   "deal_kind": "sale",
+   "contract": "0:4216652db3666dc9848d1c5e5b2d753eb845b4858f0fc3182a3ff57ca0dec6f2",
+   "nft": "0:0dfbfb458ed8b555f1788c7e843cdd818700b4192276047de8bbcc7bb81f4a28",
+   "nfts": [
+    "0:0dfbfb458ed8b555f1788c7e843cdd818700b4192276047de8bbcc7bb81f4a28"
+   ],
+   "seller": "0:82d5cc381eeef65f18074e6e18494bc28d6e27fdf62e3e270cd892745aa73113",
+   "marketplace": "Getgems",
+   "program": "NftFixPriceSale v4r1",
+   "price_gram": "18.173469387",
+   "collections": [
+    "Mad Pumpkins"
+   ]
+  },
+  {
+   "deal_kind": "sale",
+   "contract": "0:ff7b8782ab4589abef795680d4f09f988d6700ad9fad7616a2bccb76aaf7f3e2",
+   "nft": "0:cef3c4d0542eddfb052d43edd5fc2f22b3e8e989e549e1f0385d5e57c9fa6007",
+   "nfts": [
+    "0:cef3c4d0542eddfb052d43edd5fc2f22b3e8e989e549e1f0385d5e57c9fa6007"
+   ],
+   "seller": "0:3ba73c0b95eaa649a446d9394c4d52266c71ccf5275c2141d2d6572ea3420aaf",
+   "marketplace": "Getgems",
+   "program": "NftFixPriceSale v4r1",
+   "price_gram": "11.36025",
+   "collections": [
+    "Light Swords"
+   ]
+  },
+  {
+   "deal_kind": "sale",
+   "contract": "0:ef3a2dee7861b15cbe2d069b380fb1ef7a1697e77a762b6fbbbe23e4251d82d3",
+   "nft": "0:b911a12020c8deb9f2758d2bf81c92f3cda26ff2f49e9d47d4cb1d2ca7c2462f",
+   "nfts": [
+    "0:b911a12020c8deb9f2758d2bf81c92f3cda26ff2f49e9d47d4cb1d2ca7c2462f"
+   ],
+   "seller": "0:2845dbfee4f93eeb7394288f3345e796786f6acdb1ed149e3eca61feb03cd3ec",
+   "marketplace": "Getgems",
+   "program": "NftFixPriceSale v4r1",
+   "price_gram": "12",
+   "collections": [
+    "Instant Ramens"
+   ]
+  },
+  {
+   "deal_kind": "sale",
+   "contract": "0:fef3def6567cbca4ce4ef852549ee3c12fd652604f81e4e4df3d70b2fdf7edaf",
+   "nft": "0:ef7807b37078036196693646b6a066c1d37c655ca6d4c104463ea760760c4768",
+   "nfts": [
+    "0:ef7807b37078036196693646b6a066c1d37c655ca6d4c104463ea760760c4768"
+   ],
+   "seller": "0:e4a1a81b6e71d5d2a52adb9f07c37a28eabad28207a54dfa350e5cdc5aebbe66",
+   "marketplace": "Getgems",
+   "program": "NftFixPriceSale v4r1",
+   "price_gram": "9.9"
+  },
+  {
+   "deal_kind": "sale",
+   "contract": "0:4d53dfffce5c539fa794ac8e7bdceb3054b6bca2a60cef8bfed27d27667d094a",
+   "nft": "0:741f2e6a0333634b3a43ba3f9b77f494334df1daf81e8e864a79f6da96a9120d",
+   "nfts": [
+    "0:741f2e6a0333634b3a43ba3f9b77f494334df1daf81e8e864a79f6da96a9120d"
+   ],
+   "seller": "0:fced08c1c1840f6155e1124fd2cc0cf505f039c8e3168a0a958dc69e99663fd9",
+   "marketplace": "Getgems",
+   "program": "NftFixPriceSale v4r1",
+   "price_gram": "6.81",
+   "collections": [
+    "Telegram Usernames"
+   ]
+  }
+ ],
+ "signals": [],
+ "roles": {
+  "кошелёк": [
+   "0:1ba6c112426854aa65be5ee633b8c5edb1c3ac4046440395d3c18cf3cd368e6c",
+   "0:82d5cc381eeef65f18074e6e18494bc28d6e27fdf62e3e270cd892745aa73113",
+   "0:3ba73c0b95eaa649a446d9394c4d52266c71ccf5275c2141d2d6572ea3420aaf",
+   "0:2845dbfee4f93eeb7394288f3345e796786f6acdb1ed149e3eca61feb03cd3ec",
+   "0:e4a1a81b6e71d5d2a52adb9f07c37a28eabad28207a54dfa350e5cdc5aebbe66",
+   "0:fced08c1c1840f6155e1124fd2cc0cf505f039c8e3168a0a958dc69e99663fd9"
+  ],
+  "контракт сделки": [
+   "0:734a3d8770f6e2a70effef165b7e0d639dd30fd5ab052eb2a428238815393e1d",
+   "0:4216652db3666dc9848d1c5e5b2d753eb845b4858f0fc3182a3ff57ca0dec6f2",
+   "0:ff7b8782ab4589abef795680d4f09f988d6700ad9fad7616a2bccb76aaf7f3e2",
+   "0:ef3a2dee7861b15cbe2d069b380fb1ef7a1697e77a762b6fbbbe23e4251d82d3",
+   "0:fef3def6567cbca4ce4ef852549ee3c12fd652604f81e4e4df3d70b2fdf7edaf",
+   "0:4d53dfffce5c539fa794ac8e7bdceb3054b6bca2a60cef8bfed27d27667d094a"
+  ]
+ }
+}

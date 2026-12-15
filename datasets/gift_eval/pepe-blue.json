@@ -1,0 +1,26 @@
+{
+ "arguments": {
+  "collections": [
+   "Plush Pepe"
+  ],
+  "backdrop": "синий"
+ },
+ "result": {
+  "shown": [],
+  "total": 0,
+  "errors": [],
+  "no_match": {
+   "backdrop": [
+    "Azure Blue",
+    "Cobalt Blue",
+    "French Blue",
+    "Midnight Blue",
+    "Navy Blue",
+    "Neon Blue",
+    "Silver Blue",
+    "Sky Blue"
+   ]
+  },
+  "next_step": "перечисли пользователю варианты и спроси, какой нужен; поиск снова не вызывай"
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "source": "NFT history of every NFT in the window, recorded with the bundle",
+ "deals": [
+  [
+   "0:18ccfeeb131657d7ef2d0e758f9ee64120b8357705417fb3416f97e6a80ab43f",
+   "sale",
+   "0:2b8df9b0b99ec9cd54995b9377ef93b2aa27380d295e20ed71d26a570d42dab4",
+   "0:d6c4827edb67a0960ceb1843ff7b7b15f526ed02156747b3c8b5e8643e9fd4b1",
+   "2026-09-08T11:18:05Z",
+   [
+    "500000000"
+   ],
+   "Getgems"
+  ],
+  [
+   "0:33b5f7fd47b7ddf8b274bb7b802a83dba211e6448ce8b42de70c5e11ea6c7fb2",
+   "owner_change",
+   "0:d6c4827edb67a0960ceb1843ff7b7b15f526ed02156747b3c8b5e8643e9fd4b1",
+   "0:19cd9286e91b45833ce9af3a51e22774cd85c999425dea3c6a100cd51b8570e8",
+   "2026-06-28T19:38:50Z",
+   [],
+   "не определена"
+  ],
+  [
+   "0:4d3922518b524b83ce4ea9447705441a09fd3c3fe3d1453815ddf4a8111cfc96",
+   "sale",
+   "0:ec4aa3adfdeda571d8fff6f5a5ec76a99bc738275a3c2517c9f576e5261cf3de",
+   "0:d6c4827edb67a0960ceb1843ff7b7b15f526ed02156747b3c8b5e8643e9fd4b1",
+   "2026-09-08T11:18:24Z",
+   [
+    "500000000"
+   ],
+   "Getgems"
+  ]
+ ]
+}

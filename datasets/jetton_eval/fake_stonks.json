@@ -1,0 +1,225 @@
+{
+ "address": "0:b26a2f3e487cac50d559f7537fe991422e6adc5978358ebf0214d7f4548d0a7a",
+ "result": {
+  "passport": {
+   "address": "0:b26a2f3e487cac50d559f7537fe991422e6adc5978358ebf0214d7f4548d0a7a",
+   "in_tonkeeper_list": false,
+   "creator": "0:3cf374e627a2c670c6dd4df2cc9de5471434a1f1ee51dec96247cd545392ef87",
+   "created": "2026-11-19T15:22:12Z"
+  },
+  "governance": {
+   "mintable": false,
+   "admin": "сожжён",
+   "admin_address": null,
+   "wallet_code": "редкий",
+   "wallet_code_jettons": null
+  },
+  "supply": {
+   "total": "100000000",
+   "decimals": 9
+  },
+  "holders": {
+   "count": {
+    "exact": 53,
+    "at_least": 53,
+    "below": null,
+    "approximate": true,
+    "error": null
+   },
+   "top": [
+    {
+     "owner": "0:a1651eb2616ce6f6c87193340b609191f14202fb7a5d7bf788b306ab971e82b3",
+     "kind": "contract",
+     "share_percent": "18.3019"
+    },
+    {
+     "owner": "0:35e62616b2942afd63b8695074490158e38951e37f4c00377565fe57738ab54a",
+     "kind": "wallet",
+     "share_percent": "14.4833"
+    },
+    {
+     "owner": "0:0000000000000000000000000000000000000000000000000000000000000000",
+     "kind": null,
+     "share_percent": "5.25121"
+    },
+    {
+     "owner": "0:17642c2a01d7d339e27c26f4a073c5eedac89df6a90c825023ea24caa5acd1b6",
+     "kind": "wallet",
+     "share_percent": "4.52498"
+    },
+    {
+     "owner": "0:767e30afc8b6da09b16c02dd0353327060fe4388d458960e994c4afdf39a78e3",
+     "kind": "wallet",
+     "share_percent": "4.51508"
+    },
+    {
+     "owner": "0:9a97203f0d4f2ad3eca0b71e5a9021f05882436681f61f0d0a63e974aa7ab93d",
+     "kind": "wallet",
+     "share_percent": "4.32659"
+    },
+    {
+     "owner": "0:3380700cee1cc9df7e8ec1670c63d210d8840b41f8d8fefc5548d5b78bd0983d",
+     "kind": "wallet",
+     "share_percent": "4.29942"
+    },
+    {
+     "owner": "0:adea552d5014a1553f1d600050876d12323cea4accebcab18eb3f02d738d78cc",
+     "kind": "wallet",
+     "share_percent": "3.56269"
+    },
+    {
+     "owner": "0:ba192f82a90631d899eda788e58cc98a1a041b70aa2e8aba0343f60cc266cad3",
+     "kind": "wallet",
+     "share_percent": "3.36929"
+    },
+    {
+     "owner": "0:4c7d5ff5165a8374e29904dfeec0bf444a6ed6e6d70e6302593913fa7ddef13a",
+     "kind": "wallet",
+     "share_percent": "3.36705"
+    }
+   ]
+  },
+  "markets": {
+   "traded": false,
+   "dexes": [],
+   "errors": []
+  },
+  "price": {
+   "now": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "1h": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "1d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "7d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "30d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   }
+  },
+  "trading": {
+   "day": {
+    "swaps": 0,
+    "at_least": false,
+    "volume_gram": "0",
+    "dexes": []
+   },
+   "week": {
+    "swaps": 0,
+    "at_least": false,
+    "volume_gram": "0",
+    "dexes": []
+   }
+  },
+  "liquidity": [],
+  "curve": {
+   "launchpad": {
+    "name": "stonks",
+    "confirmed": true,
+    "fake": true,
+    "why": "описание ссылается на сайт лаунчпада, но код и создатель не его"
+   },
+   "state": null,
+   "facts": null
+  },
+  "labels": {
+   "stonfi": {
+    "source": "STON.fi",
+    "listed": false,
+    "tags": [],
+    "risk": [],
+    "error": null
+   },
+   "dedust": {
+    "source": "DeDust",
+    "listed": false,
+    "risk_score": null,
+    "error": null
+   }
+  },
+  "sell_check": null,
+  "signals": [
+   {
+    "code": "custom_wallet_code",
+    "text": "редкий код кошельков жетона: нет среди общих кодов жетонов из списка Tonkeeper",
+    "evidence": "72VGAysaMSYjZLXH99bui0HbCN2APfoXZxUTdvnfqyM="
+   },
+   {
+    "code": "fresh",
+    "text": "жетону меньше суток",
+    "evidence": "2026-11-19T15:22:12Z"
+   },
+   {
+    "code": "fake_launchpad",
+    "text": "выдаёт себя за жетон лаунчпада stonks, но создан не его фабрикой или с другим кодом",
+    "evidence": {
+     "name": "stonks",
+     "confirmed": true,
+     "fake": true,
+     "why": "описание ссылается на сайт лаунчпада, но код и создатель не его"
+    }
+   }
+  ],
+  "checks": [
+   "список проверенных жетонов Tonkeeper (ton-assets): нет",
+   "мастер жетона и админ (Toncenter)",
+   "держатели (Toncenter)",
+   "пулы STON.fi и DeDust (API бирж)",
+   "метки STON.fi и оценка риска DeDust (мнение бирж)"
+  ],
+  "untrusted": {
+   "name": {
+    "text": "Dictator AI",
+    "flags": []
+   },
+   "symbol": {
+    "text": "DAI",
+    "flags": []
+   },
+   "description": {
+    "text": "$DAI is the token of Dictator AI, a trading desk where 6 AI agents scan the TON market 24/7, and every decision is visible live in the Telegram Mini App. ⛏ $DAI Miner: everyone mines $DAI every 4 hours. https://t.me/Dictatoraitradingagent https://dictatorai.online https://t.me/dictatoraitrading http…",
+    "flags": [
+     "truncated",
+     "link"
+    ]
+   }
+  },
+  "errors": [],
+  "roles": {
+   "кошелёк": [
+    "0:35e62616b2942afd63b8695074490158e38951e37f4c00377565fe57738ab54a",
+    "0:17642c2a01d7d339e27c26f4a073c5eedac89df6a90c825023ea24caa5acd1b6",
+    "0:767e30afc8b6da09b16c02dd0353327060fe4388d458960e994c4afdf39a78e3",
+    "0:9a97203f0d4f2ad3eca0b71e5a9021f05882436681f61f0d0a63e974aa7ab93d",
+    "0:3380700cee1cc9df7e8ec1670c63d210d8840b41f8d8fefc5548d5b78bd0983d",
+    "0:adea552d5014a1553f1d600050876d12323cea4accebcab18eb3f02d738d78cc",
+    "0:ba192f82a90631d899eda788e58cc98a1a041b70aa2e8aba0343f60cc266cad3",
+    "0:4c7d5ff5165a8374e29904dfeec0bf444a6ed6e6d70e6302593913fa7ddef13a",
+    "0:2a17d5c1823faabfeb41b418ac2ebea165d2ff70c6a3d25b27878862e101b8dd",
+    "0:02ed2e67a68c7e4d4959ff9ea16d97e8cc0388dd3273179a8cd52cc41b7028a2",
+    "0:34be0c3cd6eb9dfc359ae50dce1ff6736e338a6fdd7f1cc1872eaa8187a67792",
+    "0:c780df98100d3e42e71f0f78462aca1e4324a9a430d1f12ffdec91927595f195",
+    "0:c43c71dd4be84094576ef0e92909c46c9c5b7f9902da60df75c4f5d8d3e1fd51",
+    "0:ac8adb18abaa7fe22a2cb4597316672a1fd206f12f659195e90d2288a184482e",
+    "0:72848ee6f04a957eb100a7e7f37090673a075a56e34ec52674558287ffc1c428",
+    "0:a6d3414676f2d99d076d6b348ab30cd8c8a7e7548957c864878aeaf7ad6037af",
+    "0:7e98c25d773e2455ce0efb19719dbe2225fdfe29b2ca6dbfb770854af3e142e5",
+    "0:bcf0cbd8df72ca1773dbcfeb4a08a8fa1823f2db7236a7b50067a100e43a0ac9"
+   ]
+  }
+ }
+}

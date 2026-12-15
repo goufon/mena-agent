@@ -1,0 +1,170 @@
+{
+ "address": "0:26bb9250d0af40cfaa47da36dd3af05eab51830a208443c1fc9c48d05c20af6d",
+ "result": {
+  "passport": {
+   "address": "0:26bb9250d0af40cfaa47da36dd3af05eab51830a208443c1fc9c48d05c20af6d",
+   "in_tonkeeper_list": false,
+   "creator": "0:2691de0f77fc60516e1bf4c2ebca07f448e7d1d845156bf882b555869d807684",
+   "created": "2026-11-16T13:01:59Z"
+  },
+  "governance": {
+   "mintable": false,
+   "admin": "нет",
+   "admin_address": null,
+   "wallet_code": "общий",
+   "wallet_code_jettons": 81
+  },
+  "supply": {
+   "total": "1000000000",
+   "decimals": 9
+  },
+  "holders": {
+   "count": {
+    "exact": 3,
+    "at_least": 3,
+    "below": null,
+    "approximate": true,
+    "error": null
+   },
+   "top": [
+    {
+     "owner": "0:696cbc711e363f6cba760a8f436bf95a7c6efc38e101b5f968428aba111899c2",
+     "kind": "wallet",
+     "share_percent": "7.38216"
+    },
+    {
+     "owner": "0:670c80dd677561060fdef37a3e766b7c31c100de961e91ecd94b2d94b95cb7ee",
+     "kind": "contract",
+     "share_percent": "7.26472"
+    },
+    {
+     "owner": "0:2c8047d94c752efa8d36cce336eeaade8846e1a6c20e42c479ee9b89d57856b1",
+     "kind": "wallet",
+     "share_percent": "0.0000000000000014"
+    }
+   ]
+  },
+  "markets": {
+   "traded": false,
+   "dexes": [],
+   "errors": []
+  },
+  "price": {
+   "now": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "1h": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "1d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "7d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "30d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   }
+  },
+  "trading": {
+   "day": {
+    "swaps": 0,
+    "at_least": false,
+    "volume_gram": "0",
+    "dexes": []
+   },
+   "week": {
+    "swaps": 0,
+    "at_least": false,
+    "volume_gram": "0",
+    "dexes": []
+   }
+  },
+  "liquidity": [],
+  "curve": {
+   "launchpad": {
+    "name": "topblast",
+    "confirmed": true,
+    "fake": false,
+    "why": "фабрика и код лаунчпада"
+   },
+   "state": {
+    "status": 0,
+    "total_supply": 1000000000000000000,
+    "sold": 146468778063388739,
+    "sale_alloc": 700000000000000000,
+    "dex_alloc": 300000000000000000,
+    "cap_gram": 1500000000000,
+    "init_gram": 50000000000,
+    "collected_gram": 162582486860,
+    "virtual_jetton": 1256410256410256410,
+    "virtual_gram": 1232051282051,
+    "on_dex": false
+   },
+   "facts": {
+    "sold": "146468778.063388739",
+    "sale_alloc": "700000000",
+    "collected_gram": "162.58248686",
+    "cap_gram": "1500",
+    "on_dex": false
+   }
+  },
+  "labels": {
+   "stonfi": {
+    "source": "STON.fi",
+    "listed": false,
+    "tags": [],
+    "risk": [],
+    "error": null
+   },
+   "dedust": {
+    "source": "DeDust",
+    "listed": false,
+    "risk_score": null,
+    "error": null
+   }
+  },
+  "sell_check": null,
+  "signals": [],
+  "checks": [
+   "список проверенных жетонов Tonkeeper (ton-assets): нет",
+   "мастер жетона и админ (Toncenter)",
+   "держатели (Toncenter)",
+   "пулы STON.fi и DeDust (API бирж)",
+   "метки STON.fi и оценка риска DeDust (мнение бирж)"
+  ],
+  "untrusted": {
+   "name": {
+    "text": "Anti-Troll Division",
+    "flags": []
+   },
+   "symbol": {
+    "text": "ATD",
+    "flags": []
+   },
+   "description": {
+    "text": "https://x.com/durov/status/2122313442053017649 | Deployed from topblast.lol",
+    "flags": [
+     "link"
+    ]
+   }
+  },
+  "errors": [],
+  "roles": {
+   "кошелёк": [
+    "0:696cbc711e363f6cba760a8f436bf95a7c6efc38e101b5f968428aba111899c2",
+    "0:2c8047d94c752efa8d36cce336eeaade8846e1a6c20e42c479ee9b89d57856b1"
+   ]
+  }
+ }
+}

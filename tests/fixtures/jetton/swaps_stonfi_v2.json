@@ -1,0 +1,328 @@
+{
+ "_note": "GET /actions?account=<USDT/GRAM pool stonfi_v2>&action_type=jetton_swap&limit=2&sort=desc",
+ "_date": "2026-11-19",
+ "response": {
+  "actions": [
+   {
+    "trace_id": "OENQ0D33tTx8Ig7CIa5xWkdn5ypWmMMQnZUKcvdU4pE=",
+    "action_id": "XPshJuu9XEd6KzZ6KbyHym4M4CkrsKeFRkQh7A6iimM=",
+    "start_lt": "117747325000005",
+    "end_lt": "117747325000021",
+    "start_utime": 1795113724,
+    "end_utime": 1795113724,
+    "trace_end_lt": "117747325000023",
+    "trace_end_utime": 1795113724,
+    "trace_mc_seqno_end": 106495370,
+    "transactions": [
+     "Ed8JBAjA3XeBXdV66q//LVhVLHPK4s9b0SGFvAWgqxw=",
+     "ijKnPWphMvtwZLCH5EjcdcBm6++sY65yL28rISobPTk=",
+     "DGa9TWTIQEW1kUOlV938KdNyHDlJ53OdpXP/4cUg3vY=",
+     "d+AdCagUZYUc8u+zds2PteWMZf3Mi1nyDlteCWlchdM=",
+     "522e/1i0UcWW6oD8mwUp/RiJeojDoUy6ZA0r2daojxs=",
+     "mT98/F3X9k8fylRI7Zqijxj2+q1ZGoMCa3V1yxRTfco=",
+     "UFZmUyRrz3lcNGWoizunQz7s2YnywlHc5tATP3RPTME=",
+     "OENQ0D33tTx8Ig7CIa5xWkdn5ypWmMMQnZUKcvdU4pE="
+    ],
+    "success": true,
+    "type": "jetton_swap",
+    "details": {
+     "dex": "stonfi_v2",
+     "sender": "0:68B3BF9D56F2FC8E8CA81A938275CCCB529CFC0D3482AC92B2D16555870B11CA",
+     "asset_in": null,
+     "asset_out": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+     "dex_incoming_transfer": {
+      "asset": null,
+      "source": "0:68B3BF9D56F2FC8E8CA81A938275CCCB529CFC0D3482AC92B2D16555870B11CA",
+      "destination": "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1",
+      "source_jetton_wallet": null,
+      "destination_jetton_wallet": "0:9220C181A6CFEACD11B7B8F62138DF1BB9CC82B6ED2661D2F5FAEE204B3EFB20",
+      "amount": "400621416693"
+     },
+     "dex_outgoing_transfer": {
+      "asset": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+      "source": "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1",
+      "destination": "0:68B3BF9D56F2FC8E8CA81A938275CCCB529CFC0D3482AC92B2D16555870B11CA",
+      "source_jetton_wallet": "0:922D627D7D8EDBD00E4E23BDB0C54A76EE5E1F46573A1AF4417857FA3E23E91F",
+      "destination_jetton_wallet": "0:0994EB5DCF344EE653721716C7FB5C43CBD614CFBC015873B3727A4B2A4AAF50",
+      "amount": "411227999"
+     },
+     "peer_swaps": []
+    },
+    "trace_external_hash": "vp4oLLI4H7hgKwDcImm/wRhRfWnp2MKogierqUygEVU=",
+    "trace_external_hash_norm": "hZP6riRcTlPIa0FFnFYqegcCx1OSYc1OFyW2NjYybz8=",
+    "finality": "finalized"
+   },
+   {
+    "trace_id": "cc4wztVmgSYqqLB9ZXf/dE82oXogfFHR0xfG3NSe/Xk=",
+    "action_id": "VGJLhZlbP/zBIcYyJiXYB2foLmruF9VRAjyiIjUAR+0=",
+    "start_lt": "117747308000002",
+    "end_lt": "117747308000021",
+    "start_utime": 1795113717,
+    "end_utime": 1795113717,
+    "trace_end_lt": "117747308000021",
+    "trace_end_utime": 1795113717,
+    "trace_mc_seqno_end": 106495353,
+    "transactions": [
+     "b4GlcoRUw/dMzynyL0V1uqBjpmiFZ789zgXZif1O6EY=",
+     "bphHKKMxzVF3BXjxuQGU8bfiu3fXZiUi1SmDw7kVTM8=",
+     "gfGoNFX1ogANshW1oCg/2hRfr6xr+j9lU1FBq4Qn1+w=",
+     "w4QKmYOFWKYGoa0MWMYkSui84uMKIV7kGlhZpQ9HL6k=",
+     "JwP0kcEEJwqGKuWwSJ+Q9d742G8gQOFs2RzTvoxTePQ=",
+     "8kMyq6q9Nn/0aQSWGBNdWJUbB92RqOsClyr28p10utA=",
+     "DZHhbWAUR+ENZeSPuMZ+MuAEPN9nG8BtX/aIA1q8/FE=",
+     "cc4wztVmgSYqqLB9ZXf/dE82oXogfFHR0xfG3NSe/Xk=",
+     "spL16DZmkZwCLx4gHYk00ccHixi55Su9V2+cHAQ8q6c=",
+     "YnpdqEDQbYUuFzbHF96ePm7v7R6hu+LOymALBFpx8uQ=",
+     "M8PA5NYfwTNFCqyQ5PAkRrFAba18DtEdHfixSQZLsik="
+    ],
+    "success": true,
+    "type": "jetton_swap",
+    "details": {
+     "dex": "stonfi_v2",
+     "sender": "0:37A012F63079CF8A72922DA4B9592CFA8345B68AB7DBCBC67164EC8098A931A6",
+     "asset_in": "0:5A4A6D644E691EED20F940D9531A2D6A3CCF3FE657C484D8E4EDA079849EB0F7",
+     "asset_out": null,
+     "dex_incoming_transfer": {
+      "asset": "0:5A4A6D644E691EED20F940D9531A2D6A3CCF3FE657C484D8E4EDA079849EB0F7",
+      "source": "0:37A012F63079CF8A72922DA4B9592CFA8345B68AB7DBCBC67164EC8098A931A6",
+      "destination": "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1",
+      "source_jetton_wallet": "0:1CCFDEEFACE391FF8B4A42B0C61B962BAC2E6D822264CF159F02E098FE2355C8",
+      "destination_jetton_wallet": "0:AA2E88F8625348E983F7CA27D75002D347D0C24EBB5CE82F2EBAF7C815406738",
+      "amount": "7091080000000"
+     },
+     "dex_outgoing_transfer": {
+      "asset": null,
+      "source": "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1",
+      "destination": "0:37A012F63079CF8A72922DA4B9592CFA8345B68AB7DBCBC67164EC8098A931A6",
+      "source_jetton_wallet": null,
+      "destination_jetton_wallet": null,
+      "amount": "6762639296"
+     },
+     "peer_swaps": [
+      {
+       "asset_in": "0:5A4A6D644E691EED20F940D9531A2D6A3CCF3FE657C484D8E4EDA079849EB0F7",
+       "amount_in": "7091080000000",
+       "asset_out": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+       "amount_out": "7041144"
+      },
+      {
+       "asset_in": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+       "amount_in": "7041144",
+       "asset_out": null,
+       "amount_out": "6762639296"
+      }
+     ]
+    },
+    "trace_external_hash": "tGPHb34W7HvqCSfoJ+JaqxzkdzufZFwunCW+p0s+dOo=",
+    "finality": "finalized"
+   }
+  ],
+  "address_book": {
+   "0:0994EB5DCF344EE653721716C7FB5C43CBD614CFBC015873B3727A4B2A4AAF50": {
+    "user_friendly": "EQAJlOtdzzRO5lNyFxbH-1xDy9YUz7wBWHOzcnpLKkqvUGLf",
+    "domain": null,
+    "interfaces": [
+     "jetton_wallet_governed"
+    ]
+   },
+   "0:1CCFDEEFACE391FF8B4A42B0C61B962BAC2E6D822264CF159F02E098FE2355C8": {
+    "user_friendly": "EQAcz97vrOOR_4tKQrDGG5YrrC5tgiJkzxWfAuCY_iNVyPo4",
+    "domain": null,
+    "interfaces": [
+     "jetton_wallet_v1"
+    ]
+   },
+   "0:37A012F63079CF8A72922DA4B9592CFA8345B68AB7DBCBC67164EC8098A931A6": {
+    "user_friendly": "UQA3oBL2MHnPinKSLaS5WSz6g0W2irfby8ZxZOyAmKkxplw2",
+    "domain": null,
+    "interfaces": [
+     "wallet_v4r2"
+    ]
+   },
+   "0:5A4A6D644E691EED20F940D9531A2D6A3CCF3FE657C484D8E4EDA079849EB0F7": {
+    "user_friendly": "EQBaSm1kTmke7SD5QNlTGi1qPM8_5lfEhNjk7aB5hJ6w9z0v",
+    "domain": null,
+    "interfaces": [
+     "jetton_master"
+    ]
+   },
+   "0:68B3BF9D56F2FC8E8CA81A938275CCCB529CFC0D3482AC92B2D16555870B11CA": {
+    "user_friendly": "UQBos7-dVvL8joyoGpOCdczLUpz8DTSCrJKy0WVVhwsRyoFf",
+    "domain": null,
+    "interfaces": [
+     "wallet_v5r1"
+    ]
+   },
+   "0:9220C181A6CFEACD11B7B8F62138DF1BB9CC82B6ED2661D2F5FAEE204B3EFB20": {
+    "user_friendly": "EQCSIMGBps_qzRG3uPYhON8bucyCtu0mYdL1-u4gSz77IBa3",
+    "domain": null,
+    "interfaces": []
+   },
+   "0:922D627D7D8EDBD00E4E23BDB0C54A76EE5E1F46573A1AF4417857FA3E23E91F": {
+    "user_friendly": "EQCSLWJ9fY7b0A5OI72wxUp27l4fRlc6GvRBeFf6PiPpH4p3",
+    "domain": null,
+    "interfaces": [
+     "jetton_wallet_governed"
+    ]
+   },
+   "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1": {
+    "user_friendly": "EQCS4UEa5UaJLzOyyKieqQOQ2P9M-7kXpkO5HnP3Bv250cN3",
+    "domain": null,
+    "interfaces": []
+   },
+   "0:AA2E88F8625348E983F7CA27D75002D347D0C24EBB5CE82F2EBAF7C815406738": {
+    "user_friendly": "EQCqLoj4YlNI6YP3yifXUALTR9DCTrtc6C8uuvfIFUBnOM-z",
+    "domain": null,
+    "interfaces": [
+     "jetton_wallet_v1"
+    ]
+   },
+   "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE": {
+    "user_friendly": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "domain": null,
+    "interfaces": [
+     "jetton_master"
+    ]
+   }
+  },
+  "metadata": {
+   "0:0994EB5DCF344EE653721716C7FB5C43CBD614CFBC015873B3727A4B2A4AAF50": {
+    "is_indexed": true,
+    "token_info": [
+     {
+      "valid": true,
+      "type": "jetton_wallets",
+      "extra": {
+       "balance": "0",
+       "jetton": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+       "owner": "0:68B3BF9D56F2FC8E8CA81A938275CCCB529CFC0D3482AC92B2D16555870B11CA"
+      }
+     }
+    ]
+   },
+   "0:1CCFDEEFACE391FF8B4A42B0C61B962BAC2E6D822264CF159F02E098FE2355C8": {
+    "is_indexed": true,
+    "token_info": [
+     {
+      "valid": true,
+      "type": "jetton_wallets",
+      "extra": {
+       "balance": "0",
+       "jetton": "0:5A4A6D644E691EED20F940D9531A2D6A3CCF3FE657C484D8E4EDA079849EB0F7",
+       "owner": "0:37A012F63079CF8A72922DA4B9592CFA8345B68AB7DBCBC67164EC8098A931A6"
+      }
+     }
+    ]
+   },
+   "0:5A4A6D644E691EED20F940D9531A2D6A3CCF3FE657C484D8E4EDA079849EB0F7": {
+    "is_indexed": true,
+    "token_info": [
+     {
+      "valid": true,
+      "type": "jetton_masters",
+      "name": "GoMine",
+      "symbol": "GOMINE",
+      "description": "Mine rewards by completing quests inside Telegram. No airdrop waitlist. Earn today, withdraw from $1.",
+      "image": "https://gomine.social/gomine-icon-512-v2.png",
+      "is_nsfw": false,
+      "is_scam": false,
+      "extra": {
+       "_image_big": "https://proxy.toncenter.com/wug3ehiY6lwpHfMB52-ndLpk0b6hmhmxSEA9bqhh49A/pr:big/bG9jYWw6Ly8vYmQvN2YvYmQ3ZmRkM2ZiM2Y0Y2NlZGI0MTg3Y2RlNzVlYTQ4YTBlZDBmOWMyYWZlNGUzZDI5YmRmMDI5N2I3NjU1M2VkNw",
+       "_image_medium": "https://proxy.toncenter.com/GJFLMpQm7lQdovVrfNJzVPZyb4s70-wrOPSWrdfo84g/pr:medium/bG9jYWw6Ly8vYmQvN2YvYmQ3ZmRkM2ZiM2Y0Y2NlZGI0MTg3Y2RlNzVlYTQ4YTBlZDBmOWMyYWZlNGUzZDI5YmRmMDI5N2I3NjU1M2VkNw",
+       "_image_small": "https://proxy.toncenter.com/gpvYw5N-IshntEXz8kJUuBney6uUrt0_yszzClyf6gg/pr:small/bG9jYWw6Ly8vYmQvN2YvYmQ3ZmRkM2ZiM2Y0Y2NlZGI0MTg3Y2RlNzVlYTQ4YTBlZDBmOWMyYWZlNGUzZDI5YmRmMDI5N2I3NjU1M2VkNw",
+       "decimals": "9",
+       "uri": "https://gomine.social/jetton.json"
+      }
+     }
+    ]
+   },
+   "0:671963027F7F85659AB55B821671688601CDCF1EE674FC7FBBB1A776A18D34A3": {
+    "is_indexed": true,
+    "token_info": [
+     {
+      "valid": true,
+      "type": "jetton_masters",
+      "name": "Proxy GRAM",
+      "symbol": "pGRAM",
+      "description": "Proxy contract v2 for GRAM",
+      "image": "https://static.ston.fi/logo/gram_symbol.png",
+      "is_nsfw": false,
+      "is_scam": false,
+      "extra": {
+       "_image_big": "https://proxy.toncenter.com/uwB047NhKBILsLJClkX_vIlYZ3xLATNgmGtcmfDdG-g/pr:big/bG9jYWw6Ly8vYWEvZmIvYWFmYmVlYjk1NmE0OTk2OWU2NzRlZTlkM2FmZmNmNzMxOTI2ODZkOTkzMjcyMzliOTg0ZTNmNTc0OGQyZjBjNQ",
+       "_image_medium": "https://proxy.toncenter.com/clyb_UMARdAqG6QuM9eo5a_BdA-C3OXUlS3D4p_Mhfo/pr:medium/bG9jYWw6Ly8vYWEvZmIvYWFmYmVlYjk1NmE0OTk2OWU2NzRlZTlkM2FmZmNmNzMxOTI2ODZkOTkzMjcyMzliOTg0ZTNmNTc0OGQyZjBjNQ",
+       "_image_small": "https://proxy.toncenter.com/djVLIhuVCcntCeSfjcrKqc69KjL4bGn1wzIpPaDoH2U/pr:small/bG9jYWw6Ly8vYWEvZmIvYWFmYmVlYjk1NmE0OTk2OWU2NzRlZTlkM2FmZmNmNzMxOTI2ODZkOTkzMjcyMzliOTg0ZTNmNTc0OGQyZjBjNQ",
+       "decimals": "9",
+       "uri": "https://static.ston.fi/jetton/ton-proxy-v2.json"
+      }
+     }
+    ]
+   },
+   "0:9220C181A6CFEACD11B7B8F62138DF1BB9CC82B6ED2661D2F5FAEE204B3EFB20": {
+    "is_indexed": true,
+    "token_info": [
+     {
+      "valid": true,
+      "type": "jetton_wallets",
+      "extra": {
+       "balance": "2253697178328773",
+       "jetton": "0:671963027F7F85659AB55B821671688601CDCF1EE674FC7FBBB1A776A18D34A3",
+       "owner": "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1"
+      }
+     }
+    ]
+   },
+   "0:922D627D7D8EDBD00E4E23BDB0C54A76EE5E1F46573A1AF4417857FA3E23E91F": {
+    "is_indexed": true,
+    "token_info": [
+     {
+      "valid": true,
+      "type": "jetton_wallets",
+      "extra": {
+       "balance": "2346285407396",
+       "jetton": "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",
+       "owner": "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1"
+      }
+     }
+    ]
+   },
+   "0:AA2E88F8625348E983F7CA27D75002D347D0C24EBB5CE82F2EBAF7C815406738": {
+    "is_indexed": true,
+    "token_info": [
+     {
+      "valid": true,
+      "type": "jetton_wallets",
+      "extra": {
+       "balance": "10231271849119102",
+       "jetton": "0:5A4A6D644E691EED20F940D9531A2D6A3CCF3FE657C484D8E4EDA079849EB0F7",
+       "owner": "0:92E1411AE546892F33B2C8A89EA90390D8FF4CFBB917A643B91E73F706FDB9D1"
+      }
+     }
+    ]
+   },
+   "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE": {
+    "is_indexed": true,
+    "token_info": [
+     {
+      "valid": true,
+      "type": "jetton_masters",
+      "name": "Tether USD",
+      "symbol": "USD₮",
+      "description": "Tether Token for Tether USD",
+      "image": "https://tether.to/images/logoCircle.png",
+      "is_nsfw": false,
+      "is_scam": false,
+      "extra": {
+       "_image_big": "https://proxy.toncenter.com/yz-3m7auC_anGW1Ym_SF2mjKl-o8Dnss1dQVxz4304k/pr:big/bG9jYWw6Ly8vMTEvZjIvMTFmMjE1ZTc0YWQxMGZkYTI5MmVlMGQwMDhlNzhjZGY0MTViYWVlODBhMDg5ZjUxZjdmYWFmZTliZTBmMjI4NA",
+       "_image_medium": "https://proxy.toncenter.com/HIgyb4_W9CJmt5bxYup_WyBY0o6hKyjl0sFwJWH2L5w/pr:medium/bG9jYWw6Ly8vMTEvZjIvMTFmMjE1ZTc0YWQxMGZkYTI5MmVlMGQwMDhlNzhjZGY0MTViYWVlODBhMDg5ZjUxZjdmYWFmZTliZTBmMjI4NA",
+       "_image_small": "https://proxy.toncenter.com/zw1kB_VnqUT_mcakALKtiJ4aCJ9XKhu_WqB7XMGxdD4/pr:small/bG9jYWw6Ly8vMTEvZjIvMTFmMjE1ZTc0YWQxMGZkYTI5MmVlMGQwMDhlNzhjZGY0MTViYWVlODBhMDg5ZjUxZjdmYWFmZTliZTBmMjI4NA",
+       "decimals": "6",
+       "uri": "https://tether.to/usdt-ton.json"
+      }
+     }
+    ]
+   }
+  },
+  "next_cursor": "lsLD0wAAaxcud3MVxCBxzjDO1WaBJiqosH1ld_90TzaheiB8UdHTF8bc1J79edMAAGsXLndzFcQgVGJLhZlbP_zBIcYyJiXYB2foLmruF9VRAjyiIjUAR-0"
+ }
+}

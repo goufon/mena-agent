@@ -1,0 +1,297 @@
+{
+ "source": "NFT history, dataset nft_history_v3 (recorded 2026-11-02), sales only",
+ "sales": {
+  "0:4fd3e88baafc814f6dc0d66c0fab9b2b5d5e7bee2107309825fe87e9d4a875b1": [
+   {
+    "lt": null,
+    "time": "2024-02-12T16:39:35Z",
+    "kind": "sale",
+    "seller": "0:d0a9dc6bb3bfcce8c99dcfb025b36f550784e4f6a62c80a839b81601a202950d",
+    "buyer": "0:364834a76ce0efd3f74b284f83356f60c0f4cc00b30faf405f5233269676547e",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "71394000000",
+      "decimals": 9,
+      "value": "71.394",
+      "exact": false
+     }
+    ],
+    "trace_id": "d2bkIVszrxoft4Of5kLiVGV3YRP7pSrT6XRuujL/GHs="
+   },
+   {
+    "lt": null,
+    "time": "2024-09-17T06:37:23Z",
+    "kind": "sale",
+    "seller": "0:11145eead67575dc4e7743a48f30fbb955a436ed86147cb8dd602258942db7d5",
+    "buyer": "0:c21826da28840bfafcaa081e7f267a739abe056842dd8c759c13cacf64de388d",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "60000000000",
+      "decimals": 9,
+      "value": "60",
+      "exact": true
+     }
+    ],
+    "trace_id": "QFw9JnsvOVkdaPzS4Ixn48tHnMJC9SvUEO1m0TfbBtU="
+   },
+   {
+    "lt": null,
+    "time": "2024-09-17T06:40:17Z",
+    "kind": "sale",
+    "seller": "0:c21826da28840bfafcaa081e7f267a739abe056842dd8c759c13cacf64de388d",
+    "buyer": "0:c625aa8f4b770b23fb781f0b7f79a27dd4b6d51e659e73175e4a73fd575bf11c",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "60000000000",
+      "decimals": 9,
+      "value": "60",
+      "exact": true
+     }
+    ],
+    "trace_id": "zfUkMiSLf77NFj4qEt2BwZerdd+H9hrHFzfBQCx5mTQ="
+   },
+   {
+    "lt": null,
+    "time": "2024-09-17T06:46:56Z",
+    "kind": "sale",
+    "seller": "0:c625aa8f4b770b23fb781f0b7f79a27dd4b6d51e659e73175e4a73fd575bf11c",
+    "buyer": "0:e2d68c2bca074b2b6ebc16717d2ff05b7bc1a99b0dbc481dd2fd6c91fa42a34b",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "60000000000",
+      "decimals": 9,
+      "value": "60",
+      "exact": true
+     }
+    ],
+    "trace_id": "MlhGmmS8ZBdezMLTkJjGQIJ1ECi93m+XyXCLd2tuEvM="
+   },
+   {
+    "lt": null,
+    "time": "2024-09-17T06:51:27Z",
+    "kind": "sale",
+    "seller": "0:e2d68c2bca074b2b6ebc16717d2ff05b7bc1a99b0dbc481dd2fd6c91fa42a34b",
+    "buyer": "0:31f7d3ccdd3a2b95627daf61cf6559b6152d883d0a14e8565c49796aa0c8ec38",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "60000000000",
+      "decimals": 9,
+      "value": "60",
+      "exact": true
+     }
+    ],
+    "trace_id": "6/H11HuhUzD9R3lzD/ASkq72vI8dXd6LGgoZazrBEWs="
+   },
+   {
+    "lt": null,
+    "time": "2024-09-17T06:59:16Z",
+    "kind": "sale",
+    "seller": "0:31f7d3ccdd3a2b95627daf61cf6559b6152d883d0a14e8565c49796aa0c8ec38",
+    "buyer": "0:11145eead67575dc4e7743a48f30fbb955a436ed86147cb8dd602258942db7d5",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "60000000000",
+      "decimals": 9,
+      "value": "60",
+      "exact": true
+     }
+    ],
+    "trace_id": "jstgB/XWcC4YZaVNP0ZKhBJ9+A+aAjoJtKW3+FYQA8k="
+   },
+   {
+    "lt": null,
+    "time": "2026-07-26T02:58:17Z",
+    "kind": "sale",
+    "seller": "0:11145eead67575dc4e7743a48f30fbb955a436ed86147cb8dd602258942db7d5",
+    "buyer": "0:c2d03ac30c1174c7e97237b834212bf44992d0a97a76f9c0c5d8dc821e8397cd",
+    "marketplace": "Getgems",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "5000000000",
+      "decimals": 9,
+      "value": "5",
+      "exact": true
+     }
+    ],
+    "trace_id": "shlSTXWH+1bj64sRKAns8IYTjfZDt4s7+QHLRe/2nUE="
+   }
+  ],
+  "0:35dc2a4ed370df785b8f708410a1d59add29cac5d29ad2630b397dfe55f3cad6": [
+   {
+    "lt": null,
+    "time": "2023-10-05T18:33:01Z",
+    "kind": "sale",
+    "seller": "0:15209e9e0b6d2812b2a3ff2ce1ca347bd368f356a456339215a09813e45df3e7",
+    "buyer": "0:77f35518b362481ccac8cfbde4966f25f96fd2c8e1961aff957d781c5fecbb47",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "38000000000",
+      "decimals": 9,
+      "value": "38",
+      "exact": true
+     }
+    ],
+    "trace_id": "7QdhRrQJRElIOOspT+sfCI4vHd+NlHOGVS1eC8SYnh4="
+   },
+   {
+    "lt": null,
+    "time": "2023-10-08T10:46:58Z",
+    "kind": "sale",
+    "seller": "0:77f35518b362481ccac8cfbde4966f25f96fd2c8e1961aff957d781c5fecbb47",
+    "buyer": "0:e4829c8d5a1129076b6b867121b893f5d40a26bf8ae36dff26ac9b27e9bcc5da",
+    "marketplace": "Getgems",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "33000000000",
+      "decimals": 9,
+      "value": "33",
+      "exact": true
+     }
+    ],
+    "trace_id": "/4a8x/spDizc4L/mtyH1/u/zKkQN0D8qxCocCXdbvlM="
+   },
+   {
+    "lt": null,
+    "time": "2023-10-10T06:03:45Z",
+    "kind": "sale",
+    "seller": "0:e4829c8d5a1129076b6b867121b893f5d40a26bf8ae36dff26ac9b27e9bcc5da",
+    "buyer": "0:da31795daeca71abd32bc5676dd863f0d1581606db6d3e858eba35a80969c157",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "36666000000",
+      "decimals": 9,
+      "value": "36.666",
+      "exact": true
+     }
+    ],
+    "trace_id": "rqtiXaCBxARx5ny0I3TuPlI/8nohrf/hN/4XMSRCDno="
+   },
+   {
+    "lt": null,
+    "time": "2023-10-11T12:53:57Z",
+    "kind": "sale",
+    "seller": "0:da31795daeca71abd32bc5676dd863f0d1581606db6d3e858eba35a80969c157",
+    "buyer": "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "32990000000",
+      "decimals": 9,
+      "value": "32.99",
+      "exact": true
+     }
+    ],
+    "trace_id": "UbLIQmFP2wR5shfEY3o12Hjiy3GsrP3HrbRPJBhW2D8="
+   },
+   {
+    "lt": null,
+    "time": "2023-10-18T16:10:36Z",
+    "kind": "sale",
+    "seller": "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "buyer": "0:1476ef048c05af3f6d469761917973d05511efdcc973913c10072e7d4d3ac064",
+    "marketplace": "не определена",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "37000000000",
+      "decimals": 9,
+      "value": "37",
+      "exact": true
+     }
+    ],
+    "trace_id": "44NdzUooJk9xLrEaAzYhZ7puvRbUlKZ5u4LTx4e7dFw="
+   },
+   {
+    "lt": null,
+    "time": "2025-12-31T15:14:21Z",
+    "kind": "sale",
+    "seller": "0:3cd21d4981a07b2b3c1f180e285e3ec9b1d4d21c666f31fcfd7f73790d233076",
+    "buyer": "0:acf0f79a3cff3bf854777a4f6f383a41f3c0c41d2b67b5e49822b51a37f9e4ec",
+    "marketplace": "Getgems",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "5749000000",
+      "decimals": 9,
+      "value": "5.749",
+      "exact": true
+     }
+    ],
+    "trace_id": "N33wIG5LGwqZgSuEwX3hLG/U0Jpf/ADA8v+OWTmFrIs="
+   },
+   {
+    "lt": null,
+    "time": "2026-09-17T13:31:14Z",
+    "kind": "sale",
+    "seller": "0:c01c53cd4d003b527da622a2d88b8e427441a3350b958a50b9957876b8046b8f",
+    "buyer": "0:6fa2b95e27a739993aa542e8016a50c1056cb0519cc94555f03d05a6b345c9cf",
+    "marketplace": "Getgems",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "2500000000",
+      "decimals": 9,
+      "value": "2.5",
+      "exact": true
+     }
+    ],
+    "trace_id": "/1Ub2Fxr9Ymp4/8O7pPA7p+nFL2Fs+BJFBcgnZgmhZU="
+   },
+   {
+    "lt": null,
+    "time": "2026-09-23T18:10:31Z",
+    "kind": "sale",
+    "seller": "0:ce913ca12d864f04fcd05bf6dcbe3445cad45d2949fb8af6bfa83a25928be981",
+    "buyer": "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "marketplace": "Getgems",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "2900000000",
+      "decimals": 9,
+      "value": "2.9",
+      "exact": true
+     }
+    ],
+    "trace_id": "z3EV03Yr8Nb+YZAFZK4+IOaXFmUIML54zHvvV6vQbis="
+   },
+   {
+    "lt": null,
+    "time": "2026-10-17T09:29:51Z",
+    "kind": "sale",
+    "seller": "0:05600397a5606491fc8c46c90734639c318d0c2eaa770a60807a26291a2a9ead",
+    "buyer": "0:03dd43a27a0417197a65ac9ef26ab4b0c4a3c521f6c0a50d9c96ba924e3a5bac",
+    "marketplace": "Getgems",
+    "payment": [
+     {
+      "currency": "GRAM",
+      "minimal_units": "3500000000",
+      "decimals": 9,
+      "value": "3.5",
+      "exact": true
+     }
+    ],
+    "trace_id": "XpTkzmCYPpLT0LirExdoN8oym7Zv9if9w9xYnQ0d5W0="
+   }
+  ]
+ }
+}

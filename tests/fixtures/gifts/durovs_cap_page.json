@@ -1,0 +1,1202 @@
+{
+ "collection": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+ "nft_items": [
+  {
+   "address": "0:CC465F2D754CCFE33F33DA803F511C326803044C38BDDFEA7A3B6B5283D2ADA2",
+   "init": true,
+   "index": "1553309084207793876258266030220155456454614317860885035832345166938915550548",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:8E1E2DF581631E940DB2028B2633E5EF78AA54356FFF1568BBB12B452E4C7127",
+   "last_transaction_lt": "61250522000008",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "32WippWinvI/JjMN1dNSgxd29OnH49bVX7FAeDpQvt0=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": true,
+   "sale_contract_address": "0:8E1E2DF581631E940DB2028B2633E5EF78AA54356FFF1568BBB12B452E4C7127",
+   "real_owner": "0:781495795F6A541B83DA4DB99A0E054E8924D8F52F95F91E20CA5710F9ECB759"
+  },
+  {
+   "address": "0:14568F06CE94381386F45290D83FC42CB4348A49302C3F82B056E2434BCF51B2",
+   "init": true,
+   "index": "1902670246897058639006257826458267775405222333652647523616998849067829183687",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:352990514A64ECAF857EE63E4945F8BBC0CDC26FA944F768DAC278FB09F812F8",
+   "last_transaction_lt": "65335710000008",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "Doh5i3eykn2QcaVxHLOLWw7vjq2HIZoGdxyuZWH4eIs=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": true,
+   "sale_contract_address": "0:352990514A64ECAF857EE63E4945F8BBC0CDC26FA944F768DAC278FB09F812F8",
+   "real_owner": "0:52F88FF9100374B629D27699940251E9F1C207C43ACF6CEBE6CEDF2CBC17F5D1"
+  },
+  {
+   "address": "0:043BE1F22F776550F53ADD114B6EE67433ED642BB9F32A47840315E9FC2CB67C",
+   "init": true,
+   "index": "1932464312909718105850411941858148538479275942595225575698950044697808984870",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:9CDDF899844DE6642982EB29B9DF35B544424B779C8A38CDF31C7C12DD21EDDC",
+   "last_transaction_lt": "58402018000001",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "Gln3XN7NqGl4PgThEmrR+TjJWyvo6a+Smm+FBhgrYgE=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": true,
+   "sale_contract_address": "0:9CDDF899844DE6642982EB29B9DF35B544424B779C8A38CDF31C7C12DD21EDDC",
+   "real_owner": "0:91D809372A6A92B3801D43DE9472B21A37040AAAF5C3DD59111DB367CE4B9138"
+  },
+  {
+   "address": "0:205DDDB639E649F100418B2B08443AB426923F28387D805177FC5F38E92E5CA2",
+   "init": true,
+   "index": "2565781877725570945951743410535209596424542799014517791700428448753963623264",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:F7960B2C86C44C9D2B5D371EE968AC934711D8C9FF4388DAD9355C7AAB0E6FE1",
+   "last_transaction_lt": "66369915000004",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "dsbruNtK38VzQYD5H3uNn7o/7OrM1r+uyTmaxkFBH5U=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": true,
+   "real_owner": "0:F7960B2C86C44C9D2B5D371EE968AC934711D8C9FF4388DAD9355C7AAB0E6FE1"
+  },
+  {
+   "address": "0:2E731F68101821990EF826C4ADC3C07826708854201354645ED6BEDA35E0CE0C",
+   "init": true,
+   "index": "2630204237801749459551211853103122960736465170756507093061031721823445399666",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:FDEE3B991AF4B8F4F72C8FA67C22FB26421B15AF016DC9CE001098EBB24698AB",
+   "last_transaction_lt": "116140093000014",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "fdwpmKUFylfbpET8bwNRrhFi9TaKCRx7thBk+Hjoq88=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": true,
+   "real_owner": "0:FDEE3B991AF4B8F4F72C8FA67C22FB26421B15AF016DC9CE001098EBB24698AB"
+  },
+  {
+   "address": "0:59245C34DAF755DF3E902038C716D1E890715740743BAD7CA1BB358A752FE1A0",
+   "init": true,
+   "index": "56618687509640337115963145734409516435446932471358078854998922117158777925",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:D130801AA121637367A6F0C4C319584681ACA6AF15D46813C7C269370F3848E7",
+   "last_transaction_lt": "116877938000008",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "/dYfe4ZYBEtX2Kvwu5bKi6bFtuuHLX9Dq0FqDWK/RnA=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:D130801AA121637367A6F0C4C319584681ACA6AF15D46813C7C269370F3848E7"
+  },
+  {
+   "address": "0:2C70F0F8404E06B05010183E0B58BBD3628989A2D979B0391F6C07415A08D5B2",
+   "init": true,
+   "index": "161345604859073497105667386866948429690859922821569252635883821320839022208",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:505E5C5D9823B1B92AF3A99028A38EE99F50706D34D68C18D7DD6E0C0E1498E2",
+   "last_transaction_lt": "55092234000001",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "LfQ3ASgI+SWGqS1QX/fZbRAKdjEUS/ASsxYtgWfc67A=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:505E5C5D9823B1B92AF3A99028A38EE99F50706D34D68C18D7DD6E0C0E1498E2"
+  },
+  {
+   "address": "0:3AF7685BDC4AFE6BC4DDF7ECCA658232801F5D3DB5099F804DAFAB8BEB53F8F2",
+   "init": true,
+   "index": "179441556726416113216474031555487135468698815187442261367940105966954354381",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:5E32C62A64ABD0DDD073F7E4996E4B627A1263C398872297FCC4826F64192002",
+   "last_transaction_lt": "116168440000034",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "n+0qgJAiNF4bLod7deMYbbJBfzizx4XDjj/4gjHDQKA=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:5E32C62A64ABD0DDD073F7E4996E4B627A1263C398872297FCC4826F64192002"
+  },
+  {
+   "address": "0:F8B93BF94BFA1C75F0127E8733853314CB24EABD0D5FED42175C96023E89C98C",
+   "init": true,
+   "index": "187030236175470249897670901505008116831394505172905423186188187177825504323",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07",
+   "last_transaction_lt": "55090045000001",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "+wAGGiOUu+vrUATufCms6HqBFqvokq62uPfqS0vD9+I=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07"
+  },
+  {
+   "address": "0:860A86E2C0A395C9221FC53CB86070F301FA665A5637A59CFA2F2F1025B0D62E",
+   "init": true,
+   "index": "188120681325085260685677156207677426648258458228035293457936742344624749067",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07",
+   "last_transaction_lt": "53513865000001",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "PXXdyDOE6Goz4oA99ciJs4McJOH/jQsGokA8V4PuQ38=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07"
+  },
+  {
+   "address": "0:0FB50CE56975530A30A9E111208AFA200DC359A329A4A491DAB92E4E3D9CC218",
+   "init": true,
+   "index": "300715282384323093234619472040303857347165878434114846898032482389259819669",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:D43C2162E94C5A464B3BA436FE47657151F0A37033F1632005E1E762B9631E96",
+   "last_transaction_lt": "114020347000041",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "HO8CAbjyjJe80su4cZXs0a2mDMO+ZQMhsbPCS9EwmwA=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:D43C2162E94C5A464B3BA436FE47657151F0A37033F1632005E1E762B9631E96"
+  },
+  {
+   "address": "0:76200AF12B20E484BC44D234C705487A1D018B8F4FDC574D4584C81194A97070",
+   "init": true,
+   "index": "314143143688682795301631386777055421060723595575093723421517830843105236380",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07",
+   "last_transaction_lt": "61484450000003",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "90hfXDEDbxu7Q+O8xI3x18Eot400n1Y5PD2EyhYBfkY=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07"
+  },
+  {
+   "address": "0:6AFBBE1CE3AC6571DF570292EB52576D53C6B6FF786A36E81DDDFF15CBAA6D10",
+   "init": true,
+   "index": "386627790678382077063915218982817832748021842924496021015467570898609000067",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07",
+   "last_transaction_lt": "108447311000003",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "v7xzDzkEod1bkNPKbtGV+C7oRGc831Wh4t+temAEB00=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07"
+  },
+  {
+   "address": "0:A92587069D432D2DB956362117B47D440AA58F9F7A939BCF5FA95A7A4459C124",
+   "init": true,
+   "index": "451745920518095792615561376627582325106601840822542102547386535390432286246",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:7CDFE34FB1E7B4DEDB01324A2947780A292852AA59183AFF427529AC9C434999",
+   "last_transaction_lt": "116046303000004",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "nSc5OLDNwcWYRksv/gLTzrxyI59AOoGBB/1cBo41J1k=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:7CDFE34FB1E7B4DEDB01324A2947780A292852AA59183AFF427529AC9C434999"
+  },
+  {
+   "address": "0:3D6F30DE4DDD72FFA706BF533CEA759D64ABA173F81017FC471D91A000686E6A",
+   "init": true,
+   "index": "469889206376271946058615889503111635508681374354249725456111580508660991907",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:0BB399B99A3DA3E48AA5C649CD47316B001FD55FC5890E0AE49CEBB43A067784",
+   "last_transaction_lt": "116552738000003",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "meba+4BJSlPLjFe2iWKqorD50L9CECg+WqH6oD9AME4=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:0BB399B99A3DA3E48AA5C649CD47316B001FD55FC5890E0AE49CEBB43A067784"
+  },
+  {
+   "address": "0:BC9A8A5BA6F04AD0CEAB255C7BEED5E9EF77244C2EB0B098FC636E0160C1BF2E",
+   "init": true,
+   "index": "508752372559031755170143759041153796533138733885873168570713482795845513639",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07",
+   "last_transaction_lt": "61161684000003",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "GutvRDqZFSB+eGa6chEmgVqEZmsHomh1bgNXFR4V/qk=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07"
+  },
+  {
+   "address": "0:B816DB986CCBE2C59096FA8CA70445441AF4BD9593D35D1F9F5E630FE7E50B7E",
+   "init": true,
+   "index": "531672334700286987030346160043550147377154608282861579355953840177650489298",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07",
+   "last_transaction_lt": "61309507000003",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "L2/aN2Cvfa1KkEUuUNqza8Bg8eTo9zGZLemxlFc8drs=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07"
+  },
+  {
+   "address": "0:37338BB5D909E766D4E24B5C5BC3BAF1B6674D038F0A3E150B052E3F266517B8",
+   "init": true,
+   "index": "548146420028756043296103935499072187339237388770918673822933687568970193643",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07",
+   "last_transaction_lt": "103216898000009",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "Be+8AnqzW/gEd2WdQ1tKUBm7EG37BLYJIO1rEqRCU08=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:158136239ADB15DD59DF90C641F9EFD312CFEB8664F218F4C3E5FCE9D95E6C07"
+  },
+  {
+   "address": "0:D96C9C071779EACBED4DB76F656A4741C527FF1BD48102E4B624A21DDE870AEA",
+   "init": true,
+   "index": "561403944817061643504609175234874287246494642102994157169237384658365460283",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:A41FA6428A750E2D30F9EA8951877A5B21E830E51069105CB688C4951E3D2729",
+   "last_transaction_lt": "62458275000016",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "vBoiCmTVIKmcuGb3HLNcgXpstxUZzzq3VbJVXFeoI3g=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:A41FA6428A750E2D30F9EA8951877A5B21E830E51069105CB688C4951E3D2729"
+  },
+  {
+   "address": "0:BFCE5AA7ADF82DE9B1DAEAFCA0C5816846601275B42A7DF07513A439C850907E",
+   "init": true,
+   "index": "617912997852809860516542112225164410122580234406869381548686313005071679911",
+   "collection_address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+   "owner_address": "0:1F207358993CEECD6F87A95118AB62650F8D9BD62E3181E0A49C06CCF4160FDE",
+   "last_transaction_lt": "65942129000003",
+   "code_hash": "MNzX1bb89ZaMJ5Hh4xrXMvJnLymG4daXDrA8yiLSMlE=",
+   "data_hash": "wQGUOyJSHLf3tzTI1svPjcbX/WpBtI1Fk4WQNClBsXs=",
+   "collection": {
+    "address": "0:FD8A466AEB13E02A3CE67411B41B44BCD11BD42636F0807ACF6570CA73FC2C13",
+    "owner_address": null,
+    "last_transaction_lt": "116883062000005",
+    "next_item_index": "-1",
+    "collection_content": {
+     "uri": "https://nft.fragment.com/collection/durovscap.json"
+    },
+    "data_hash": "7SuJbmsezDcstrV7pte3dEvXHIXLTJYU1P4brlWmzWI=",
+    "code_hash": "iEEMIg+CIYFmgmnOg+ucwNOznCGZnItV3gM2CiDnwoI="
+   },
+   "on_sale": false,
+   "real_owner": "0:1F207358993CEECD6F87A95118AB62650F8D9BD62E3181E0A49C06CCF4160FDE"
+  }
+ ],
+ "metadata": {
+  "0:CC465F2D754CCFE33F33DA803F511C326803044C38BDDFEA7A3B6B5283D2ADA2": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #2639",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-2639.webp",
+     "nft_index": "1553309084207793876258266030220155456454614317860885035832345166938915550548",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/JEZ-gSMmL8NMorvJBwABZpDS7WMVU8r1iJ5MxGKXPlM/pr:big/bG9jYWw6Ly8vODAvYTcvODBhN2NmNWY0ZDk4OGNkZDFmYjljMDBhNGQyMTI1NWU5M2Q5ZTdmMzM3MTYyNzVkN2U4Yzc4MjVjMTFkZTIzNg",
+      "_image_medium": "https://proxy.toncenter.com/NRIHNenjjEtiugX4FdUAn7I_J7L8aFJxu3BtaCHbcOo/pr:medium/bG9jYWw6Ly8vODAvYTcvODBhN2NmNWY0ZDk4OGNkZDFmYjljMDBhNGQyMTI1NWU5M2Q5ZTdmMzM3MTYyNzVkN2U4Yzc4MjVjMTFkZTIzNg",
+      "_image_small": "https://proxy.toncenter.com/c3aT-vya_TFnAnM7XN0NI5HH2An7oQ-660l3GcmmEAw/pr:small/bG9jYWw6Ly8vODAvYTcvODBhN2NmNWY0ZDk4OGNkZDFmYjljMDBhNGQyMTI1NWU5M2Q5ZTdmMzM3MTYyNzVkN2U4Yzc4MjVjMTFkZTIzNg",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Aurora"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Lavender"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Crusader"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-2639.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-2639.json"
+     }
+    }
+   ]
+  },
+  "0:14568F06CE94381386F45290D83FC42CB4348A49302C3F82B056E2434BCF51B2": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #4044",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-4044.webp",
+     "nft_index": "1902670246897058639006257826458267775405222333652647523616998849067829183687",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/8V7BWKTj1A0_NtwcHEeD4okAVKrxkt-KjVv1c0jCPfA/pr:big/bG9jYWw6Ly8vNDgvMmYvNDgyZjlmMWQyMDVkYjk3ODYzNTMzOWU1NDY4ZjUxYmFkOGJlMTdhOGZhMDJjMDVmMWJlZWRjNDZlMTVkNDZhMQ",
+      "_image_medium": "https://proxy.toncenter.com/HU6v8xwD_5o_P7EGtaK1ZItQXxQxvmDo7b1vBhMocD0/pr:medium/bG9jYWw6Ly8vNDgvMmYvNDgyZjlmMWQyMDVkYjk3ODYzNTMzOWU1NDY4ZjUxYmFkOGJlMTdhOGZhMDJjMDVmMWJlZWRjNDZlMTVkNDZhMQ",
+      "_image_small": "https://proxy.toncenter.com/DR-PVWsAk_lTx66psr5sjhRPNIaPDyahPkLaDFEoJmQ/pr:small/bG9jYWw6Ly8vNDgvMmYvNDgyZjlmMWQyMDVkYjk3ODYzNTMzOWU1NDY4ZjUxYmFkOGJlMTdhOGZhMDJjMDVmMWJlZWRjNDZlMTVkNDZhMQ",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Voltage"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Battleship Grey"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Fenrir"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-4044.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-4044.json"
+     }
+    }
+   ]
+  },
+  "0:043BE1F22F776550F53ADD114B6EE67433ED642BB9F32A47840315E9FC2CB67C": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #894",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-894.webp",
+     "nft_index": "1932464312909718105850411941858148538479275942595225575698950044697808984870",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/Iwf38AJU_-DUeDuLfYkUE4djmAF-IRTmhx9M1BsLux8/pr:big/bG9jYWw6Ly8vOGUvODMvOGU4MzhjYWRkOTMxMzc2ZmEzZjI5ZjBmMTgxYzIwZWNkNTQ2MDAwYmRhMzdiYjM1NGIxYTdhMGM4MzEyOGUyNw",
+      "_image_medium": "https://proxy.toncenter.com/OURF4rV5XclQE14NZJ6ncoWKIJJtH6d0mJLYdMATMMY/pr:medium/bG9jYWw6Ly8vOGUvODMvOGU4MzhjYWRkOTMxMzc2ZmEzZjI5ZjBmMTgxYzIwZWNkNTQ2MDAwYmRhMzdiYjM1NGIxYTdhMGM4MzEyOGUyNw",
+      "_image_small": "https://proxy.toncenter.com/B6D79tyekzFTsppbEXzJkOP7SDn82mAsZKFKIUvVqqM/pr:small/bG9jYWw6Ly8vOGUvODMvOGU4MzhjYWRkOTMxMzc2ZmEzZjI5ZjBmMTgxYzIwZWNkNTQ2MDAwYmRhMzdiYjM1NGIxYTdhMGM4MzEyOGUyNw",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Pink Pop"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Strawberry"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Moon Eagle"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-894.lottie.json",
+      "original_details": {
+       "recipient_id": 1,
+       "scrubbed": true
+      },
+      "uri": "https://nft.fragment.com/gift/durovscap-894.json"
+     }
+    }
+   ]
+  },
+  "0:205DDDB639E649F100418B2B08443AB426923F28387D805177FC5F38E92E5CA2": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #1521",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-1521.webp",
+     "nft_index": "2565781877725570945951743410535209596424542799014517791700428448753963623264",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/-r8CVjUdntcNPMu0VhT0mYsQQTCcR7GIvy_5O24yJO0/pr:big/bG9jYWw6Ly8vMjEvMDgvMjEwODZmZDEyYjMwYmEyOTJjMmU4ODUwMzQwZTEyOTlmODMwNGVlMzA3N2YyOTg3YzI5ZTE0NGE5M2ZmYjZhMA",
+      "_image_medium": "https://proxy.toncenter.com/BERleVuEcJgsDI8Xp9TE4bjp707qK3dxcx6OnxAgSHs/pr:medium/bG9jYWw6Ly8vMjEvMDgvMjEwODZmZDEyYjMwYmEyOTJjMmU4ODUwMzQwZTEyOTlmODMwNGVlMzA3N2YyOTg3YzI5ZTE0NGE5M2ZmYjZhMA",
+      "_image_small": "https://proxy.toncenter.com/holdMD_jvOrSqQdQI1oYvcAUx2jN_DSuY9TcJYPbRos/pr:small/bG9jYWw6Ly8vMjEvMDgvMjEwODZmZDEyYjMwYmEyOTJjMmU4ODUwMzQwZTEyOTlmODMwNGVlMzA3N2YyOTg3YzI5ZTE0NGE5M2ZmYjZhMA",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Sky High"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Steel Grey"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Mountain Lion"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-1521.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-1521.json"
+     }
+    }
+   ]
+  },
+  "0:2E731F68101821990EF826C4ADC3C07826708854201354645ED6BEDA35E0CE0C": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #3181",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-3181.webp",
+     "nft_index": "2630204237801749459551211853103122960736465170756507093061031721823445399666",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/ZaCpCD2nx-RyiIUqihjFKcIDfICtuIxozJ5QbaKnL7Q/pr:big/bG9jYWw6Ly8vMzcvOTEvMzc5MTUyOGViNDJhOTY2N2FiNzMzMWU4YjE5NzgwMDY4ZGUwODU2ZmMyMjE4ZDE5ZmFhMjQxYWY0OWU1NWI2Yw",
+      "_image_medium": "https://proxy.toncenter.com/lKRcPvxKjHOFrvKe3vJZWs35dC7kPqTTVmliCq1OdaY/pr:medium/bG9jYWw6Ly8vMzcvOTEvMzc5MTUyOGViNDJhOTY2N2FiNzMzMWU4YjE5NzgwMDY4ZGUwODU2ZmMyMjE4ZDE5ZmFhMjQxYWY0OWU1NWI2Yw",
+      "_image_small": "https://proxy.toncenter.com/mUyzR4TbxrrFVrIT02vPRIqSA9cxni87s4J-ITiCmt4/pr:small/bG9jYWw6Ly8vMzcvOTEvMzc5MTUyOGViNDJhOTY2N2FiNzMzMWU4YjE5NzgwMDY4ZGUwODU2ZmMyMjE4ZDE5ZmFhMjQxYWY0OWU1NWI2Yw",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Goldrose"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Coral Red"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Clubs"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-3181.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-3181.json"
+     }
+    }
+   ]
+  },
+  "0:59245C34DAF755DF3E902038C716D1E890715740743BAD7CA1BB358A752FE1A0": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #4327",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-4327.webp",
+     "nft_index": "56618687509640337115963145734409516435446932471358078854998922117158777925",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/ioCC8X9Mi5tKszh-Np4hn86MRN1voMHMh9ci_XXcuTg/pr:big/bG9jYWw6Ly8vYTMvZmUvYTNmZWE5YTU1MWViZmViMjE4MjZhNTk1MWZkOWE5YmUzYzZhZTQ2OTM1MjEwMzkxN2U5MmVjNTFmNTI0ZjQ1NA",
+      "_image_medium": "https://proxy.toncenter.com/MSJc7pp28srJB7wzLMrsf9mk3HhhuGfWG0kPY3YIfgM/pr:medium/bG9jYWw6Ly8vYTMvZmUvYTNmZWE5YTU1MWViZmViMjE4MjZhNTk1MWZkOWE5YmUzYzZhZTQ2OTM1MjEwMzkxN2U5MmVjNTFmNTI0ZjQ1NA",
+      "_image_small": "https://proxy.toncenter.com/Q1Ko5I7fG2JwuzcZJx_MXXmT1VdiXljz8rWOC-IHe9w/pr:small/bG9jYWw6Ly8vYTMvZmUvYTNmZWE5YTU1MWViZmViMjE4MjZhNTk1MWZkOWE5YmUzYzZhZTQ2OTM1MjEwMzkxN2U5MmVjNTFmNTI0ZjQ1NA",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Dipper"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Platinum"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "White Deer"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-4327.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-4327.json"
+     }
+    }
+   ]
+  },
+  "0:2C70F0F8404E06B05010183E0B58BBD3628989A2D979B0391F6C07415A08D5B2": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #4177",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-4177.webp",
+     "nft_index": "161345604859073497105667386866948429690859922821569252635883821320839022208",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/m5qotG74nr46lFbqSye583zTKAo3UVyGTCtztCeMMtE/pr:big/bG9jYWw6Ly8vN2EvMjUvN2EyNTkyMjM5NmU2MTFjZDU1ODBkODhiYzIyZTNmYmY5ZWFkYmM3ZWU4NjFjMmEyY2RjZjhjNjgwZTk3ZDJmMQ",
+      "_image_medium": "https://proxy.toncenter.com/_7QatC4FjQ3wddcKpfeJpYVRx4oitdCSI6L54BSAZMo/pr:medium/bG9jYWw6Ly8vN2EvMjUvN2EyNTkyMjM5NmU2MTFjZDU1ODBkODhiYzIyZTNmYmY5ZWFkYmM3ZWU4NjFjMmEyY2RjZjhjNjgwZTk3ZDJmMQ",
+      "_image_small": "https://proxy.toncenter.com/4DO28gvXVi5-ToAUIEmCCgDuG7D3dBWuUubLTmwdBeQ/pr:small/bG9jYWw6Ly8vN2EvMjUvN2EyNTkyMjM5NmU2MTFjZDU1ODBkODhiYzIyZTNmYmY5ZWFkYmM3ZWU4NjFjMmEyY2RjZjhjNjgwZTk3ZDJmMQ",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Shadow"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Aquamarine"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Celtic Cross"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-4177.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-4177.json"
+     }
+    }
+   ]
+  },
+  "0:3AF7685BDC4AFE6BC4DDF7ECCA658232801F5D3DB5099F804DAFAB8BEB53F8F2": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #4361",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-4361.webp",
+     "nft_index": "179441556726416113216474031555487135468698815187442261367940105966954354381",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/CWp9foETKlufE5rQ4-EuQBNLW6jPCGmkAymwMgpUEPY/pr:big/bG9jYWw6Ly8vOWYvNzAvOWY3MDI5MTU4M2UwMjdlOTBkMTEwZjZmNjExNWY4NzMzZDE3NDJiZTM0ZWZlZmYwMmMwYjI3NDM0OTI2YjlhZQ",
+      "_image_medium": "https://proxy.toncenter.com/KWFo415GSabuM-GQl3uq89tI2KMJ6QQTa2VR3_N4Mqc/pr:medium/bG9jYWw6Ly8vOWYvNzAvOWY3MDI5MTU4M2UwMjdlOTBkMTEwZjZmNjExNWY4NzMzZDE3NDJiZTM0ZWZlZmYwMmMwYjI3NDM0OTI2YjlhZQ",
+      "_image_small": "https://proxy.toncenter.com/toC9m0XoeCEbksZdDJQy7lFr99KpY6kzzeiF1l6ldGE/pr:small/bG9jYWw6Ly8vOWYvNzAvOWY3MDI5MTU4M2UwMjdlOTBkMTEwZjZmNjExNWY4NzMzZDE3NDJiZTM0ZWZlZmYwMmMwYjI3NDM0OTI2YjlhZQ",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Night Ivy"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Azure Blue"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Bastet"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-4361.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-4361.json"
+     }
+    }
+   ]
+  },
+  "0:F8B93BF94BFA1C75F0127E8733853314CB24EABD0D5FED42175C96023E89C98C": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #915",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-915.webp",
+     "nft_index": "187030236175470249897670901505008116831394505172905423186188187177825504323",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/XSLCT4m1CxPFNNF-s-J_tcpWii6ZNhWrViQJsaGG18Q/pr:big/bG9jYWw6Ly8vZmUvMTAvZmUxMGVhYTRjZmFkYzg5MDQyM2I2MzU3YWVlMjVkNDU5MWVjMDliZTdlMTEzNGNhNjA4ZDcyODk1ZDdkYTA3Nw",
+      "_image_medium": "https://proxy.toncenter.com/WmMdGB5EFb7t5HFtCuf1h8QF0Wxja4jm_gqx83oh-ms/pr:medium/bG9jYWw6Ly8vZmUvMTAvZmUxMGVhYTRjZmFkYzg5MDQyM2I2MzU3YWVlMjVkNDU5MWVjMDliZTdlMTEzNGNhNjA4ZDcyODk1ZDdkYTA3Nw",
+      "_image_small": "https://proxy.toncenter.com/UKWIuI5FqnLO8Ay4ChmKR002_kA8LD7S7IpMItcYen4/pr:small/bG9jYWw6Ly8vZmUvMTAvZmUxMGVhYTRjZmFkYzg5MDQyM2I2MzU3YWVlMjVkNDU5MWVjMDliZTdlMTEzNGNhNjA4ZDcyODk1ZDdkYTA3Nw",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Nightshade"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "French Blue"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Phoenix"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-915.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-915.json"
+     }
+    }
+   ]
+  },
+  "0:860A86E2C0A395C9221FC53CB86070F301FA665A5637A59CFA2F2F1025B0D62E": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #2797",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-2797.webp",
+     "nft_index": "188120681325085260685677156207677426648258458228035293457936742344624749067",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/hMChUiHIH66P9Gac-j3TENWGpolNe3ms056EYNrAb-k/pr:big/bG9jYWw6Ly8vYTIvZTIvYTJlMjIyODY2MTc0ZDM0YTQ2MGYzY2M3YmJmNGNiZTU4MGFkNDgyMmFjYzRiZTBkZjE3YjczZjlhYTM1MDNhYQ",
+      "_image_medium": "https://proxy.toncenter.com/QfTCvWwLJuGolSReBDbiuaK4aLq4e_CSoLrjMCs_5OQ/pr:medium/bG9jYWw6Ly8vYTIvZTIvYTJlMjIyODY2MTc0ZDM0YTQ2MGYzY2M3YmJmNGNiZTU4MGFkNDgyMmFjYzRiZTBkZjE3YjczZjlhYTM1MDNhYQ",
+      "_image_small": "https://proxy.toncenter.com/n-Ahs9xSuHD6LLw86NfROjthl4N4YmG5GIp1EICfTRY/pr:small/bG9jYWw6Ly8vYTIvZTIvYTJlMjIyODY2MTc0ZDM0YTQ2MGYzY2M3YmJmNGNiZTU4MGFkNDgyMmFjYzRiZTBkZjE3YjczZjlhYTM1MDNhYQ",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Frosted Brew"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Jade Green"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Star"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-2797.lottie.json",
+      "original_details": {
+       "recipient_id": 1,
+       "scrubbed": true
+      },
+      "uri": "https://nft.fragment.com/gift/durovscap-2797.json"
+     }
+    }
+   ]
+  },
+  "0:0FB50CE56975530A30A9E111208AFA200DC359A329A4A491DAB92E4E3D9CC218": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #1865",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-1865.webp",
+     "nft_index": "300715282384323093234619472040303857347165878434114846898032482389259819669",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/T9CBth3XOEwAcvopVaLNxngP9KPl8mwDNAi7SQdb8pw/pr:big/bG9jYWw6Ly8vZGYvZjMvZGZmMzg5MDk5MjcxYTQyODFhNWZhZDAxN2Q2YTQwMTU4MzE1ODI0MmZlYzY1MzQ4MDZiNTlmNDJjNjFlODhmYw",
+      "_image_medium": "https://proxy.toncenter.com/LCpt5uR0-M8-w_vldl12KLH4GjZiDnpRH0CgFyPmdw4/pr:medium/bG9jYWw6Ly8vZGYvZjMvZGZmMzg5MDk5MjcxYTQyODFhNWZhZDAxN2Q2YTQwMTU4MzE1ODI0MmZlYzY1MzQ4MDZiNTlmNDJjNjFlODhmYw",
+      "_image_small": "https://proxy.toncenter.com/xegLY-EJkYzRg45XbzeENwJXi1jFxmKlrwTMP5edlD0/pr:small/bG9jYWw6Ly8vZGYvZjMvZGZmMzg5MDk5MjcxYTQyODFhNWZhZDAxN2Q2YTQwMTU4MzE1ODI0MmZlYzY1MzQ4MDZiNTlmNDJjNjFlODhmYw",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Corkwood"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Dark Lilac"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Spirit Impala"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-1865.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-1865.json"
+     }
+    }
+   ]
+  },
+  "0:76200AF12B20E484BC44D234C705487A1D018B8F4FDC574D4584C81194A97070": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #3107",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-3107.webp",
+     "nft_index": "314143143688682795301631386777055421060723595575093723421517830843105236380",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/R1xa00Rba9NSLMOnkM5g7kHskzN1N9gW3WLQyxCJA-k/pr:big/bG9jYWw6Ly8vNTAvZDEvNTBkMTlmMTViOTBiOGFmMjhkYTMwNWEwMzczMWY5OTE2NGQ2MTZlYjUyYjgxYWZmOTEzODJmMjc5MTE0MTQ0ZQ",
+      "_image_medium": "https://proxy.toncenter.com/dEPR69ejK7fFHNzVDlxzzel3Nfz2SvrchaY6cbF3gSs/pr:medium/bG9jYWw6Ly8vNTAvZDEvNTBkMTlmMTViOTBiOGFmMjhkYTMwNWEwMzczMWY5OTE2NGQ2MTZlYjUyYjgxYWZmOTEzODJmMjc5MTE0MTQ0ZQ",
+      "_image_small": "https://proxy.toncenter.com/uiWo6GRjG5tkDOv9kdGFY0AcU-Eoj8QoidAcGN1uC04/pr:small/bG9jYWw6Ly8vNTAvZDEvNTBkMTlmMTViOTBiOGFmMjhkYTMwNWEwMzczMWY5OTE2NGQ2MTZlYjUyYjgxYWZmOTEzODJmMjc5MTE0MTQ0ZQ",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Patriot"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Pistachio"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Wreath"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-3107.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-3107.json"
+     }
+    }
+   ]
+  },
+  "0:6AFBBE1CE3AC6571DF570292EB52576D53C6B6FF786A36E81DDDFF15CBAA6D10": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #658",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-658.webp",
+     "nft_index": "386627790678382077063915218982817832748021842924496021015467570898609000067",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/IRcdYlMSWlPLPW2h3FMYghbeS5wGSFlbhvZiVnQSKKw/pr:big/bG9jYWw6Ly8vNGQvNDgvNGQ0ODMyYjBmY2VhZjlkNDYyMWNmOWZkODdiN2UyZmU1YTEzNjIzMjgyNDRkZTFkYjM1NzU1MzZkMGE1M2U1NA",
+      "_image_medium": "https://proxy.toncenter.com/3gFir8YkxLPKEJ4ywmQs5aN_K8qPU23MwiGKzzae8DE/pr:medium/bG9jYWw6Ly8vNGQvNDgvNGQ0ODMyYjBmY2VhZjlkNDYyMWNmOWZkODdiN2UyZmU1YTEzNjIzMjgyNDRkZTFkYjM1NzU1MzZkMGE1M2U1NA",
+      "_image_small": "https://proxy.toncenter.com/N1XfKhVkt3oH5m1jcOySDREe4FV2lbkrFZhN9nex6JM/pr:small/bG9jYWw6Ly8vNGQvNDgvNGQ0ODMyYjBmY2VhZjlkNDYyMWNmOWZkODdiN2UyZmU1YTEzNjIzMjgyNDRkZTFkYjM1NzU1MzZkMGE1M2U1NA",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Bog Moss"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "French Blue"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Mafdet"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-658.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-658.json"
+     }
+    }
+   ]
+  },
+  "0:A92587069D432D2DB956362117B47D440AA58F9F7A939BCF5FA95A7A4459C124": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #2978",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-2978.webp",
+     "nft_index": "451745920518095792615561376627582325106601840822542102547386535390432286246",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/CZLIGmhgpsm86LET6_yQeMwz2Zv71B0DZLFaMG4tiCM/pr:big/bG9jYWw6Ly8vZDMvMjQvZDMyNDQwODdkOGQ5ODdiYTg4ZWRmOWVmYjk1NTk2OTZjMDdlZmMwYzMwYjY5NmQ0NjM0OGUwNmNlNGJkMWMxYw",
+      "_image_medium": "https://proxy.toncenter.com/6qzynOnM0YjZ1kQLMnNzOG6BmnMGdOQLcfx_N7dgi-w/pr:medium/bG9jYWw6Ly8vZDMvMjQvZDMyNDQwODdkOGQ5ODdiYTg4ZWRmOWVmYjk1NTk2OTZjMDdlZmMwYzMwYjY5NmQ0NjM0OGUwNmNlNGJkMWMxYw",
+      "_image_small": "https://proxy.toncenter.com/HByYZZ2Ob84FeoPr1fVI9crERxlI-GBkiy7VmaKwybQ/pr:small/bG9jYWw6Ly8vZDMvMjQvZDMyNDQwODdkOGQ5ODdiYTg4ZWRmOWVmYjk1NTk2OTZjMDdlZmMwYzMwYjY5NmQ0NjM0OGUwNmNlNGJkMWMxYw",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Candy Shade"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Indigo Dye"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Moon"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-2978.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-2978.json"
+     }
+    }
+   ]
+  },
+  "0:3D6F30DE4DDD72FFA706BF533CEA759D64ABA173F81017FC471D91A000686E6A": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #4106",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-4106.webp",
+     "nft_index": "469889206376271946058615889503111635508681374354249725456111580508660991907",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/RdjRRPh0Pr7ReCO4zwSOcTa5VGW1618WJbyWYaeTW3o/pr:big/bG9jYWw6Ly8vYjMvYjYvYjNiNmFmZTFmZWNlM2U5MTlmYjFlZDFlOGIxYzlkZTFhN2M0Zjk5MmNmY2U5NGQ1YjliNTlhMmI2MDQ3YzdmYw",
+      "_image_medium": "https://proxy.toncenter.com/kgHMq7WUkKNRcRt_6lUH6Fhpjsz_w3iz8cdlAJkSuk0/pr:medium/bG9jYWw6Ly8vYjMvYjYvYjNiNmFmZTFmZWNlM2U5MTlmYjFlZDFlOGIxYzlkZTFhN2M0Zjk5MmNmY2U5NGQ1YjliNTlhMmI2MDQ3YzdmYw",
+      "_image_small": "https://proxy.toncenter.com/hFFpEJVDWT1lFvrqVnXXenIrG2etH7a1dIWexjwzqmQ/pr:small/bG9jYWw6Ly8vYjMvYjYvYjNiNmFmZTFmZWNlM2U5MTlmYjFlZDFlOGIxYzlkZTFhN2M0Zjk5MmNmY2U5NGQ1YjliNTlhMmI2MDQ3YzdmYw",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Sea Sunset"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Satin Gold"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Totem Bear"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-4106.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-4106.json"
+     }
+    }
+   ]
+  },
+  "0:BC9A8A5BA6F04AD0CEAB255C7BEED5E9EF77244C2EB0B098FC636E0160C1BF2E": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #2897",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-2897.webp",
+     "nft_index": "508752372559031755170143759041153796533138733885873168570713482795845513639",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/QlyLzn6Mep3DH9JAEZNCsmGofPKrxllRsyPjBmajST8/pr:big/bG9jYWw6Ly8vNTUvMmQvNTUyZGNhZTljN2YzM2Q2Yzg1MjIyNmJiN2UxMDY1ZWEwYmI3NWQyODMwZGRhMTc4YTk0YzNhODY4YmQ5NzNjZg",
+      "_image_medium": "https://proxy.toncenter.com/WfnpjV14leh72yAK0_TF6mjL8UwTfvbuuEs_9IBLBMM/pr:medium/bG9jYWw6Ly8vNTUvMmQvNTUyZGNhZTljN2YzM2Q2Yzg1MjIyNmJiN2UxMDY1ZWEwYmI3NWQyODMwZGRhMTc4YTk0YzNhODY4YmQ5NzNjZg",
+      "_image_small": "https://proxy.toncenter.com/vDjt04EggblBUKV7Z7EF4jcmaJ1qPQ0vofZQw8FMtOA/pr:small/bG9jYWw6Ly8vNTUvMmQvNTUyZGNhZTljN2YzM2Q2Yzg1MjIyNmJiN2UxMDY1ZWEwYmI3NWQyODMwZGRhMTc4YTk0YzNhODY4YmQ5NzNjZg",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Chicago Bulls"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Pine Green"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Top Hat"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-2897.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-2897.json"
+     }
+    }
+   ]
+  },
+  "0:B816DB986CCBE2C59096FA8CA70445441AF4BD9593D35D1F9F5E630FE7E50B7E": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #2025",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-2025.webp",
+     "nft_index": "531672334700286987030346160043550147377154608282861579355953840177650489298",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/p8z527nBSnQ2xw7vwG_R-_PSSEf-Us5QoQ1Q0aiRwyM/pr:big/bG9jYWw6Ly8vOTMvMDgvOTMwOGZlNjAwMzFkOWNiZTZhYzRjODcwY2I0MjY4Y2FmMmE0Y2VmNzYxMzA5ZDhiOWEwYmJiNTEwMWNiZWRmNQ",
+      "_image_medium": "https://proxy.toncenter.com/JSF62AjdBs0bZchLFJWy3_ERG68Vyl5TUbyKZY0vGEk/pr:medium/bG9jYWw6Ly8vOTMvMDgvOTMwOGZlNjAwMzFkOWNiZTZhYzRjODcwY2I0MjY4Y2FmMmE0Y2VmNzYxMzA5ZDhiOWEwYmJiNTEwMWNiZWRmNQ",
+      "_image_small": "https://proxy.toncenter.com/tTP7p2rbFFRD7Xkh1bG6K8QLOY7w5FG1nCuuBOUCBQI/pr:small/bG9jYWw6Ly8vOTMvMDgvOTMwOGZlNjAwMzFkOWNiZTZhYzRjODcwY2I0MjY4Y2FmMmE0Y2VmNzYxMzA5ZDhiOWEwYmJiNTEwMWNiZWRmNQ",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Dipper"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Persimmon"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Bastet"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-2025.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-2025.json"
+     }
+    }
+   ]
+  },
+  "0:37338BB5D909E766D4E24B5C5BC3BAF1B6674D038F0A3E150B052E3F266517B8": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #1477",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-1477.webp",
+     "nft_index": "548146420028756043296103935499072187339237388770918673822933687568970193643",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/zMhirXVzlExY54TT3BDr4dz2YzWd59LzhfpXKL3_zag/pr:big/bG9jYWw6Ly8vNTcvYTUvNTdhNTE1YjU5NzIxNDhiYjIxYTFhNGIzNzNiMzE3YWI4OGZkZjk0N2E5NjY5MjhiMmExY2Q2ZTNmZjE5NmQ5Ng",
+      "_image_medium": "https://proxy.toncenter.com/IWeBa87coOAakbyxTABidTcw-pimy6sMNvj-HyObV98/pr:medium/bG9jYWw6Ly8vNTcvYTUvNTdhNTE1YjU5NzIxNDhiYjIxYTFhNGIzNzNiMzE3YWI4OGZkZjk0N2E5NjY5MjhiMmExY2Q2ZTNmZjE5NmQ5Ng",
+      "_image_small": "https://proxy.toncenter.com/JlHR4KzMQZmwcYoPGnAcu8udl4vBmPXtNszCr8TguIM/pr:small/bG9jYWw6Ly8vNTcvYTUvNTdhNTE1YjU5NzIxNDhiYjIxYTFhNGIzNzNiMzE3YWI4OGZkZjk0N2E5NjY5MjhiMmExY2Q2ZTNmZjE5NmQ5Ng",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Bordeaux"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Moonstone"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Unicorn Head"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-1477.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-1477.json"
+     }
+    }
+   ]
+  },
+  "0:D96C9C071779EACBED4DB76F656A4741C527FF1BD48102E4B624A21DDE870AEA": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #1534",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-1534.webp",
+     "nft_index": "561403944817061643504609175234874287246494642102994157169237384658365460283",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/3biPhj3cBKPQ7bQlhapMjSMnOGHVOocRCGjofCvLcsU/pr:big/bG9jYWw6Ly8vMTUvYzQvMTVjNGE5NmIxNjIyMmMwOTdmMjY3NWVkODc2ZDlmYjA2NTc4YjgyYjUxYTg1MjI3MWYxZDlhNDQxODFmNDAzMQ",
+      "_image_medium": "https://proxy.toncenter.com/K9SQHJx4fzo5L_oONdPWvjJAQ_-NZ-XhuyBSWOFZYrw/pr:medium/bG9jYWw6Ly8vMTUvYzQvMTVjNGE5NmIxNjIyMmMwOTdmMjY3NWVkODc2ZDlmYjA2NTc4YjgyYjUxYTg1MjI3MWYxZDlhNDQxODFmNDAzMQ",
+      "_image_small": "https://proxy.toncenter.com/hf5tkzhvaZA_7eaYmpJVQ4XCBnc9zUKOrXXpbomxBlI/pr:small/bG9jYWw6Ly8vMTUvYzQvMTVjNGE5NmIxNjIyMmMwOTdmMjY3NWVkODc2ZDlmYjA2NTc4YjgyYjUxYTg1MjI3MWYxZDlhNDQxODFmNDAzMQ",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Macintosh"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Midnight Blue"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Beetle"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-1534.lottie.json",
+      "uri": "https://nft.fragment.com/gift/durovscap-1534.json"
+     }
+    }
+   ]
+  },
+  "0:BFCE5AA7ADF82DE9B1DAEAFCA0C5816846601275B42A7DF07513A439C850907E": {
+   "is_indexed": true,
+   "token_info": [
+    {
+     "valid": true,
+     "type": "nft_items",
+     "name": "Durov’s Cap #2850",
+     "description": "Gifted to TEST RECIPIENT (scrubbed)",
+     "image": "https://nft.fragment.com/gift/durovscap-2850.webp",
+     "nft_index": "617912997852809860516542112225164410122580234406869381548686313005071679911",
+     "is_nsfw": false,
+     "is_scam": false,
+     "extra": {
+      "_image_big": "https://proxy.toncenter.com/LVwpzr99SGaMiCn6Oq4CvtLci05ZCoY3b8JWM_JQN1Q/pr:big/bG9jYWw6Ly8vNWUvZDEvNWVkMWEzMzliZDA0NmQzZmExN2E4YWI1MzU5NDYwMDM0ZTE4Y2VlMDhkZWY0ZWQxZGNkMjliMTY4ODlhM2RiMQ",
+      "_image_medium": "https://proxy.toncenter.com/uHMV4YEsLTyZ_75MHXocxwJoSm7sB2tOeVe_Njjau6c/pr:medium/bG9jYWw6Ly8vNWUvZDEvNWVkMWEzMzliZDA0NmQzZmExN2E4YWI1MzU5NDYwMDM0ZTE4Y2VlMDhkZWY0ZWQxZGNkMjliMTY4ODlhM2RiMQ",
+      "_image_small": "https://proxy.toncenter.com/qyepc0xlIaD_LlOFWnv0cBda_XEFA4iP9wcz-yFWVQU/pr:small/bG9jYWw6Ly8vNWUvZDEvNWVkMWEzMzliZDA0NmQzZmExN2E4YWI1MzU5NDYwMDM0ZTE4Y2VlMDhkZWY0ZWQxZGNkMjliMTY4ODlhM2RiMQ",
+      "attributes": [
+       {
+        "trait_type": "Model",
+        "value": "Autumn"
+       },
+       {
+        "trait_type": "Backdrop",
+        "value": "Electric Indigo"
+       },
+       {
+        "trait_type": "Symbol",
+        "value": "Flower Cross"
+       }
+      ],
+      "lottie": "https://nft.fragment.com/gift/durovscap-2850.lottie.json",
+      "original_details": {
+       "recipient_id": 1,
+       "scrubbed": true
+      },
+      "uri": "https://nft.fragment.com/gift/durovscap-2850.json"
+     }
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "address": "0:8a9dcb2c85ea417828f6b8419b794e04c077c26b22c569ec9e0ee1513976006e",
+ "result": {
+  "passport": {
+   "address": "0:8a9dcb2c85ea417828f6b8419b794e04c077c26b22c569ec9e0ee1513976006e",
+   "in_tonkeeper_list": false,
+   "creator": "0:a35f5ca51041dc966a8da5b9acb9e661e2464cb6f75485166e2cb70043050e23",
+   "created": "2026-11-19T13:32:43Z"
+  },
+  "governance": {
+   "mintable": false,
+   "admin": "сожжён",
+   "admin_address": null,
+   "wallet_code": "редкий",
+   "wallet_code_jettons": null
+  },
+  "supply": {
+   "total": "100000000",
+   "decimals": 9
+  },
+  "holders": {
+   "count": {
+    "exact": 0,
+    "at_least": 0,
+    "below": null,
+    "approximate": true,
+    "error": null
+   },
+   "top": []
+  },
+  "markets": {
+   "traded": false,
+   "dexes": [],
+   "errors": []
+  },
+  "price": {
+   "now": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "1h": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "1d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "7d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   },
+   "30d": {
+    "gram": null,
+    "usd": null,
+    "reason": "обменов не найдено"
+   }
+  },
+  "trading": {
+   "day": {
+    "swaps": 0,
+    "at_least": false,
+    "volume_gram": "0",
+    "dexes": []
+   },
+   "week": {
+    "swaps": 0,
+    "at_least": false,
+    "volume_gram": "0",
+    "dexes": []
+   }
+  },
+  "liquidity": [],
+  "curve": {
+   "launchpad": {
+    "name": "stonks",
+    "confirmed": true,
+    "fake": false,
+    "why": "фабрика и код лаунчпада"
+   },
+   "state": null,
+   "facts": null
+  },
+  "labels": {
+   "stonfi": {
+    "source": "STON.fi",
+    "listed": false,
+    "tags": [],
+    "risk": [],
+    "error": null
+   },
+   "dedust": {
+    "source": "DeDust",
+    "listed": false,
+    "risk_score": null,
+    "error": null
+   }
+  },
+  "sell_check": null,
+  "signals": [
+   {
+    "code": "custom_wallet_code",
+    "text": "редкий код кошельков жетона: нет среди общих кодов жетонов из списка Tonkeeper",
+    "evidence": "Q9oVyF125/Ujo5gn7j4WhoTHv9SVHiI/k9Jy4ZhOxkg="
+   },
+   {
+    "code": "fresh",
+    "text": "жетону меньше суток",
+    "evidence": "2026-11-19T13:32:43Z"
+   }
+  ],
+  "checks": [
+   "список проверенных жетонов Tonkeeper (ton-assets): нет",
+   "мастер жетона и админ (Toncenter)",
+   "держатели (Toncenter)",
+   "пулы STON.fi и DeDust (API бирж)",
+   "метки STON.fi и оценка риска DeDust (мнение бирж)"
+  ],
+  "untrusted": {
+   "name": {
+    "text": "YLIASTRIM",
+    "flags": []
+   },
+   "symbol": {
+    "text": "YLIASTRIM",
+    "flags": []
+   },
+   "description": {
+    "text": "Deployed from sTONks",
+    "flags": []
+   }
+  },
+  "errors": [],
+  "roles": {
+   "кошелёк": []
+  }
+ }
+}

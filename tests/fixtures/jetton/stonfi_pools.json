@@ -1,0 +1,182 @@
+{
+ "_note": "GET https://api.ston.fi/v1/pools/by_market/USDT/GRAM",
+ "_date": "2026-11-19",
+ "response": {
+  "pool_list": [
+   {
+    "address": "EQCGScrZe1xbyWqWDvdI6mzP-GAcAWFv6ZXuaJOuSqemxku4",
+    "router_address": "EQCS4UEa5UaJLzOyyKieqQOQ2P9M-7kXpkO5HnP3Bv250cN3",
+    "reserve0": "2199675800931",
+    "reserve1": "2125632045876038",
+    "token0_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "token1_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "lp_total_supply": "55388792363316",
+    "lp_total_supply_usd": "4404248.142322567",
+    "lp_fee": "7",
+    "protocol_fee": "3",
+    "protocol_fee_address": "EQCH7wTGv-Ulc8VDAUK0TRavvggQgBQCQMvzdQlC3747IY9e",
+    "collected_token0_protocol_fee": "90189519",
+    "collected_token1_protocol_fee": "90690100740",
+    "lp_price_usd": "79.515150166723987",
+    "apy_1d": "0.066865743",
+    "apy_7d": "0.108437329",
+    "apy_30d": "0.096687295",
+    "volume_24h_usd": "1150993.038076127",
+    "deprecated": false,
+    "popularity_index": 15.628248579,
+    "tags": [
+     "pool:liquidity:very_high",
+     "pool:dex_major_version:2"
+    ]
+   },
+   {
+    "address": "EQD8TJ8xEWB1SpnRE4d89YO3jl0W0EiBnNS4IBaHaUmdfizE",
+    "router_address": "EQB3ncyBUTjZUA5EnFKR5_EnOMI9V1tTEAAPaiU71gc4TiUt",
+    "reserve0": "2248495217806",
+    "reserve1": "2171432725922561",
+    "token0_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "token1_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "lp_total_supply": "55056732024",
+    "lp_total_supply_usd": "4500573.887787622",
+    "lp_fee": "20",
+    "protocol_fee": "10",
+    "ref_fee": "10",
+    "protocol_fee_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "collected_token0_protocol_fee": "1023197959266",
+    "collected_token1_protocol_fee": "219497180195754",
+    "lp_price_usd": "81744.297606072195",
+    "apy_1d": "0.04055733",
+    "apy_7d": "0.083449",
+    "apy_30d": "0.073884351",
+    "volume_24h_usd": "249736.014637761",
+    "deprecated": false,
+    "popularity_index": 14.978188825,
+    "tags": [
+     "pool:dex_major_version:1",
+     "pool:liquidity:very_high",
+     "pool:liquidity_provision:not_recommended"
+    ]
+   },
+   {
+    "address": "EQBOdxSlGhjxjVYVwi6blHxfS1tWsOXesMrA1npnuiWeOKgI",
+    "router_address": "EQBCl1JANkTpMpJ9N3lZktPMpp2btRe2vVwHon0la8ibRied",
+    "reserve0": "5577212",
+    "reserve1": "5449510707",
+    "token0_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "token1_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "lp_total_supply": "125930581",
+    "lp_total_supply_usd": "11.229169451",
+    "lp_fee": "20",
+    "protocol_fee": "10",
+    "protocol_fee_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "collected_token0_protocol_fee": "635779009",
+    "collected_token1_protocol_fee": "116454501234",
+    "lp_price_usd": "89.169519917437688",
+    "apy_1d": "0.035761071",
+    "apy_7d": "0.161022687",
+    "apy_30d": "0.222946964",
+    "volume_24h_usd": "0.448966132",
+    "deprecated": false,
+    "popularity_index": 1.726909861,
+    "tags": [
+     "pool:dex_major_version:2",
+     "pool:liquidity_provision:forbidden",
+     "pool:liquidity:no"
+    ]
+   },
+   {
+    "address": "EQDwj2er32XSaqhWLUQYwjWzU6b9JBCLobYF0cxJiFRp0ElJ",
+    "router_address": "EQDQ6j53q21HuZtw6oclm7z4LU2cG6S2OKvpSSMH548d7kJT",
+    "reserve0": "1483141",
+    "reserve1": "1451074971",
+    "token0_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "token1_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "lp_total_supply": "40566687",
+    "lp_total_supply_usd": "2.98812433",
+    "lp_fee": "20",
+    "protocol_fee": "10",
+    "protocol_fee_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "collected_token0_protocol_fee": "20504413",
+    "collected_token1_protocol_fee": "36494882",
+    "lp_price_usd": "73.659560361116007",
+    "apy_1d": "0.028845861",
+    "apy_7d": "0.05983849",
+    "apy_30d": "0.093703798",
+    "volume_24h_usd": "0.078250276",
+    "deprecated": false,
+    "popularity_index": 0.89782649,
+    "tags": [
+     "pool:liquidity:no",
+     "pool:dex_major_version:2"
+    ]
+   },
+   {
+    "address": "EQCKwzXtkJ-UbcQqzN-VkUAqTf5tuYwr5XWN83X0g__JrDr6",
+    "router_address": "EQBQ_UBQvR9ryUjKDwijtoiyyga2Wl-yJm6Y8gl0k-HDh_5x",
+    "reserve0": "611820392",
+    "reserve1": "627040",
+    "token0_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "token1_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "lp_total_supply": "18242350",
+    "lp_total_supply_usd": "1.261588497",
+    "lp_fee": "20",
+    "protocol_fee": "10",
+    "protocol_fee_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "collected_token0_protocol_fee": "26042509",
+    "collected_token1_protocol_fee": "50147",
+    "lp_price_usd": "69.157125954495994",
+    "volume_24h_usd": "0.030407233",
+    "deprecated": false,
+    "popularity_index": 0.523364463,
+    "tags": [
+     "pool:liquidity:no",
+     "pool:dex_major_version:2"
+    ]
+   },
+   {
+    "address": "EQC18rzqxFnVONu9YSkxxukXp-x4YJ7XLyeK-RxqxmeXqQQw",
+    "router_address": "EQBjM7B2PKa82IPKrUFbMFaKeQDFGTMRnrvY1TmptC7Kxz7B",
+    "reserve0": "96505975",
+    "reserve1": "98609",
+    "token0_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "token1_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "lp_total_supply": "101369",
+    "lp_total_supply_usd": "0.198700258",
+    "lp_fee": "20",
+    "protocol_fee": "10",
+    "protocol_fee_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "collected_token0_protocol_fee": "1347136",
+    "collected_token1_protocol_fee": "16134",
+    "lp_price_usd": "1960.1678814134499",
+    "volume_24h_usd": "0.000637589",
+    "deprecated": false,
+    "popularity_index": 0.113620075,
+    "tags": [
+     "pool:dex_major_version:2",
+     "pool:liquidity:no"
+    ]
+   },
+   {
+    "address": "EQCq_rpS7wlI59E9wEomK6oQMQLhUB_vrMlUaN-YNh0HXwH1",
+    "router_address": "EQCS4UEa5UaJLzOyyKieqQOQ2P9M-7kXpkO5HnP3Bv250cN3",
+    "reserve0": "0",
+    "reserve1": "0",
+    "token0_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+    "token1_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "lp_total_supply": "0",
+    "lp_total_supply_usd": "0",
+    "lp_fee": "20",
+    "protocol_fee": "10",
+    "protocol_fee_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+    "collected_token0_protocol_fee": "0",
+    "collected_token1_protocol_fee": "0",
+    "lp_price_usd": "0",
+    "deprecated": false,
+    "tags": [
+     "pool:liquidity:no",
+     "pool:dex_major_version:2"
+    ]
+   }
+  ]
+ }
+}

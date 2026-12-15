@@ -1,0 +1,17 @@
+# Пример фрагмента для ~/.hermes/config.yaml
+# Подключает локальный MCP-сервер mena-agent (8 read-only TON-тулзов + 5 локальных тулзов Shadow Mode).
+# Замените пути на фактическое расположение репозитория mena-agent на вашей машине.
+
+mcp_servers:
+  mena_ton:
+    command: /path/to/mena-agent/.venv/bin/python
+    args:
+      - -m
+      - mena_agent.mcp
+    env:
+      # Опционально: переопределить путь к SQLite-журналу бумажных сделок
+      # TONCENTER_API_KEY подхватится автоматически из mena-agent/.env
+      PYTHONUNBUFFERED: "1"
+
+# Если нужен строго read-only режим (только 8 TON-тулзов, без бумажного журнала):
+#   args: ["-m", "mena_agent.mcp", "--readonly-only"]

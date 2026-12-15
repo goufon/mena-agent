@@ -1,0 +1,38 @@
+{
+ "_note": "POST https://api.ston.fi/v1/swap/simulate offer=USDT ask=GRAM units=1000000 slippage 0.01",
+ "_date": "2026-11-19",
+ "response": {
+  "offer_address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+  "ask_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+  "offer_jetton_wallet": "EQCSLWJ9fY7b0A5OI72wxUp27l4fRlc6GvRBeFf6PiPpH4p3",
+  "ask_jetton_wallet": "EQCSIMGBps_qzRG3uPYhON8bucyCtu0mYdL1-u4gSz77IBa3",
+  "router_address": "EQCS4UEa5UaJLzOyyKieqQOQ2P9M-7kXpkO5HnP3Bv250cN3",
+  "router": {
+   "address": "EQCS4UEa5UaJLzOyyKieqQOQ2P9M-7kXpkO5HnP3Bv250cN3",
+   "major_version": 2,
+   "minor_version": 2,
+   "pton_master_address": "EQBnGWMCf3-FZZq1W4IWcWiGAc3PHuZ0_H-7sad2oY00o83S",
+   "pton_wallet_address": "EQCSIMGBps_qzRG3uPYhON8bucyCtu0mYdL1-u4gSz77IBa3",
+   "pton_version": "2.1",
+   "router_type": "ConstantProduct",
+   "pool_creation_enabled": true
+  },
+  "pool_address": "EQCGScrZe1xbyWqWDvdI6mzP-GAcAWFv6ZXuaJOuSqemxku4",
+  "offer_units": "1000000",
+  "ask_units": "966016213",
+  "slippage_tolerance": "0.01",
+  "min_ask_units": "956356050",
+  "recommended_slippage_tolerance": "0.01",
+  "recommended_min_ask_units": "956356050",
+  "swap_rate": "0.966016213",
+  "price_impact": "0.000000454",
+  "fee_address": "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",
+  "fee_units": "967457",
+  "fee_percent": "0.001000489",
+  "gas_params": {
+   "gas_budget": "300000000",
+   "forward_gas": "240000000",
+   "estimated_gas_consumption": "60000000"
+  }
+ }
+}
