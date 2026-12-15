@@ -20,9 +20,9 @@ DEFAULT_PATH = Path(__file__).resolve().parents[2] / ".cache" / "paper_journal.s
 DEFAULT_BANKROLL_GRAM = 500
 _UNIT = 10**GRAM_DECIMALS
 
-ACTIONS = ("buy", "make_offer", "swap", "list_for_sale", "skip")
-CAPITAL_RESERVE_ACTIONS = frozenset({"buy", "make_offer"})
-OUTCOMES = ("sold", "offer_accepted", "offer_rejected", "expired", "cancelled", "mark_to_market")
+ACTIONS = ("buy", "bid", "make_offer", "swap", "list_for_sale", "skip")
+CAPITAL_RESERVE_ACTIONS = frozenset({"buy", "bid", "make_offer"})
+OUTCOMES = ("sold", "bid_won", "outbid", "offer_accepted", "offer_rejected", "expired", "cancelled", "mark_to_market")
 LESSON_CATEGORIES = ("pricing", "liquidity", "pattern", "risk", "execution", "marketplace")
 CONFIDENCES = ("hypothesis", "validated", "retired")
 
@@ -176,7 +176,7 @@ class PaperJournal:
         starting = self.starting_bankroll_nano()
         reserved_row = self._db.execute(
             "SELECT COALESCE(SUM(entry_nano + est_fee_nano), 0) AS s FROM decisions "
-            "WHERE status = 'open' AND action IN ('buy', 'make_offer')"
+            "WHERE status = 'open' AND action IN ('buy', 'bid', 'make_offer')"
         ).fetchone()
         pnl_row = self._db.execute(
             "SELECT COALESCE(SUM(pnl_nano), 0) AS s FROM decisions WHERE status = 'closed' AND pnl_nano IS NOT NULL"
@@ -219,7 +219,7 @@ class PaperJournal:
 
         sigs = [str(s).strip() for s in (signals or []) if str(s).strip()]
         warnings: list[str] = []
-        if action in ("buy", "make_offer", "swap") and not offer_checked:
+        if action in ("buy", "bid", "make_offer", "swap") and not offer_checked:
             w = "сделка записана без предварительной проверки ton_check_offer"
             sigs.append(w)
             warnings.append(w)
@@ -275,7 +275,7 @@ class PaperJournal:
             raise ValueError(f"запись #{decision_id} уже имеет статус '{row['status']}'")
 
         fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
-        if outcome in ("offer_rejected", "expired", "cancelled"):
+        if outcome in ("outbid", "offer_rejected", "expired", "cancelled"):
             exit_nano = _to_nano(exit_gram, allow_none=True)
             # Cancelled/expired offer or listing: only gas/fees paid (default 0 if not spent)
             pnl_nano = -fee_nano if actual_fee_gram is not None else 0

@@ -120,6 +120,17 @@ def card(result: dict, labels: Labels) -> list[str]:
         if owner.get("sale_price_gram"):
             mkt = f" ({owner['sale_marketplace']})" if owner.get("sale_marketplace") else ""
             line += f" за {owner['sale_price_gram']} GRAM{mkt}"
+        if owner.get("on_sale"):
+            as_of = result.get("as_of") or {}
+            if as_of.get("last_action_time") and as_of.get("fetched_at"):
+                try:
+                    from datetime import datetime
+                    d_last = datetime.fromisoformat(as_of["last_action_time"].replace("Z", "+00:00"))
+                    d_now = datetime.fromisoformat(as_of["fetched_at"].replace("Z", "+00:00"))
+                    age_days = max(0, int((d_now - d_last).total_seconds() // 86400))
+                    line += f", висит ~{age_days} дн (с {as_of['last_action_time'][:10]})"
+                except ValueError:
+                    pass
         if owner.get("real_owner"):
             line += f"; настоящий владелец {labels.tag(owner['real_owner'])}"
         lines.append(line)

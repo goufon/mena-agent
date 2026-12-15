@@ -149,13 +149,14 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
             description=(
                 "Записать бумажное торговое решение (Shadow Mode, L1) в локальный SQLite-журнал БЕЗ отправки "
                 "транзакций в блокчейн. Используй после анализа рынка и проверки ton_check_offer, чтобы "
-                "эмулировать покупку, оффер, обмен, выставление или отказ (skip) с точной ценой в GRAM и тезисом."
+                "эмулировать покупку (buy), ставку на аукционе с жёстким потолком max_bid (bid, entry_gram=max_bid), "
+                "оффер (make_offer), P2P-обмен (swap), выставление (list_for_sale) или отказ (skip) с точной ценой в GRAM и тезисом."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | make_offer | swap | list_for_sale | skip"},
-                    "entry_gram": {"type": "number", "description": "Сумма входа или оценки в GRAM (>= 0)."},
+                    "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | bid | make_offer | swap | list_for_sale | skip"},
+                    "entry_gram": {"type": "number", "description": "Сумма входа (для bid — жёсткий потолок max_bid) или оценки в GRAM (>= 0)."},
                     "thesis": {"type": "string", "description": "Короткое обоснование решения на основе данных TON-тулзов."},
                     "asset_address": {"type": ["string", "null"], "description": "Адрес NFT/подарка или null."},
                     "collection": {"type": ["string", "null"], "description": "Название коллекции или null."},
@@ -176,8 +177,8 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
             name="paper_close_position",
             description=(
                 "Закрыть открытую бумажную позицию L1 по её ID, зафиксировать реальный рыночный исход "
-                "(sold / offer_accepted / offer_rejected / expired / cancelled / mark_to_market) и точно "
-                "посчитать бумажный PnL в GRAM кодом."
+                "(sold / bid_won / outbid / offer_accepted / offer_rejected / expired / cancelled / mark_to_market) "
+                "и точно посчитать бумажный PnL в GRAM кодом."
             ),
             input_schema={
                 "type": "object",

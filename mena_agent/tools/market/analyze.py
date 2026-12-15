@@ -706,6 +706,7 @@ def analyze_underpriced(
             ),
         })
 
+    u_kind = scan.get("deal_kind", "all")
     out: dict = {
         "scope": "underpriced",
         "as_of": iso_time(ts),
@@ -714,21 +715,25 @@ def analyze_underpriced(
         "source": "local_listing_index",
         "filters": {
             "driver": driver,
+            "deal_kind": u_kind,
             "min_price_gram": _gram(min_price_nano) if min_price_nano is not None else None,
             "max_price_gram": _gram(max_price_nano) if max_price_nano is not None else None,
-            "fixed_sale_only": True,
         },
         "scan_summary": {
             "indexed_collections": scan.get("indexed_collections", 0),
             "scanned_listings": scan.get("scanned_listings", 0),
             "candidates_total": scan.get("candidates_total", len(items_out)),
             "oldest_sync_age_min": round(oldest_s / 60.0, 1) if oldest_s is not None else None,
+            **({"auto_refresh": scan["auto_refresh"]} if scan.get("auto_refresh") else {}),
         },
         "total_matched": scan.get("candidates_total", len(items_out)),
         "shown_count": len(items_out),
         "items": items_out,
         "signals": signals_out,
-        "next_step": "перепроверь топ-кандидатов вживую через ton_check_offer (по адресу contract) перед любым решением",
+        "next_step": (
+            "перепроверь топ-кандидатов вживую через ton_check_offer "
+            "(для fixed_sale — по contract, для auction — по nft; для аукциона рассчитай жёсткий max_bid и проверь end_time)"
+        ),
         "roles": role_map,
     }
     if collection_address:

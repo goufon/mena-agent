@@ -764,6 +764,8 @@ def format_gift_price_guide(gf: dict) -> dict:
         }
         if tf.get("median_nano") is not None:
             tb["median_gram"] = _gram(tf["median_nano"])
+        if tf.get("total"):
+            tb["supply_pressure_pct"] = round(float(Fraction(tf["on_sale_priced"] * 100, tf["total"])), 1)
         if (rx := _ratio_x(tf.get("min_nano"))) is not None:
             tb["vs_collection"] = rx
         guide_out[field_name] = tb
@@ -781,6 +783,8 @@ def format_gift_price_guide(gf: dict) -> dict:
         }
         if cf.get("median_nano") is not None:
             c_out["median_gram"] = _gram(cf["median_nano"])
+        if cf.get("total"):
+            c_out["supply_pressure_pct"] = round(float(Fraction(cf["on_sale_priced"] * 100, cf["total"])), 1)
         guide_out["collection_floor"] = c_out
 
     if drivers:
@@ -910,6 +914,20 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
         if deep_res:
             totals = deep_res.get("totals") or {}
             entry_out["totals"] = {k: totals.get(k) for k in ("transfers", "owners", "sales", "swaps") if k in totals}
+            as_of = deep_res.get("as_of") or {}
+            last_act = as_of.get("last_action_time")
+            fetched_at_iso = as_of.get("fetched_at")
+            if last_act and fetched_at_iso and (
+                (deep_res.get("owner") or {}).get("on_sale") or offer.get("kind") in ("sale", "auction")
+            ):
+                try:
+                    from datetime import datetime
+                    d_last = datetime.fromisoformat(last_act.replace("Z", "+00:00"))
+                    d_now = datetime.fromisoformat(fetched_at_iso.replace("Z", "+00:00"))
+                    entry_out["listing_age_days"] = max(0, int((d_now - d_last).total_seconds() // 86400))
+                    entry_out["listed_since"] = last_act[:10]
+                except ValueError:
+                    pass
             sales = deep_res.get("sales") or []
             dsig = deep_res.get("signals") or {}
             if sales:

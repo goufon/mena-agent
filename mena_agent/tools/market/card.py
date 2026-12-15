@@ -55,10 +55,12 @@ def card(result: dict, labels: Labels) -> list[str]:
         if scope == "underpriced":
             age = ss.get("oldest_sync_age_min")
             age_txt = f"; индекс до {age} мин назад" if age is not None else ""
+            ar = ss.get("auto_refresh")
+            ar_txt = f"; автообновлено {ar['updated']}/{ar['stale_before']} за {ar['elapsed_s']} с" if ar and ar.get("updated") else ""
             lines.append(
                 f"  Скан индекса: коллекций {ss['indexed_collections']}, "
-                f"фиксированных продаж {ss['scanned_listings']}, "
-                f"кандидатов найдено {ss['candidates_total']}{age_txt}"
+                f"прайсовых листингов {ss['scanned_listings']}, "
+                f"кандидатов найдено {ss['candidates_total']}{age_txt}{ar_txt}"
             )
         else:
             lines.append(
@@ -76,10 +78,11 @@ def card(result: dict, labels: Labels) -> list[str]:
             num = f" #{it['number']}" if it.get("number") is not None else ""
             pats = it.get("patterns") or []
             pat_txt = " [" + ", ".join(PATTERN_RU.get(p, p) for p in pats) + "]" if pats else ""
+            lkind = "аукцион" if it.get("listing_kind") == "auction" else "фикс. продажа"
             drv = it["driver"]
             drv_label = f"{drv['kind']}={drv['value']}" if drv["kind"] != "collection" else "флор коллекции"
             parts = [
-                f"{cname}{num}{pat_txt}: {it['price_gram']} GRAM "
+                f"[{lkind}] {cname}{num}{pat_txt}: {it['price_gram']} GRAM "
                 f"(−{drv['discount_vs_next_pct']}% к 2-му {drv['next_lowest_gram']} GRAM; "
                 f"3-й {drv['third_lowest_gram']}, медиана {drv['median_gram']}, "
                 f"конкурентов {drv['peers_count']}/{drv['distinct_top15']} цен; "

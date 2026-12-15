@@ -159,7 +159,8 @@ def card(result: dict, labels: Labels) -> list[str]:
                 if tf and tf.get("min_gram"):
                     rx = f", {tf['vs_collection']} к коллекции" if tf.get("vs_collection") else ""
                     med = f", медиана {tf['median_gram']} GRAM" if tf.get("median_gram") else ""
-                    extras.append(f"{label_ru} {tf[trait_key]}: от {tf['min_gram']} GRAM{med}{rx} (на продаже {tf['on_sale_priced']}/{tf['total']})")
+                    sp = f", {tf['supply_pressure_pct']}%" if tf.get("supply_pressure_pct") is not None else ""
+                    extras.append(f"{label_ru} {tf[trait_key]}: от {tf['min_gram']} GRAM{med}{rx} (на продаже {tf['on_sale_priced']}/{tf['total']}{sp})")
             if dom := gf.get("dominant_driver"):
                 t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ"}.get(dom["trait"], dom["trait"])
                 extras.append(f"главный драйвер наценки: {t_ru} {dom['value']} ({dom['vs_collection']}, от {dom['min_gram']} GRAM)")
@@ -167,13 +168,17 @@ def card(result: dict, labels: Labels) -> list[str]:
                 extras.append("паттерны: " + ", ".join(pats))
             if (cf := gf.get("collection_floor")) and cf.get("min_gram"):
                 if cf.get("source") == "listing_index" and not cf.get("sampled"):
-                    extras.append(f"истинный флор коллекции (по всем {cf['total']}): от {cf['min_gram']} GRAM")
+                    csp = f", на продаже {cf['on_sale_priced']}/{cf['total']} ({cf['supply_pressure_pct']}%)" if cf.get("supply_pressure_pct") is not None else ""
+                    extras.append(f"истинный флор коллекции (по всем {cf['total']}): от {cf['min_gram']} GRAM{csp}")
                 else:
                     extras.append(f"базовый срез коллекции ({cf['checked']} шт.): от {cf['min_gram']} GRAM")
             lines.append(
                 f"  Ориентир цены подарка {labels.tag(n['address'])} ({gf['collection']}, {traits}): "
                 + "; ".join(extras)
             )
+        if n.get("listing_age_days") is not None:
+            since = f" (с {n['listed_since']})" if n.get("listed_since") else ""
+            lines.append(f"  Возраст текущего выставления NFT {labels.tag(n['address'])}: ~{n['listing_age_days']} дн{since}")
         if ss := n.get("sales_stats"):
             s_parts = [f"последняя {ss['last_sale_gram']} GRAM"]
             if ss.get("gram_sales_count", 0) >= 2:
