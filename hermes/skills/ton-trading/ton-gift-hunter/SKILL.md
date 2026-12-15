@@ -1,44 +1,53 @@
 ---
 name: ton-gift-hunter
-description: Two-channel discovery of undervalued TON Telegram gifts and NFTs across marketplaces (listings/deals) and unlisted active wallets (holders/patterns).
-version: 1.0.0
+description: Three-channel discovery of undervalued TON Telegram gifts and NFTs across fixed-price sales, live auctions (with strict max_bid planning), and unlisted active wallets (P2P swaps/offers).
+version: 1.1.0
 license: MIT
 platforms: [macos, linux]
 metadata:
   hermes:
-    tags: [TON, Gifts, NFT, Discovery]
+    tags: [TON, Gifts, NFT, Discovery, Auctions]
     related_skills: [ton-offer-safety, ton-paper-trader]
 ---
 
-# TON Gift & NFT Two-Channel Discovery
+# TON Gift & NFT Three-Channel Discovery
 
-Scan both active marketplaces and unlisted wallets on the TON blockchain using read-only tools.
+Scan fixed-price listings, auctions, and unlisted wallets on the TON blockchain using strictly read-only tools.
 
-## Channel 1 — Active Marketplaces (Getgems, Marketapp, Fragment, Mena)
-1. **Fast whole-market anomaly scan across all 122 Telegram Gift collections (start here!):**
-   - Call `ton_market_search(scope="underpriced", max_price_gram=<budget>, driver="auto", limit=10)` (optionally narrow to one `collection`).
-   - Runs locally in ~0.3s across ~120k fixed-price listings (auctions excluded by default, whale-walls filtered out), ranking items strictly by discount vs. the **2nd cheapest peer** (`next_lowest_gram`) in the same `model`, `backdrop`, or `collection`.
-   - **Mandatory live re-check:** the index can be minutes/hours old — ALWAYS inspect top candidates live via `ton_check_offer(address="<contract>")` (which auto-refreshes that collection within 60s TTL) before treating the listing as still open or accurately priced.
-2. **Fresh market feed (live newly deployed deals):**
-   - Call `ton_market_search(scope="deals", deal_kind="all")` (or `"swap"` / `"sale"` / `"auction"`) to spot newly deployed sales, auctions, and P2P swaps.
-3. **Specific collection listings:**
-   - Call `ton_market_search(scope="listings", collection="<Collection Name>")` (optionally filter by `marketplace`, `min_price_gram`, `max_price_gram`).
-4. **Gift collection by traits or collector patterns:**
-   - Call `ton_gift_search(collections=["<Collection Name>"], order="on_sale", pattern="<pattern>", max_price_gram=...)` where `pattern` is one of `pretty_number`, `low_number`, `repdigit`, `palindrome`, `monochrome`.
+## Channel 1 — Underpriced Fixed-Price Sales (Including Cheap High-ROI Flips)
+1. **Whole-market anomaly scan across all 122 Telegram Gift collections:**
+   - Call `ton_market_search(scope="underpriced", deal_kind="sale", max_price_gram=<budget>, driver="auto", limit=10)` (or pass a specific `collection`).
+   - Automatically refreshes stale indexed collections before scanning and computes peer floors across **all** priced listings (fixed sales + auctions), filtering out whale-walls (`distinct >= 4`).
+   - **Do NOT skip cheap collections/gifts (`2–10 GRAM`):** any net-positive PnL after marketplace fees AND TON network gas (~`0.25 GRAM` round-trip) is worthwhile (e.g., `>= +0.5 GRAM` net profit and `>= +15%` net ROI).
+   - **Mandatory live re-check:** ALWAYS verify top candidates live via `ton_check_offer(address="<contract>", response_format="concise")` before any decision.
+2. **Fresh market feed / specific collection:**
+   - Call `ton_market_search(scope="deals", deal_kind="all")` (or `collection="<Name>"`) to see **actual recent sales velocity & which marketplaces buyers use**.
+   - Call `ton_market_search(scope="listings", collection="<Collection Name>")` or `ton_gift_search(collections=["<Name>"], order="on_sale", pattern="<pattern>")` for targeted trait/pattern hunts.
 
-## Channel 2 — Unlisted Assets on Active Wallets (Whole-Chain Discovery)
-Many underpriced rare gifts sit on wallets and are **not** listed on marketplaces:
-1. For Telegram gifts with rare numbers/combos:
-   - Call `ton_gift_search(collections=["<Collection Name>"], order="not_on_sale", pattern="<pattern>", owner_active_days=14)` to find active owners and see their historical `purchase` price (`куплен за X GRAM`).
-2. For any NFT collection:
-   - Call `ton_market_search(scope="holders", collection="<Collection Name>", owner_active_days=30, min_nfts_in_collection=1)` to find live wallets with balance and recent activity.
-3. Optional wallet context:
-   - Use `ton_trader_profile` to check whether a holder actively trades (and on which marketplace they prefer to deal) before targeting them with a paper `make_offer` or `swap`.
+## Channel 2 — Auctions (Deep Discounts with Strict `max_bid`)
+1. Call `ton_market_search(scope="underpriced", deal_kind="auction", max_price_gram=<budget>, driver="auto", limit=10)`.
+2. Inspect top auction candidates live via `ton_check_offer(address="<nft>", response_format="concise")` (for Fragment Teleitem auctions, pass the **NFT** address!).
+3. Check `end_time`, `last_bid_gram`, `min_bid_gram`, `min_step`, `max_bid_gram` (buyout), and all 4 floor levels.
+4. Calculate a **hard ceiling `max_bid`** BEFORE bidding:
+   - `max_bid = conservative_exit_gram * (1 - exit_fee_pct) - 0.25_gas - min_target_profit`
+   - Never chase above `max_bid`.
 
-## Strict Valuation Discipline
-- **Never mistake subset/slice minimum price for the full collection floor:**
-  - `ton_gift_search` returns `subset_min_price_gram` (only for the filtered subset, often with hidden prices on other items).
-  - `ton_market_search` returns `slice_min_price_gram` (only for the scanned slice).
-- Always check how many items actually have a visible GRAM price (`priced_on_sale` vs `on_sale_total`) and how many gifts are currently inside Telegram (`in_telegram`).
-- Before treating a past sale as fair market value, verify via `ton_nft_history` that there is no wash-trading / circular ownership signal.
+## Channel 3 — Unlisted Assets on Active Wallets (P2P Swaps & Direct Offers)
+Many rare or mispriced gifts sit on wallets and are **not** listed on marketplaces:
+1. Find active holders of unlisted gifts/NFTs:
+   - `ton_gift_search(collections=["<Collection Name>"], order="not_on_sale", pattern="<pattern>", owner_active_days=14)` (shows owners + historical purchase price)
+   - or `ton_market_search(scope="holders", collection="<Collection Name>", owner_active_days=30, min_nfts_in_collection=1)`.
+2. Inspect the holder via `ton_trader_profile(address="<wallet>")` and the gift via `ton_nft_history(address="<nft>", response_format="concise")`:
+   - Check which marketplaces the holder actually trusts (`Mena`, `Getgems`, `Marketapp`, `Fragment`) and their cost basis (`last_sale_gram`).
+   - Pick the best outreach channel:
+     - Holder uses **Mena** → plan `swap` on Mena (lowest fee: `0.1 GRAM`).
+     - Holder uses **Getgems / Marketapp** → plan `make_offer` or `swap` on their preferred marketplace.
+     - Holder has never used Mena/Getgems offers → draft a short, polite, non-spam on-chain encrypted comment with a ready swap/offer link (Shadow Mode: record the draft in `thesis`, never send transactions).
+
+## Root-Cause Liquidity Discipline (No Shallow Heuristics)
+- Never reject a gift *solely* because `listing_age_days` is high, and never buy *solely* because a narrow `symbol` floor with `< 5` peers looks high.
+- Always diagnose **why** a listing sits unsold using on-chain facts:
+  - `supply_pressure_pct` (`on_sale / total` for collection and driver trait),
+  - real sales history in `ton_nft_history` (no wash-trading),
+  - cross-marketplace liquidity gap (e.g., forgotten cheap listing on Getgems while active buyers trade on Fragment = potential cross-market arbitrage vs. dead collection with zero deals anywhere).
 - Pass every interesting candidate to `/ton-offer-safety` before logging any paper trade.

@@ -128,7 +128,10 @@ def get_market_search(
     if scope == "underpriced":
         own_store = store is None
         gs = store or GiftStore()
+        refresh_info = None
         try:
+            # In live mode (own_store), keep the local index fresh automatically:
+            # single collection uses 60s TTL; full-market scan refreshes stalest collections (>10m) within 45s budget.
             if coll_addr is not None:
                 own_c = client is None
                 c = client or ToncenterClient()
@@ -139,14 +142,28 @@ def get_market_search(
                 finally:
                     if own_c:
                         c.close()
+            elif own_store:
+                own_c = client is None
+                c = client or ToncenterClient()
+                try:
+                    refresh_info = gs.refresh_stale_listings(c, registry, ttl_s=600.0, budget_s=45.0)
+                except Exception:
+                    pass
+                finally:
+                    if own_c:
+                        c.close()
+            u_kind = deal_kind if deal_kind in ("sale", "auction", "all") else "all"
             scan = gs.scan_underpriced(
                 collection=coll_addr,
+                deal_kind=u_kind,
                 min_price_nano=min_nano,
                 max_price_nano=max_nano,
                 driver=driver,
                 limit=limit,
                 now=(lambda: float(now)) if now is not None else __import__("time").time,
             )
+            if refresh_info is not None:
+                scan["auto_refresh"] = refresh_info
         finally:
             if own_store:
                 gs.close()

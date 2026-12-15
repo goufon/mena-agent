@@ -288,7 +288,9 @@ def _seed_underpriced_store(tmp_path, reg):
                 (raw, cid, sale, (50 + j * 5) * 10**9, "priced", ts - 120),
             )
 
-        # 3. Auction trap (sale_contract=NULL) at 5 GRAM for model=Golden -> must be ignored!
+        # 3. Auction peer (sale_contract=NULL) at 40 GRAM for model=Golden:
+        #    must count as a real peer for model=Golden (so fixed-sale 20 GRAM sees next=40, NOT 55!),
+        #    while backdrop=Black (which has no auction) still sees next=55 -> strongest driver = backdrop=Black (-63.6%)!
         auc_raw = bytes.fromhex(f"{200:064x}")
         store._db.execute(
             "INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)",
@@ -296,8 +298,30 @@ def _seed_underpriced_store(tmp_path, reg):
         )
         store._db.execute(
             "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
-            (auc_raw, cid, None, 5 * 10**9, "priced", ts - 120),
+            (auc_raw, cid, None, 40 * 10**9, "priced", ts - 120),
         )
+
+        # 3b. Genuine underpriced auction (sale_contract=NULL) at 12 GRAM for backdrop=Purple
+        b_purple = store._trait_id("backdrop", "Purple")
+        auc_deal = bytes.fromhex(f"{250:064x}")
+        store._db.execute(
+            "INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)",
+            (auc_deal, cid, 250, m_common, b_purple, s_star),
+        )
+        store._db.execute(
+            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
+            (auc_deal, cid, None, 12 * 10**9, "priced", ts - 120),
+        )
+        for p in range(1, 12):
+            raw = bytes.fromhex(f"{(250 + p):064x}")
+            store._db.execute(
+                "INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)",
+                (raw, cid, 250 + p, m_common, b_purple, s_star),
+            )
+            store._db.execute(
+                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
+                (raw, cid, f"0:{(2500 + p):064x}", (45 + p * 5) * 10**9, "priced", ts - 120),
+            )
 
         # 4. Whale-wall trap: 1 item at 15 GRAM, 12 peers ALL at identical 500 GRAM -> 1 distinct price!
         ww_raw = bytes.fromhex(f"{300:064x}")
@@ -330,32 +354,83 @@ def _seed_underpriced_store(tmp_path, reg):
 def test_underpriced_scanner_filters_auctions_and_whale_walls(tmp_path, reg):
     store, _, target_nft, target_sale = _seed_underpriced_store(tmp_path, reg)
     try:
-        res = get_market_search(scope="underpriced", max_price_gram=100, store=store, now=NOW)
+        # 1. Fixed sales only (deal_kind="sale"):
+        #    auction deal (12 GRAM Purple) excluded, whale-wall (15 vs 12x500) excluded!
+        res = get_market_search(scope="underpriced", deal_kind="sale", max_price_gram=100, store=store, now=NOW)
+        # 2. Model-only fixed sale must see the 40 GRAM Teleitem auction as its 2nd peer (NOT 55 GRAM!)
+        res_model = get_market_search(
+            scope="underpriced", deal_kind="sale", driver="model", max_price_gram=100, store=store, now=NOW,
+        )
+        # 3. Auctions mode (deal_kind="auction") surfaces the 12 GRAM Purple auction vs 50 GRAM peers!
+        res_auc = get_market_search(
+            scope="underpriced", deal_kind="auction", max_price_gram=100, store=store, now=NOW,
+        )
     finally:
         store.close()
 
     assert res["complete"] is True and res["scope"] == "underpriced"
     assert res["scan_summary"]["indexed_collections"] == 1
-    # Only the genuine Golden/Black fixed-sale candidate survives:
-    # auction (5 GRAM) excluded, whale-wall (15 vs 12x500) excluded, deduplicated across model & backdrop!
     assert len(res["items"]) == 1
     it = res["items"][0]
-    assert it["nft"] == target_nft and it["contract"] == target_sale
+    assert it["nft"] == target_nft and it["contract"] == target_sale and it["listing_kind"] == "fixed_sale"
     assert it["price_gram"] == "20" and it["collection_floor_gram"] == "10"
-    assert it["driver"]["next_lowest_gram"] == "55"
+    assert it["driver"]["kind"] == "backdrop" and it["driver"]["next_lowest_gram"] == "55"
     assert it["driver"]["third_lowest_gram"] == "60"
     assert it["driver"]["peers_count"] == 11
     assert it["driver"]["discount_vs_next_pct"] == 63.6
     assert "repdigit" in it["patterns"]
 
+    # Prove Teleitem auction (40 GRAM) was NOT hidden from model=Golden peer floor!
+    assert len(res_model["items"]) == 1
+    assert res_model["items"][0]["driver"]["next_lowest_gram"] == "40"
+    assert res_model["items"][0]["driver"]["discount_vs_next_pct"] == 50.0
+
+    # Prove deal_kind="auction" discovers genuine auction bargains
+    assert len(res_auc["items"]) == 1
+    auc_it = res_auc["items"][0]
+    assert auc_it["listing_kind"] == "auction" and auc_it["contract"] is None
+    assert auc_it["price_gram"] == "12" and auc_it["driver"]["next_lowest_gram"] == "50"
+    assert auc_it["driver"]["discount_vs_next_pct"] == 76.0
+
     labels = Labels()
     labels.add(res)
     lines = card(res, labels)
     joined = "\n".join(lines)
-    assert "Недооценённые подарки" in joined and "−63.6%" in joined and "55 GRAM" in joined
+    assert "Недооценённые подарки" in joined and "[фикс. продажа]" in joined and "−63.6%" in joined
     legend = labels.legend(*lines)
     assert any(to_friendly(target_nft) in line for line in legend)
     assert any(to_friendly(target_sale) in line for line in legend)
+
+    auc_labels = Labels()
+    auc_labels.add(res_auc)
+    assert "[аукцион]" in "\n".join(card(res_auc, auc_labels))
+
+
+def test_offer_guide_supply_pressure_and_listing_age():
+    from mena_agent.tools.offer.analyze import format_gift_price_guide
+
+    guide = format_gift_price_guide({
+        "collection": "Valentine Boxes",
+        "traits": {"model": "Kitten"},
+        "checked": 104,
+        "total": 104,
+        "sampled": False,
+        "on_sale_priced": 18,
+        "min_nano": 100 * 10**9,
+        "median_nano": 300 * 10**9,
+        "excludes_self": True,
+        "source": "listing_index",
+        "model_floor": {
+            "model": "Kitten", "checked": 104, "total": 104, "sampled": False,
+            "on_sale_priced": 18, "min_nano": 100 * 10**9, "median_nano": 300 * 10**9,
+        },
+        "collection_floor": {
+            "checked": 4608, "total": 4608, "sampled": False,
+            "on_sale_priced": 557, "min_nano": 8 * 10**9, "median_nano": 79 * 10**9, "source": "listing_index",
+        },
+    })
+    assert guide["model_floor"]["supply_pressure_pct"] == 17.3
+    assert guide["collection_floor"]["supply_pressure_pct"] == 12.1
 
 
 def test_underpriced_scanner_price_bounds_empty_store_and_guard(tmp_path, reg):

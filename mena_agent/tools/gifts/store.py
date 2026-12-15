@@ -645,29 +645,69 @@ class GiftStore:
         out.sort(key=lambda x: (x["floor_nano"] is None, x["floor_nano"] or 0, x["model"]))
         return out[:limit]
 
+    def refresh_stale_listings(
+        self,
+        client: ToncenterClient,
+        registry,
+        *,
+        ttl_s: float = 600.0,
+        budget_s: float = 45.0,
+        now: Callable[[], float] = time.time,
+    ) -> dict:
+        """Incrementally refresh the stalest indexed gift collections older than `ttl_s` within `budget_s`."""
+        started = float(now())
+        rows = self._db.execute(
+            "SELECT c.address, COALESCE(ls.quick_at, ls.full_at) AS synced "
+            "FROM collection c JOIN listing_sync ls ON ls.collection = c.id "
+            "WHERE ls.full_at IS NOT NULL ORDER BY synced ASC"
+        ).fetchall()
+        stale = [addr for addr, synced in rows if synced is None or (started - float(synced)) >= ttl_s]
+        updated = 0
+        failed = 0
+        for addr in stale:
+            if (float(now()) - started) >= budget_s:
+                break
+            res = self.update_listings(client, addr, registry, now=now)
+            if res is None:
+                failed += 1
+            else:
+                updated += 1
+        return {
+            "stale_before": len(stale),
+            "updated": updated,
+            "failed": failed,
+            "elapsed_s": round(float(now()) - started, 1),
+        }
+
     def scan_underpriced(
         self,
         *,
         collection: str | None = None,
+        deal_kind: str = "all",
         min_price_nano: int | None = None,
         max_price_nano: int | None = None,
         driver: str = "auto",
         min_discount_pct: float = 15.0,
         min_peers: int = 10,
         min_distinct_prices: int = 4,
-        include_auctions: bool = False,
+        include_auctions: bool | None = None,
         limit: int = 10,
         now: Callable[[], float] = time.time,
     ) -> dict:
-        """Fast local SQLite scan for mispriced fixed-sale gifts across 1 or all indexed collections.
+        """Fast local SQLite scan for mispriced fixed-sale and/or auction gifts across 1 or all indexed collections.
 
-        Compares each listing strictly against the 2nd cheapest priced peer (excludes self) within
-        its trait/collection group, enforcing peer liquidity and distinct-price anti-whale-wall guards.
+        Computes peer floors across ALL priced listings (fixed sales + auctions) so Teleitem listings
+        never hide cheaper competitors, then filters eligible candidates by `deal_kind` (`sale`, `auction`, `all`).
         """
         from collections import defaultdict
         from fractions import Fraction
 
         now_ts = float(now())
+        if include_auctions is not None:
+            effective_kind = "all" if include_auctions else "sale"
+        else:
+            effective_kind = deal_kind if deal_kind in ("sale", "auction", "all") else "all"
+
         driver_sets = {
             "auto": ("model", "backdrop", "collection"),
             "all": ("model", "backdrop", "symbol", "collection"),
@@ -715,8 +755,6 @@ class GiftStore:
 
         where = ["l.price_kind = 'priced'", "l.price_nano IS NOT NULL", "l.price_nano >= 1000000000"]
         params: list = []
-        if not include_auctions:
-            where.append("l.sale_contract IS NOT NULL")
         if cid_filter is not None:
             where.append("l.collection = ?")
             params.append(cid_filter)
@@ -755,6 +793,13 @@ class GiftStore:
 
         best_per_gift: dict[bytes, dict] = {}
 
+        def _matches_kind(sale_contract: str | None) -> bool:
+            if effective_kind == "sale":
+                return sale_contract is not None
+            if effective_kind == "auction":
+                return sale_contract is None
+            return True
+
         def _consider(
             items: list[tuple[int, int]],
             cid: int,
@@ -767,8 +812,17 @@ class GiftStore:
             if len(items) < req_peers + 1:
                 return
             items.sort()
-            p0, idx0 = items[0]
-            p1 = items[1][0]
+            # Find the cheapest listing matching effective_kind; compare against ALL other priced peers
+            cand_pos: int | None = None
+            for pos, (_, ridx) in enumerate(items):
+                if _matches_kind(rows[ridx][2]):
+                    cand_pos = pos
+                    break
+            if cand_pos is None:
+                return
+            p0, idx0 = items[cand_pos]
+            other_peers = [x[0] for pos, x in enumerate(items) if pos != cand_pos]
+            p1 = other_peers[0]
             if min_price_nano is not None and p0 < min_price_nano:
                 return
             if max_price_nano is not None and p0 > max_price_nano:
@@ -781,12 +835,11 @@ class GiftStore:
             disc_next = float(Fraction(p1 - p0, p1) * 100)
             if disc_next < req_disc:
                 return
-            peer_prices = [x[0] for x in items[1:]]
-            distinct_top15 = len(set(peer_prices[:15]))
+            distinct_top15 = len(set(other_peers[:15]))
             if distinct_top15 < min_distinct_prices:
                 return
-            med = self._median_int(peer_prices) or p1
-            p2 = items[2][0] if len(items) > 2 else p1
+            med = self._median_int(other_peers) or p1
+            p2 = other_peers[1] if len(other_peers) > 1 else p1
             r = rows[idx0]
             gift_blob, _, sale_contract, _, updated_at, number, mid, bid, sid = r
             disc_med = float(Fraction(med - p0, med) * 100) if med > 0 else 0.0
@@ -807,7 +860,7 @@ class GiftStore:
                 "driver": {
                     "kind": driver_kind,
                     "value": driver_val,
-                    "peers_count": len(peer_prices),
+                    "peers_count": len(other_peers),
                     "distinct_top15": distinct_top15,
                     "next_lowest_nano": p1,
                     "third_lowest_nano": p2,
@@ -839,6 +892,7 @@ class GiftStore:
         return {
             "indexed_collections": indexed_collections,
             "scanned_listings": len(rows),
+            "deal_kind": effective_kind,
             "candidates_total": len(cands),
             "oldest_sync_age_s": oldest_age_s,
             "items": cands[:limit],

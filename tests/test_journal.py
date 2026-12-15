@@ -131,3 +131,34 @@ def test_journal_rejects_bad_addresses_and_negative_amounts(tmp_path):
             j.record_decision(action="buy", entry_gram=-5, thesis="neg")
         with pytest.raises(ValueError, match="action"):
             j.record_decision(action="steal", entry_gram=1, thesis="bad action")
+
+
+def test_journal_auction_bid_reserves_max_bid_and_closes_outbid_or_won(tmp_path):
+    with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=100) as j:
+        b1 = j.record_decision(
+            action="bid",
+            entry_gram=30,
+            est_fee_gram=0.5,
+            target_exit_gram=50,
+            collection="Easter Eggs",
+            marketplace="Fragment",
+            offer_checked=True,
+            thesis="Auction max_bid 30 GRAM vs floor 55 GRAM, end_time 2026-12-16T10:00:00Z",
+        )
+        assert b1["status"] == "open" and b1["available_cash_gram"] == "69.5"
+
+        closed_outbid = j.close_position(b1["id"], outcome="outbid", actual_fee_gram=0, notes="Winning bid 38 > max_bid 30")
+        assert closed_outbid["pnl_gram"] == "0" and closed_outbid["available_cash_gram"] == "100"
+
+        b2 = j.record_decision(
+            action="bid",
+            entry_gram=25,
+            est_fee_gram=0.5,
+            target_exit_gram=45,
+            collection="Money Pots",
+            marketplace="Fragment",
+            offer_checked=True,
+            thesis="Auction max_bid 25 GRAM vs floor 48 GRAM",
+        )
+        closed_won = j.close_position(b2["id"], outcome="bid_won", exit_gram=42, actual_fee_gram=1.0)
+        assert closed_won["pnl_gram"] == "16" and closed_won["available_cash_gram"] == "116"
