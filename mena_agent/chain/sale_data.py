@@ -27,10 +27,27 @@ V4R1_FEE_BASE = 100_000
 GIFT_V1_FEE_BASE = 10_000
 
 
+VALID_WORKCHAINS = (0, -1)
+
+
+def invalid_workchain(address: str | None) -> int | None:
+    """Return the workchain id if `address` (`<wc>:<hex>`) points to a non-existent TON workchain
+    (anything outside basechain 0 and masterchain -1), else None."""
+    if not address or ":" not in address:
+        return None
+    head = address.split(":", 1)[0]
+    try:
+        wc = int(head)
+    except ValueError:
+        return None
+    return None if wc in VALID_WORKCHAINS else wc
+
+
 class SalePrice(NamedTuple):
     nano: int  # price in nanograms; 0 when sold only for jettons
     complete: bool  # sold or cancelled: no longer on sale
     jettons: dict[str, int]  # the contract's jetton wallet ("0:…") -> price in the jetton's units
+    auction_end_ts: int | None = None  # unix end_time for live auctions (None for fixed sales or unstarted)
 
 
 class SaleDetails(NamedTuple):
@@ -44,6 +61,21 @@ class SaleDetails(NamedTuple):
     fee_percent: Fraction | None = None
     royalty_address: str | None = None
     royalty_percent: Fraction | None = None
+
+
+def has_invalid_workchain(sd: SaleDetails) -> tuple[str, str, int] | None:
+    """First `(field_name, address, workchain)` in `sd` that targets a non-existent TON workchain, else None."""
+    for name, addr in (
+        ("fee_wallet", sd.fee_wallet),
+        ("royalty_address", sd.royalty_address),
+        ("marketplace", sd.marketplace),
+        ("owner", sd.owner),
+        ("nft", sd.nft),
+    ):
+        wc = invalid_workchain(addr)
+        if wc is not None:
+            return name, addr, wc
+    return None
 
 
 def _raw(address) -> str | None:

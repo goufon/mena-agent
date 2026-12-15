@@ -91,6 +91,10 @@ def card(result: dict, labels: Labels) -> list[str]:
             ]
             if it.get("contract"):
                 parts.append(f"контракт {labels.tag(it['contract'])}")
+            if it.get("auction_end_time"):
+                hrs = it.get("auction_ends_in_hours")
+                h_txt = f" (~{hrs}ч)" if hrs is not None else ""
+                parts.append(f"до {it['auction_end_time'][:16]}{h_txt}")
             lines.append("  - " + "; ".join(parts))
     elif scope == "holders":
         for h in items:

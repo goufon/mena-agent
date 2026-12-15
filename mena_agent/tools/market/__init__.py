@@ -68,6 +68,7 @@ def get_market_search(
     driver: str = "auto",
     min_price_gram: float | int | str | None = None,
     max_price_gram: float | int | str | None = None,
+    max_auction_hours: float | int | None = None,
     owner_active_days: int | None = None,
     min_nfts_in_collection: int = 1,
     limit: int = 10,
@@ -99,6 +100,12 @@ def get_market_search(
         return {"complete": False, "errors": ["max_price_gram должно быть неотрицательным числом"]}
     if min_nano is not None and max_nano is not None and min_nano > max_nano:
         return {"complete": False, "errors": ["min_price_gram больше max_price_gram"]}
+    if max_auction_hours is not None and (
+        not isinstance(max_auction_hours, (int, float))
+        or isinstance(max_auction_hours, bool)
+        or not 1 <= float(max_auction_hours) <= 8760
+    ):
+        return {"complete": False, "errors": ["max_auction_hours — число часов от 1 до 8760"]}
     if owner_active_days is not None and (
         not isinstance(owner_active_days, int) or isinstance(owner_active_days, bool) or not 1 <= owner_active_days <= 365
     ):
@@ -158,6 +165,7 @@ def get_market_search(
                 deal_kind=u_kind,
                 min_price_nano=min_nano,
                 max_price_nano=max_nano,
+                max_auction_hours=float(max_auction_hours) if max_auction_hours is not None else None,
                 driver=driver,
                 limit=limit,
                 now=(lambda: float(now)) if now is not None else __import__("time").time,
@@ -170,7 +178,9 @@ def get_market_search(
         result = analyze_underpriced(
             scan, registry,
             collection_address=coll_addr, driver=driver,
-            min_price_nano=min_nano, max_price_nano=max_nano, now_ts=now,
+            min_price_nano=min_nano, max_price_nano=max_nano,
+            max_auction_hours=float(max_auction_hours) if max_auction_hours is not None else None,
+            now_ts=now,
         )
         return concise(result) if response_format == "concise" else result
 

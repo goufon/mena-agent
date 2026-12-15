@@ -155,25 +155,40 @@ def sale_prices(
         if code is None or not boc:
             continue
         if code.type == "fixprice_sale":
-            if (price := sale_data.price(boc, code.version)) is not None:
-                prices[gift_address] = price
+            sd = sale_data.details(boc, code.version)
+            if sd is not None and sale_data.has_invalid_workchain(sd) is None:
+                prices[gift_address] = sale_data.SalePrice(sd.nano, sd.complete, sd.jettons)
         elif code.type == "telemint":
             td = fragment_data.details(boc)
             if td is None or not td.has_auction:
                 continue
+            if any(sale_data.invalid_workchain(a) is not None for a in (td.beneficiary, td.royalty_address, td.owner)):
+                continue
             # Fragment stores absolute unix end_time once started, or relative duration (<1e9) before first bid.
-            expired = bool(td.end_time and td.end_time > 1_000_000_000 and now > td.end_time)
+            end_ts = int(td.end_time) if (td.end_time and td.end_time > 1_000_000_000) else None
+            expired = bool(end_ts and now > end_ts)
             nano = td.max_bid_nano if td.is_buy_now else (td.min_bid_nano or td.initial_min_bid_nano)
             if nano and nano > 0:
-                prices[gift_address] = sale_data.SalePrice(nano=int(nano), jettons=False, complete=expired)
+                auc_end = None if td.is_buy_now else end_ts
+                prices[gift_address] = sale_data.SalePrice(
+                    nano=int(nano), jettons={}, complete=expired, auction_end_ts=auc_end,
+                )
         elif code.type == "auction":
             ad = auction_data.details(boc, code.version)
-            if ad is None:
+            if ad is None or ad.is_broken_state or ad.is_jetton_mode:
                 continue
-            done = bool(ad.end or (ad.end_time and now > ad.end_time))
+            if any(
+                sale_data.invalid_workchain(a) is not None
+                for a in (ad.fee_wallet, ad.royalty_address, ad.marketplace, ad.owner, ad.nft)
+            ):
+                continue
+            end_ts = int(ad.end_time) if (ad.end_time and ad.end_time > 1_000_000_000) else None
+            done = bool(ad.ended or ad.canceled or (end_ts and now > end_ts))
             nano = ad.last_bid_nano if ad.last_bid_nano > 0 else ad.min_bid_nano
             if nano and nano > 0:
-                prices[gift_address] = sale_data.SalePrice(nano=int(nano), jettons=False, complete=done)
+                prices[gift_address] = sale_data.SalePrice(
+                    nano=int(nano), jettons={}, complete=done, auction_end_ts=end_ts,
+                )
     return prices, [f"цены продажи: {e}" for e in bundle["errors"]]
 
 
@@ -231,6 +246,8 @@ def detect_unflagged_sales(
             continue
         sd = sale_data.details(boc, version)
         if sd is None or sd.complete or sd.nano <= 0:
+            continue
+        if sale_data.has_invalid_workchain(sd) is not None:
             continue
         if sd.nft and sd.nft != gift_addr:
             continue

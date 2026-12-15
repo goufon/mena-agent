@@ -25,7 +25,7 @@ Scan fixed-price listings, auctions, and unlisted wallets on the TON blockchain 
    - Call `ton_market_search(scope="listings", collection="<Collection Name>")` or `ton_gift_search(collections=["<Name>"], order="on_sale", pattern="<pattern>")` for targeted trait/pattern hunts.
 
 ## Channel 2 — Auctions (Deep Discounts with Strict `max_bid`)
-1. Call `ton_market_search(scope="underpriced", deal_kind="auction", max_price_gram=<budget>, driver="auto", limit=10)`.
+1. Call `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=72, max_price_gram=<budget>, driver="auto", limit=10)` to focus on auctions ending within 72h (avoid locking capital in 4–12 month Fragment auctions; widen `max_auction_hours` only if nothing ends soon).
 2. Inspect top auction candidates live via `ton_check_offer(address="<nft>", response_format="concise")` (for Fragment Teleitem auctions, pass the **NFT** address!).
 3. Check `end_time`, `last_bid_gram`, `min_bid_gram`, `min_step`, `max_bid_gram` (buyout), and all 4 floor levels.
 4. Calculate a **hard ceiling `max_bid`** BEFORE bidding:

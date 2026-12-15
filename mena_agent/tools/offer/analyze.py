@@ -48,6 +48,23 @@ def _signal(code: str, severity: str, text: str, **evidence) -> dict:
     return {"code": code, "severity": severity, "text": text, "evidence": evidence}
 
 
+def _check_workchains(fields: dict[str, str | None], found: list[dict], addr: str) -> None:
+    """Flag any contract address field pointing to a non-existent TON workchain (outside 0 and -1).
+
+    Sending an internal message (fee/royalty/payout) to an invalid workchain fails in TVM action phase,
+    making the sale/auction/swap unexecutable on-chain.
+    """
+    for field_name, target in fields.items():
+        wc = sale_data.invalid_workchain(target)
+        if wc is not None:
+            found.append(_signal(
+                "contract_invalid_workchain", "critical",
+                f"поле {field_name} в контракте указывает на несуществующий workchain {wc} ({target}) — "
+                "выплата/комиссия в TON не пройдёт, покупка или исполнение контракта сломаны",
+                contract=addr, field=field_name, address=target, workchain=wc,
+            ))
+
+
 def _check_market_fees(
     fee_pct: Fraction | None,
     roy_pct: Fraction | None,
@@ -376,6 +393,16 @@ def _check_contract(
                 out["sale_price_gram"] = _gram(sp.nano) if sp.nano else None
                 out["sale_complete"] = sp.complete
                 if sd is not None:
+                    _check_workchains(
+                        {
+                            "fee_wallet": sd.fee_wallet,
+                            "royalty_address": sd.royalty_address,
+                            "marketplace": sd.marketplace,
+                            "owner": sd.owner,
+                            "nft": sd.nft,
+                        },
+                        found, addr,
+                    )
                     _check_market_fees(sd.fee_percent, sd.royalty_percent, sd.fee_wallet, sd.marketplace, registry, out, found, addr)
                 if sp.complete:
                     found.append(_signal(
@@ -413,6 +440,16 @@ def _check_contract(
                 "last_bidder": ad.last_bidder,
                 "is_jetton_mode": ad.is_jetton_mode,
             }
+            _check_workchains(
+                {
+                    "fee_wallet": ad.fee_wallet,
+                    "royalty_address": ad.royalty_address,
+                    "marketplace": ad.marketplace,
+                    "owner": ad.owner,
+                    "nft": ad.nft,
+                },
+                found, addr,
+            )
             _check_market_fees(ad.fee_percent, ad.royalty_percent, ad.fee_wallet, ad.marketplace, registry, out, found, addr)
             if ad.canceled:
                 found.append(_signal(
@@ -462,6 +499,16 @@ def _check_contract(
                 "buyer": od.buyer,
                 "nft": od.nft,
             }
+            _check_workchains(
+                {
+                    "fee_wallet": od.fee_wallet,
+                    "royalty_address": od.royalty_address,
+                    "marketplace": od.marketplace,
+                    "buyer": od.buyer,
+                    "nft": od.nft,
+                },
+                found, addr,
+            )
             _check_market_fees(od.fee_percent, od.royalty_percent, od.fee_wallet, od.marketplace, registry, out, found, addr)
             if od.complete:
                 found.append(_signal(
@@ -493,6 +540,14 @@ def _check_contract(
                     contract=addr,
                 ))
                 return out
+            _check_workchains(
+                {
+                    "royalty_address": td.royalty_address,
+                    "beneficiary": td.beneficiary,
+                    "owner": td.owner,
+                },
+                found, addr,
+            )
             _check_market_fees(None, td.royalty_percent, None, None, registry, out, found, addr)
             if fragment_data.is_confirmed_fragment(td, registry):
                 out["confirmed_marketplace"] = "Fragment"
@@ -574,6 +629,15 @@ def _check_contract(
                 "nfts_total": bd.nfts_total_count,
                 "expires_at": iso_time(bd.expires_at) if bd.expires_at else None,
             }
+            _check_workchains(
+                {
+                    "fee_wallet": bd.fee_wallet,
+                    "royalty_address": bd.royalty_address,
+                    "marketplace": bd.marketplace,
+                    "owner": bd.owner,
+                },
+                found, addr,
+            )
             _check_market_fees(bd.fee_percent, bd.royalty_percent, bd.fee_wallet, bd.marketplace, registry, out, found, addr)
             if bd.state == 3:
                 found.append(_signal(
