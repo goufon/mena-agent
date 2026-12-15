@@ -1300,5 +1300,49 @@ def test_offer_card_shows_sales_stats_and_multilevel_gift_floor(reg):
     assert "История продаж NFT" in text and "последняя 18 GRAM; средняя 14 GRAM (по 3 продажам)" in text
 
 
+def test_offer_flags_invalid_workchain_and_concise_keeps_listing_age(reg):
+    gift_v1_hash = next(h for h, c in reg.contract_codes.items() if c.type == "fixprice_sale" and c.version == "gift_v1")
+    bad_fee = "6:a3935861f79daf59a13d6d182e1640210c02f98e3df18fda74b8f5ab141abf18"
+    fee_c = begin_cell().store_address(Address(bad_fee)).store_uint(200, 16).end_cell()
+    info_c = (
+        begin_cell()
+        .store_address(Address(W1))
+        .store_address(Address(NFT1))
+        .store_coins(2 * 10**9)
+        .store_uint(42, 64)
+        .store_ref(fee_c)
+        .end_cell()
+    )
+    sale_boc = base64.b64encode(
+        begin_cell().store_coins(2 * 10**9).store_uint(1, 8).store_ref(info_c).end_cell().to_boc()
+    ).decode()
+
+    offer = adapters.from_sale(NFT1, 2_040_000_000, seller=W1, contract=CONTRACT, platform="direct", status="ACTIVE")
+    bundle = _base_bundle(
+        offer,
+        nft_batch={NFT1: {"address": NFT1, "owner": CONTRACT, "real_owner": W1, "on_sale": True}},
+        sbt_flags={NFT1: False},
+        deep_nfts={NFT1: {
+            "as_of": {"last_action_time": "2026-12-06T22:55:03Z", "fetched_at": "2026-12-15T18:00:00Z"},
+            "totals": {"transfers": 3, "owners": 2, "sales": 1, "swaps": 0},
+            "sales": [],
+            "signals": {},
+        }},
+        contract_state={"address": CONTRACT, "status": "active", "code_hash": gift_v1_hash, "data_boc": sale_boc},
+    )
+    res = analyze(bundle, reg)
+    crit_codes = [s["code"] for s in res["signals"] if s["severity"] == "critical"]
+    assert "contract_invalid_workchain" in crit_codes
+    assert "confirmed_marketplace" not in res["contract"]
+
+    short = concise(res)
+    assert short["nfts"][0]["listing_age_days"] == 8
+    assert short["nfts"][0]["listed_since"] == "2026-12-06"
+    short_text = "\n".join(card(short, Labels()))
+    assert "Возраст текущего выставления NFT" in short_text and "~8 дн (с 2026-12-06)" in short_text
+    assert "workchain 6" in short_text
+
+
+
 
 

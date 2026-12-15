@@ -260,8 +260,8 @@ def _seed_underpriced_store(tmp_path, reg):
                 (raw, cid, i, m_common, b_plain, s_star),
             )
             store._db.execute(
-                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
-                (raw, cid, sale, (10 + (i % 5)) * 10**9, "priced", ts - 120),
+                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (raw, cid, sale, (10 + (i % 5)) * 10**9, "priced", ts - 120, None),
             )
 
         # 2. Genuine underpriced candidate: model=Golden + backdrop=Black at 20 GRAM,
@@ -273,8 +273,8 @@ def _seed_underpriced_store(tmp_path, reg):
             (target_raw, cid, 777, m_rare, b_black, s_star),
         )
         store._db.execute(
-            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
-            (target_raw, cid, target_sale, 20 * 10**9, "priced", ts - 120),
+            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (target_raw, cid, target_sale, 20 * 10**9, "priced", ts - 120, None),
         )
         for j in range(1, 12):
             raw = bytes.fromhex(f"{(100 + j):064x}")
@@ -284,11 +284,11 @@ def _seed_underpriced_store(tmp_path, reg):
                 (raw, cid, 800 + j, m_rare, b_black, s_star),
             )
             store._db.execute(
-                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
-                (raw, cid, sale, (50 + j * 5) * 10**9, "priced", ts - 120),
+                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (raw, cid, sale, (50 + j * 5) * 10**9, "priced", ts - 120, None),
             )
 
-        # 3. Auction peer (sale_contract=NULL) at 40 GRAM for model=Golden:
+        # 3. Auction peer (sale_contract=NULL) at 40 GRAM for model=Golden (long 120d auction):
         #    must count as a real peer for model=Golden (so fixed-sale 20 GRAM sees next=40, NOT 55!),
         #    while backdrop=Black (which has no auction) still sees next=55 -> strongest driver = backdrop=Black (-63.6%)!
         auc_raw = bytes.fromhex(f"{200:064x}")
@@ -297,11 +297,11 @@ def _seed_underpriced_store(tmp_path, reg):
             (auc_raw, cid, 999, m_rare, b_plain, s_star),
         )
         store._db.execute(
-            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
-            (auc_raw, cid, None, 40 * 10**9, "priced", ts - 120),
+            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (auc_raw, cid, None, 40 * 10**9, "priced", ts - 120, NOW + 120 * 86_400),
         )
 
-        # 3b. Genuine underpriced auction (sale_contract=NULL) at 12 GRAM for backdrop=Purple
+        # 3b. Genuine underpriced auction (sale_contract=NULL) at 12 GRAM for backdrop=Purple ending in 24h
         b_purple = store._trait_id("backdrop", "Purple")
         auc_deal = bytes.fromhex(f"{250:064x}")
         store._db.execute(
@@ -309,8 +309,8 @@ def _seed_underpriced_store(tmp_path, reg):
             (auc_deal, cid, 250, m_common, b_purple, s_star),
         )
         store._db.execute(
-            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
-            (auc_deal, cid, None, 12 * 10**9, "priced", ts - 120),
+            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (auc_deal, cid, None, 12 * 10**9, "priced", ts - 120, NOW + 24 * 3600),
         )
         for p in range(1, 12):
             raw = bytes.fromhex(f"{(250 + p):064x}")
@@ -319,8 +319,8 @@ def _seed_underpriced_store(tmp_path, reg):
                 (raw, cid, 250 + p, m_common, b_purple, s_star),
             )
             store._db.execute(
-                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
-                (raw, cid, f"0:{(2500 + p):064x}", (45 + p * 5) * 10**9, "priced", ts - 120),
+                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (raw, cid, f"0:{(2500 + p):064x}", (45 + p * 5) * 10**9, "priced", ts - 120, None),
             )
 
         # 4. Whale-wall trap: 1 item at 15 GRAM, 12 peers ALL at identical 500 GRAM -> 1 distinct price!
@@ -330,8 +330,8 @@ def _seed_underpriced_store(tmp_path, reg):
             (ww_raw, cid, 300, m_whale, b_plain, s_star),
         )
         store._db.execute(
-            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
-            (ww_raw, cid, f"0:{3000:064x}", 15 * 10**9, "priced", ts - 120),
+            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (ww_raw, cid, f"0:{3000:064x}", 15 * 10**9, "priced", ts - 120, None),
         )
         for k in range(1, 13):
             raw = bytes.fromhex(f"{(300 + k):064x}")
@@ -340,8 +340,8 @@ def _seed_underpriced_store(tmp_path, reg):
                 (raw, cid, 300 + k, m_whale, b_plain, s_star),
             )
             store._db.execute(
-                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
-                (raw, cid, f"0:{(3000 + k):064x}", 500 * 10**9, "priced", ts - 120),
+                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (raw, cid, f"0:{(3000 + k):064x}", 500 * 10**9, "priced", ts - 120, None),
             )
 
         store._db.execute(
@@ -361,9 +361,13 @@ def test_underpriced_scanner_filters_auctions_and_whale_walls(tmp_path, reg):
         res_model = get_market_search(
             scope="underpriced", deal_kind="sale", driver="model", max_price_gram=100, store=store, now=NOW,
         )
-        # 3. Auctions mode (deal_kind="auction") surfaces the 12 GRAM Purple auction vs 50 GRAM peers!
+        # 3. Auctions mode (deal_kind="auction") surfaces the 12 GRAM Purple auction (ends in 24h)
         res_auc = get_market_search(
-            scope="underpriced", deal_kind="auction", max_price_gram=100, store=store, now=NOW,
+            scope="underpriced", deal_kind="auction", max_auction_hours=72, max_price_gram=100, store=store, now=NOW,
+        )
+        # 4. Strict 12h window filters out the 24h auction
+        res_auc_too_soon = get_market_search(
+            scope="underpriced", deal_kind="auction", max_auction_hours=12, max_price_gram=100, store=store, now=NOW,
         )
     finally:
         store.close()
@@ -385,12 +389,14 @@ def test_underpriced_scanner_filters_auctions_and_whale_walls(tmp_path, reg):
     assert res_model["items"][0]["driver"]["next_lowest_gram"] == "40"
     assert res_model["items"][0]["driver"]["discount_vs_next_pct"] == 50.0
 
-    # Prove deal_kind="auction" discovers genuine auction bargains
+    # Prove deal_kind="auction" discovers genuine soon-ending auction bargains and filters by max_auction_hours
     assert len(res_auc["items"]) == 1
     auc_it = res_auc["items"][0]
     assert auc_it["listing_kind"] == "auction" and auc_it["contract"] is None
     assert auc_it["price_gram"] == "12" and auc_it["driver"]["next_lowest_gram"] == "50"
     assert auc_it["driver"]["discount_vs_next_pct"] == 76.0
+    assert auc_it["auction_ends_in_hours"] == 24.0
+    assert res_auc_too_soon["items"] == []
 
     labels = Labels()
     labels.add(res)
@@ -403,7 +409,8 @@ def test_underpriced_scanner_filters_auctions_and_whale_walls(tmp_path, reg):
 
     auc_labels = Labels()
     auc_labels.add(res_auc)
-    assert "[аукцион]" in "\n".join(card(res_auc, auc_labels))
+    auc_card = "\n".join(card(res_auc, auc_labels))
+    assert "[аукцион]" in auc_card and "~24.0ч" in auc_card
 
 
 def test_offer_guide_supply_pressure_and_listing_age():
@@ -454,10 +461,18 @@ def test_underpriced_scanner_price_bounds_empty_store_and_guard(tmp_path, reg):
 
     args, err = guard.check_call(
         MARKET,
-        json.dumps({"scope": "underpriced", "driver": "backdrop", "max_price_gram": 150, "limit": 5}),
+        json.dumps({"scope": "underpriced", "driver": "backdrop", "max_price_gram": 150, "max_auction_hours": 72, "limit": 5}),
         "Найди недооценённые подарки",
     )
     assert err is None and args["scope"] == "underpriced" and args["driver"] == "backdrop" and args["max_price_gram"] == 150
+    assert args["max_auction_hours"] == 72.0
+
+    _, bad_hrs = guard.check_call(
+        MARKET,
+        json.dumps({"scope": "underpriced", "max_auction_hours": 0}),
+        "Найди недооценённые подарки",
+    )
+    assert bad_hrs is not None
 
     _, bad_drv = guard.check_call(
         MARKET,

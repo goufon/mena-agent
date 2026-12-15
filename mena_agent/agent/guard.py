@@ -136,6 +136,13 @@ def check_call(
             checked[field] = value or "auto"
             if checked[field] not in DRIVERS:
                 return None, f"driver должен быть одним из {DRIVERS}"
+        elif kind == "auction_hours":
+            if value is None:
+                checked[field] = None
+            elif isinstance(value, (int, float)) and not isinstance(value, bool) and 1 <= float(value) <= 8760:
+                checked[field] = float(value)
+            else:
+                return None, "max_auction_hours — число часов от 1 до 8760 или null"
         elif kind == "min_count":
             checked[field] = 1 if value is None else value
             if not isinstance(checked[field], int) or isinstance(checked[field], bool) or not 1 <= checked[field] <= 100:

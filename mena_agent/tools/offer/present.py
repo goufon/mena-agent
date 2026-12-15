@@ -152,7 +152,8 @@ def concise(result: dict, *, max_bytes: int = MAX_CONCISE_BYTES) -> dict:
     for n in shown_nfts:
         item = {k: n[k] for k in ("address", "side", "found", "deep_checked", "actual_owner", "burned", "is_sbt",
                                   "collection_in_registry", "collection_registry_name", "totals",
-                                  "last_sale", "sales_stats", "gift_price_guide") if k in n}
+                                  "last_sale", "sales_stats", "gift_price_guide",
+                                  "listing_age_days", "listed_since") if k in n}
         short_nfts.append(item)
 
     omitted = dict(result.get("omitted") or {})

@@ -631,6 +631,7 @@ def analyze_underpriced(
     driver: str = "auto",
     min_price_nano: int | None = None,
     max_price_nano: int | None = None,
+    max_auction_hours: float | None = None,
     now_ts: int | None = None,
 ) -> dict:
     """Format local GiftStore underpriced scan into deterministic market output (no network)."""
@@ -662,6 +663,9 @@ def analyze_underpriced(
         nft_addrs.append(nft_addr)
         if contract_addr:
             sale_addrs.append(contract_addr)
+        auc_end_ts = raw_item.get("auction_end_ts")
+        auc_end_iso = iso_time(int(auc_end_ts)) if auc_end_ts else None
+        auc_hours_left = round((int(auc_end_ts) - ts) / 3600.0, 1) if auc_end_ts else None
         items_out.append({
             "nft": nft_addr,
             "contract": contract_addr,
@@ -671,6 +675,7 @@ def analyze_underpriced(
             "traits": traits,
             "patterns": pats,
             "listing_kind": raw_item.get("listing_kind", "fixed_sale"),
+            **({"auction_end_time": auc_end_iso, "auction_ends_in_hours": auc_hours_left} if auc_end_iso else {}),
             "price_gram": _gram(raw_item["price_nano"]),
             "collection_floor_gram": _gram(raw_item["collection_floor_nano"]),
             "driver": {
@@ -718,6 +723,7 @@ def analyze_underpriced(
             "deal_kind": u_kind,
             "min_price_gram": _gram(min_price_nano) if min_price_nano is not None else None,
             "max_price_gram": _gram(max_price_nano) if max_price_nano is not None else None,
+            **({"max_auction_hours": max_auction_hours} if max_auction_hours is not None else {}),
         },
         "scan_summary": {
             "indexed_collections": scan.get("indexed_collections", 0),

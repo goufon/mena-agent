@@ -35,6 +35,7 @@ def main() -> None:
     ap.add_argument("--only", default=None, help="One gift collection by name")
     ap.add_argument("--quick", action="store_true", help="Incremental update (sort_by_last_transaction_lt) for indexed collections")
     ap.add_argument("--older", type=float, default=None, help="Re-index collections whose listing index is older than DAYS")
+    ap.add_argument("--backfill-auction-ends", action="store_true", help="Populate auction_end_ts for indexed teleitem listings")
     ap.add_argument("--models", action="store_true", help="Print per-model floor map after syncing")
     a = ap.parse_args()
 
@@ -51,6 +52,17 @@ def main() -> None:
     failed: list[str] = []
     try:
         with ToncenterClient() as client:
+            if a.backfill_auction_ends:
+                started = time.time()
+                caddr = entries[0].address if a.only else None
+                res = store.backfill_auction_ends(client, registry, collection=caddr)
+                dt = time.time() - started
+                print(
+                    f"backfill auction_end_ts: проверено {res['checked']}, обновлено {res['updated']}, "
+                    f"удалено истёкших {res['expired_removed']} за {dt:.1f} с",
+                    flush=True,
+                )
+                return
             for entry in entries:
                 synced_at = store.listing_synced_at(entry.address)
                 started = time.time()

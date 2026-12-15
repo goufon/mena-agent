@@ -126,3 +126,59 @@ def test_broken_uninitialized_v3r3_with_addr_none_is_rejected():
     assert sale_data.price(boc, "v3r3") is None
 
 
+def test_gift_v1_invalid_workchain_fee_wallet_detected_and_skipped_in_index():
+    """Reproduces mainnet Tama Gadgets #41657 sale 0:14089f9f... whose fee_address targets workchain 6:
+    details() decodes it so offer analysis can raise a CRITICAL signal, while has_invalid_workchain() flags it
+    and gifts.fetch.sale_prices / detect_unflagged_sales exclude it from the floor index."""
+    import base64
+    from pytoniq_core import Address, begin_cell
+    from mena_agent.registry import load as load_registry
+    from mena_agent.tools.gifts.fetch import detect_unflagged_sales, sale_prices
+
+    reg = load_registry()
+    gift_v1_hash = next(h for h, c in reg.contract_codes.items() if c.type == "fixprice_sale" and c.version == "gift_v1")
+    seller = "0:b20ee637333542a2ce104b5cc2290b10230e35ed01a55695cf25e7af739cffbb"
+    nft = "0:2579e600d4228f8f8bcf125283be21f2442b9270303dac7d04e190491ea9b275"
+    sale_addr = "0:14089f9fa4d040d2aa7c3f8266e714de4dfa2af8662b56f18d0ee488cbe5e054"
+    bad_fee = "6:a3935861f79daf59a13d6d182e1640210c02f98e3df18fda74b8f5ab141abf18"
+
+    fee_c = begin_cell().store_address(Address(bad_fee)).store_uint(200, 16).end_cell()
+    info_c = (
+        begin_cell()
+        .store_address(Address(seller))
+        .store_address(Address(nft))
+        .store_coins(2_000_000_000)
+        .store_uint(117741826904162305, 64)
+        .store_ref(fee_c)
+        .end_cell()
+    )
+    root = begin_cell().store_coins(2_000_000_000).store_uint(1, 8).store_ref(info_c).end_cell()
+    boc = base64.b64encode(root.to_boc()).decode()
+
+    sd = sale_data.details(boc, "gift_v1")
+    assert sd is not None and sd.nano == 2_040_000_000 and sd.fee_wallet == bad_fee
+    assert sale_data.invalid_workchain(bad_fee) == 6
+    assert sale_data.invalid_workchain(seller) is None
+    assert sale_data.has_invalid_workchain(sd) == ("fee_wallet", bad_fee, 6)
+
+    class FakeClient:
+        def get(self, path, params=None):
+            return {
+                "accounts": [{
+                    "address": sale_addr.upper(),
+                    "status": "active",
+                    "code_hash": gift_v1_hash,
+                    "data_boc": boc,
+                }]
+            }
+
+    prices, errs = sale_prices(FakeClient(), [{"address": nft, "on_sale": True, "sale_contract": sale_addr}], reg)
+    assert errs == [] and prices == {}
+
+    u_prices, u_contracts, u_errs = detect_unflagged_sales(
+        FakeClient(), [{"address": nft, "on_sale": False, "owner": sale_addr}], reg,
+    )
+    assert u_errs == [] and u_prices == {} and u_contracts == {}
+
+
+
