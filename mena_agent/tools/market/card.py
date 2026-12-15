@@ -13,6 +13,7 @@ SCOPE_RU = {
     "listings": "Листинги и аукционы",
     "deals": "Свежие активные сделки",
     "holders": "Активные держатели (не на продаже)",
+    "underpriced": "Недооценённые подарки Telegram (локальный индекс)",
 }
 KIND_RU = {"sale": "продажа", "auction": "аукцион", "swap": "обмен"}
 
@@ -51,15 +52,43 @@ def card(result: dict, labels: Labels) -> list[str]:
         lines.append("  Сводка среза: " + "; ".join(ms_parts))
 
     if ss := result.get("scan_summary"):
-        lines.append(
-            f"  Срез держателей: просмотрено NFT {ss['scanned_nfts']} "
-            f"(на продаже пропущено {ss['skipped_on_sale']}, в Telegram {ss['skipped_in_telegram']}); "
-            f"проверено кошельков {ss['wallets_checked']}, активных подходит {ss['active_holders_found']}"
-        )
+        if scope == "underpriced":
+            age = ss.get("oldest_sync_age_min")
+            age_txt = f"; индекс до {age} мин назад" if age is not None else ""
+            lines.append(
+                f"  Скан индекса: коллекций {ss['indexed_collections']}, "
+                f"фиксированных продаж {ss['scanned_listings']}, "
+                f"кандидатов найдено {ss['candidates_total']}{age_txt}"
+            )
+        else:
+            lines.append(
+                f"  Срез держателей: просмотрено NFT {ss['scanned_nfts']} "
+                f"(на продаже пропущено {ss['skipped_on_sale']}, в Telegram {ss['skipped_in_telegram']}); "
+                f"проверено кошельков {ss['wallets_checked']}, активных подходит {ss['active_holders_found']}"
+            )
 
     items = result.get("items") or []
     if not items:
         lines.append("  Подходящих позиций не найдено.")
+    elif scope == "underpriced":
+        for it in items:
+            cname = it.get("collection_name") or labels.tag(it["collection_address"])
+            num = f" #{it['number']}" if it.get("number") is not None else ""
+            pats = it.get("patterns") or []
+            pat_txt = " [" + ", ".join(PATTERN_RU.get(p, p) for p in pats) + "]" if pats else ""
+            drv = it["driver"]
+            drv_label = f"{drv['kind']}={drv['value']}" if drv["kind"] != "collection" else "флор коллекции"
+            parts = [
+                f"{cname}{num}{pat_txt}: {it['price_gram']} GRAM "
+                f"(−{drv['discount_vs_next_pct']}% к 2-му {drv['next_lowest_gram']} GRAM; "
+                f"3-й {drv['third_lowest_gram']}, медиана {drv['median_gram']}, "
+                f"конкурентов {drv['peers_count']}/{drv['distinct_top15']} цен; "
+                f"драйвер: {drv_label}; флор коллекции {it['collection_floor_gram']} GRAM)",
+                f"NFT {labels.tag(it['nft'])}",
+            ]
+            if it.get("contract"):
+                parts.append(f"контракт {labels.tag(it['contract'])}")
+            lines.append("  - " + "; ".join(parts))
     elif scope == "holders":
         for h in items:
             nft_parts = []

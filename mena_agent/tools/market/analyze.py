@@ -18,9 +18,10 @@ from mena_agent.detectors import roles, signals as sig
 from mena_agent.registry import Registry
 from mena_agent.tools.gifts.patterns import detect_patterns
 
-SCOPES = ("listings", "deals", "holders")
+SCOPES = ("listings", "deals", "holders", "underpriced")
 MARKETPLACES = ("getgems", "marketapp", "fragment", "mena")
 DEAL_KINDS = ("all", "sale", "auction", "swap")
+DRIVERS = ("auto", "model", "backdrop", "symbol", "collection", "all")
 
 
 def _gram(nano: int) -> str:
@@ -619,4 +620,124 @@ def analyze_holders(
     }
     if len(holders_out) > len(shown):
         out["omitted"] = {"not_shown": len(holders_out) - len(shown)}
+    return out
+
+
+def analyze_underpriced(
+    scan: dict,
+    registry: Registry,
+    *,
+    collection_address: str | None = None,
+    driver: str = "auto",
+    min_price_nano: int | None = None,
+    max_price_nano: int | None = None,
+    now_ts: int | None = None,
+) -> dict:
+    """Format local GiftStore underpriced scan into deterministic market output (no network)."""
+    import time as _time
+
+    ts = int(now_ts if now_ts is not None else _time.time())
+    coll_entry = registry.collections.get(collection_address) if collection_address else None
+    if scan.get("not_indexed"):
+        return {
+            "scope": "underpriced",
+            "as_of": iso_time(ts),
+            "complete": False,
+            "errors": ["локальный индекс листингов подарков не заполнен (запустите scripts/sync_listings.py)"],
+            "items": [],
+            "signals": [],
+        }
+
+    items_out: list[dict] = []
+    nft_addrs: list[str] = []
+    sale_addrs: list[str] = []
+    for raw_item in scan.get("items") or []:
+        caddr = raw_item["collection_address"]
+        centry = registry.collections.get(caddr)
+        traits = raw_item.get("traits") or {}
+        pats = detect_patterns(raw_item.get("number"), traits.get("model"), traits.get("backdrop"))
+        drv = raw_item["driver"]
+        nft_addr = raw_item["nft"]
+        contract_addr = raw_item.get("contract")
+        nft_addrs.append(nft_addr)
+        if contract_addr:
+            sale_addrs.append(contract_addr)
+        items_out.append({
+            "nft": nft_addr,
+            "contract": contract_addr,
+            "collection_address": caddr,
+            "collection_name": centry.name if centry else None,
+            "number": raw_item.get("number"),
+            "traits": traits,
+            "patterns": pats,
+            "listing_kind": raw_item.get("listing_kind", "fixed_sale"),
+            "price_gram": _gram(raw_item["price_nano"]),
+            "collection_floor_gram": _gram(raw_item["collection_floor_nano"]),
+            "driver": {
+                "kind": drv["kind"],
+                "value": drv["value"],
+                "peers_count": drv["peers_count"],
+                "distinct_top15": drv["distinct_top15"],
+                "next_lowest_gram": _gram(drv["next_lowest_nano"]),
+                "third_lowest_gram": _gram(drv["third_lowest_nano"]),
+                "median_gram": _gram(drv["median_nano"]),
+                "discount_vs_next_pct": drv["discount_vs_next_pct"],
+                "discount_vs_median_pct": drv["discount_vs_median_pct"],
+                "next_vs_collection": drv.get("next_vs_collection"),
+            },
+            "index_age_min": round(raw_item.get("index_age_s", 0) / 60.0, 1),
+        })
+
+    role_map: dict[str, list[str]] = {}
+    if nft_addrs:
+        role_map["NFT"] = list(dict.fromkeys(nft_addrs))
+    if sale_addrs:
+        role_map["контракт продажи"] = list(dict.fromkeys(sale_addrs))
+
+    signals_out: list[dict] = []
+    oldest_s = scan.get("oldest_sync_age_s")
+    if oldest_s is not None and oldest_s > 600:
+        signals_out.append({
+            "kind": "stale_local_index",
+            "severity": "info",
+            "text": (
+                f"локальный индекс обновлялся до {oldest_s // 60} мин назад — "
+                "перед сделкой обязательно перепроверь выбранного кандидата вживую через ton_check_offer"
+            ),
+        })
+
+    out: dict = {
+        "scope": "underpriced",
+        "as_of": iso_time(ts),
+        "complete": True,
+        "errors": [],
+        "source": "local_listing_index",
+        "filters": {
+            "driver": driver,
+            "min_price_gram": _gram(min_price_nano) if min_price_nano is not None else None,
+            "max_price_gram": _gram(max_price_nano) if max_price_nano is not None else None,
+            "fixed_sale_only": True,
+        },
+        "scan_summary": {
+            "indexed_collections": scan.get("indexed_collections", 0),
+            "scanned_listings": scan.get("scanned_listings", 0),
+            "candidates_total": scan.get("candidates_total", len(items_out)),
+            "oldest_sync_age_min": round(oldest_s / 60.0, 1) if oldest_s is not None else None,
+        },
+        "total_matched": scan.get("candidates_total", len(items_out)),
+        "shown_count": len(items_out),
+        "items": items_out,
+        "signals": signals_out,
+        "next_step": "перепроверь топ-кандидатов вживую через ton_check_offer (по адресу contract) перед любым решением",
+        "roles": role_map,
+    }
+    if collection_address:
+        out["collection"] = {
+            "address": collection_address,
+            "name": coll_entry.name if coll_entry else None,
+            "in_registry": coll_entry is not None,
+        }
+    total_matched = out["total_matched"]
+    if total_matched > len(items_out):
+        out["omitted"] = {"not_shown": total_matched - len(items_out)}
     return out

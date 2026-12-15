@@ -230,3 +230,163 @@ def test_listings_emits_omitted_not_shown_when_truncated(reg):
     res = analyze_listings(bundle, reg, limit=1)
     assert res["total_matched"] == 2 and res["shown_count"] == 1 and len(res["items"]) == 1
     assert res["omitted"]["not_shown"] == 1
+
+
+def _seed_underpriced_store(tmp_path, reg):
+    from mena_agent.tools.gifts.store import GiftStore
+
+    store = GiftStore(tmp_path / "gifts.sqlite")
+    coll_addr = next(iter(reg.collections))
+    cid = store._collection_id(coll_addr)
+    ts = float(NOW)
+    with store._db:
+        store._db.execute(
+            "UPDATE collection SET synced_at = ?, full_at = ?, gifts = 60 WHERE id = ?",
+            (ts, ts, cid),
+        )
+        m_rare = store._trait_id("model", "Golden")
+        m_common = store._trait_id("model", "Plain")
+        m_whale = store._trait_id("model", "WhaleWall")
+        b_black = store._trait_id("backdrop", "Black")
+        b_plain = store._trait_id("backdrop", "Blue")
+        s_star = store._trait_id("symbol", "Star")
+
+        # 1. Baseline collection floor items at 10 GRAM (common model/backdrop)
+        for i in range(1, 16):
+            raw = bytes.fromhex(f"{i:064x}")
+            sale = f"0:{(1000 + i):064x}"
+            store._db.execute(
+                "INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)",
+                (raw, cid, i, m_common, b_plain, s_star),
+            )
+            store._db.execute(
+                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
+                (raw, cid, sale, (10 + (i % 5)) * 10**9, "priced", ts - 120),
+            )
+
+        # 2. Genuine underpriced candidate: model=Golden + backdrop=Black at 20 GRAM,
+        #    while 11 other Golden peers are 50, 55, 60, 65, ... (many distinct prices!)
+        target_raw = bytes.fromhex(f"{100:064x}")
+        target_sale = f"0:{2000:064x}"
+        store._db.execute(
+            "INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)",
+            (target_raw, cid, 777, m_rare, b_black, s_star),
+        )
+        store._db.execute(
+            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
+            (target_raw, cid, target_sale, 20 * 10**9, "priced", ts - 120),
+        )
+        for j in range(1, 12):
+            raw = bytes.fromhex(f"{(100 + j):064x}")
+            sale = f"0:{(2000 + j):064x}"
+            store._db.execute(
+                "INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)",
+                (raw, cid, 800 + j, m_rare, b_black, s_star),
+            )
+            store._db.execute(
+                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
+                (raw, cid, sale, (50 + j * 5) * 10**9, "priced", ts - 120),
+            )
+
+        # 3. Auction trap (sale_contract=NULL) at 5 GRAM for model=Golden -> must be ignored!
+        auc_raw = bytes.fromhex(f"{200:064x}")
+        store._db.execute(
+            "INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)",
+            (auc_raw, cid, 999, m_rare, b_plain, s_star),
+        )
+        store._db.execute(
+            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
+            (auc_raw, cid, None, 5 * 10**9, "priced", ts - 120),
+        )
+
+        # 4. Whale-wall trap: 1 item at 15 GRAM, 12 peers ALL at identical 500 GRAM -> 1 distinct price!
+        ww_raw = bytes.fromhex(f"{300:064x}")
+        store._db.execute(
+            "INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)",
+            (ww_raw, cid, 300, m_whale, b_plain, s_star),
+        )
+        store._db.execute(
+            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
+            (ww_raw, cid, f"0:{3000:064x}", 15 * 10**9, "priced", ts - 120),
+        )
+        for k in range(1, 13):
+            raw = bytes.fromhex(f"{(300 + k):064x}")
+            store._db.execute(
+                "INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)",
+                (raw, cid, 300 + k, m_whale, b_plain, s_star),
+            )
+            store._db.execute(
+                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?)",
+                (raw, cid, f"0:{(3000 + k):064x}", 500 * 10**9, "priced", ts - 120),
+            )
+
+        store._db.execute(
+            "INSERT INTO listing_sync VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (cid, ts - 120, ts - 120, 1000, 41, 41, 10 * 10**9),
+        )
+    return store, coll_addr, f"0:{100:064x}", target_sale
+
+
+def test_underpriced_scanner_filters_auctions_and_whale_walls(tmp_path, reg):
+    store, _, target_nft, target_sale = _seed_underpriced_store(tmp_path, reg)
+    try:
+        res = get_market_search(scope="underpriced", max_price_gram=100, store=store, now=NOW)
+    finally:
+        store.close()
+
+    assert res["complete"] is True and res["scope"] == "underpriced"
+    assert res["scan_summary"]["indexed_collections"] == 1
+    # Only the genuine Golden/Black fixed-sale candidate survives:
+    # auction (5 GRAM) excluded, whale-wall (15 vs 12x500) excluded, deduplicated across model & backdrop!
+    assert len(res["items"]) == 1
+    it = res["items"][0]
+    assert it["nft"] == target_nft and it["contract"] == target_sale
+    assert it["price_gram"] == "20" and it["collection_floor_gram"] == "10"
+    assert it["driver"]["next_lowest_gram"] == "55"
+    assert it["driver"]["third_lowest_gram"] == "60"
+    assert it["driver"]["peers_count"] == 11
+    assert it["driver"]["discount_vs_next_pct"] == 63.6
+    assert "repdigit" in it["patterns"]
+
+    labels = Labels()
+    labels.add(res)
+    lines = card(res, labels)
+    joined = "\n".join(lines)
+    assert "Недооценённые подарки" in joined and "−63.6%" in joined and "55 GRAM" in joined
+    legend = labels.legend(*lines)
+    assert any(to_friendly(target_nft) in line for line in legend)
+    assert any(to_friendly(target_sale) in line for line in legend)
+
+
+def test_underpriced_scanner_price_bounds_empty_store_and_guard(tmp_path, reg):
+    from mena_agent.tools.gifts.store import GiftStore
+
+    empty = GiftStore(tmp_path / "empty.sqlite")
+    try:
+        r_empty = get_market_search(scope="underpriced", store=empty, now=NOW)
+    finally:
+        empty.close()
+    assert r_empty["complete"] is False and r_empty["errors"]
+
+    store, _, _, _ = _seed_underpriced_store(tmp_path, reg)
+    try:
+        too_cheap = get_market_search(scope="underpriced", max_price_gram=10, store=store, now=NOW)
+        assert too_cheap["complete"] is True and too_cheap["items"] == []
+        sym_only = get_market_search(scope="underpriced", driver="symbol", store=store, now=NOW)
+        assert sym_only["complete"] is True and sym_only["items"] == []
+    finally:
+        store.close()
+
+    args, err = guard.check_call(
+        MARKET,
+        json.dumps({"scope": "underpriced", "driver": "backdrop", "max_price_gram": 150, "limit": 5}),
+        "Найди недооценённые подарки",
+    )
+    assert err is None and args["scope"] == "underpriced" and args["driver"] == "backdrop" and args["max_price_gram"] == 150
+
+    _, bad_drv = guard.check_call(
+        MARKET,
+        json.dumps({"scope": "underpriced", "driver": "invalid"}),
+        "Найди недооценённые подарки",
+    )
+    assert bad_drv is not None

@@ -11,7 +11,7 @@ import json
 import re
 
 from ..ton.address import AddressError, normalize
-from .tools import DEAL_KINDS, FORMATS, MARKETPLACES, MAX_COLLECTIONS, MAX_NAME, MAX_WALLETS, ORDERS, PATTERNS, SCOPES, TOOLS
+from .tools import DEAL_KINDS, DRIVERS, FORMATS, MARKETPLACES, MAX_COLLECTIONS, MAX_NAME, MAX_WALLETS, ORDERS, PATTERNS, SCOPES, TOOLS
 
 
 _ADDRESS_RE = re.compile(r"(?<![A-Za-z0-9_-])[EU]Q[A-Za-z0-9_-]{46}(?![A-Za-z0-9_-])|-?\d+:[0-9a-fA-F]{64}")
@@ -132,6 +132,10 @@ def check_call(
             checked[field] = value or "all"
             if checked[field] not in DEAL_KINDS:
                 return None, f"deal_kind должен быть одним из {DEAL_KINDS}"
+        elif kind == "market_driver":
+            checked[field] = value or "auto"
+            if checked[field] not in DRIVERS:
+                return None, f"driver должен быть одним из {DRIVERS}"
         elif kind == "min_count":
             checked[field] = 1 if value is None else value
             if not isinstance(checked[field], int) or isinstance(checked[field], bool) or not 1 <= checked[field] <= 100:

@@ -17,11 +17,13 @@ from mena_agent.tools.gifts.store import GiftStore
 
 from .analyze import (
     DEAL_KINDS,
+    DRIVERS,
     MARKETPLACES,
     SCOPES,
     analyze_deals,
     analyze_holders,
     analyze_listings,
+    analyze_underpriced,
     decode_bundle_deals,
 )
 from .card import card
@@ -63,6 +65,7 @@ def get_market_search(
     collection: str | None = None,
     marketplace: str | None = None,
     deal_kind: str = "all",
+    driver: str = "auto",
     min_price_gram: float | int | str | None = None,
     max_price_gram: float | int | str | None = None,
     owner_active_days: int | None = None,
@@ -75,7 +78,7 @@ def get_market_search(
     mena_api_url: str | None = None,
     now: int | None = None,
 ) -> dict:
-    """Scan active TON listings/auctions, live marketplace deals/swaps, or unlisted active holders."""
+    """Scan active TON listings/auctions, live marketplace deals/swaps, unlisted active holders, or underpriced gifts."""
     if response_format not in FORMATS:
         return {"complete": False, "errors": [f"response_format должен быть одним из {FORMATS}"]}
     if scope not in SCOPES:
@@ -84,6 +87,8 @@ def get_market_search(
         return {"complete": False, "errors": [f"marketplace должен быть одним из {MARKETPLACES}"]}
     if deal_kind not in DEAL_KINDS:
         return {"complete": False, "errors": [f"deal_kind должен быть одним из {DEAL_KINDS}"]}
+    if driver not in DRIVERS:
+        return {"complete": False, "errors": [f"driver должен быть одним из {DRIVERS}"]}
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= MAX_LIMIT:
         return {"complete": False, "errors": [f"limit — целое число от 1 до {MAX_LIMIT}"]}
     min_nano = _to_nano(min_price_gram) if min_price_gram is not None else None
@@ -120,6 +125,38 @@ def get_market_search(
         }
 
     mp_norm = marketplace.lower() if marketplace else None
+    if scope == "underpriced":
+        own_store = store is None
+        gs = store or GiftStore()
+        try:
+            if coll_addr is not None:
+                own_c = client is None
+                c = client or ToncenterClient()
+                try:
+                    gs.ensure_fresh_listings(c, coll_addr, registry)
+                except Exception:
+                    pass
+                finally:
+                    if own_c:
+                        c.close()
+            scan = gs.scan_underpriced(
+                collection=coll_addr,
+                min_price_nano=min_nano,
+                max_price_nano=max_nano,
+                driver=driver,
+                limit=limit,
+                now=(lambda: float(now)) if now is not None else __import__("time").time,
+            )
+        finally:
+            if own_store:
+                gs.close()
+        result = analyze_underpriced(
+            scan, registry,
+            collection_address=coll_addr, driver=driver,
+            min_price_nano=min_nano, max_price_nano=max_nano, now_ts=now,
+        )
+        return concise(result) if response_format == "concise" else result
+
     own_client = client is None
     client = client or ToncenterClient()
     try:
@@ -169,11 +206,13 @@ def get_market_search(
 
 __all__ = [
     "DEAL_KINDS",
+    "DRIVERS",
     "MARKETPLACES",
     "SCOPES",
     "analyze_deals",
     "analyze_holders",
     "analyze_listings",
+    "analyze_underpriced",
     "card",
     "collect_deals",
     "collect_holders",

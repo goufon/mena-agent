@@ -645,6 +645,206 @@ class GiftStore:
         out.sort(key=lambda x: (x["floor_nano"] is None, x["floor_nano"] or 0, x["model"]))
         return out[:limit]
 
+    def scan_underpriced(
+        self,
+        *,
+        collection: str | None = None,
+        min_price_nano: int | None = None,
+        max_price_nano: int | None = None,
+        driver: str = "auto",
+        min_discount_pct: float = 15.0,
+        min_peers: int = 10,
+        min_distinct_prices: int = 4,
+        include_auctions: bool = False,
+        limit: int = 10,
+        now: Callable[[], float] = time.time,
+    ) -> dict:
+        """Fast local SQLite scan for mispriced fixed-sale gifts across 1 or all indexed collections.
+
+        Compares each listing strictly against the 2nd cheapest priced peer (excludes self) within
+        its trait/collection group, enforcing peer liquidity and distinct-price anti-whale-wall guards.
+        """
+        from collections import defaultdict
+        from fractions import Fraction
+
+        now_ts = float(now())
+        driver_sets = {
+            "auto": ("model", "backdrop", "collection"),
+            "all": ("model", "backdrop", "symbol", "collection"),
+            "model": ("model",),
+            "backdrop": ("backdrop",),
+            "symbol": ("symbol",),
+            "collection": ("collection",),
+        }
+        active_drivers = driver_sets.get(driver, ("model", "backdrop", "collection"))
+
+        cid_filter: int | None = None
+        if collection is not None:
+            crow = self._db.execute(
+                "SELECT c.id, ls.full_at FROM collection c "
+                "LEFT JOIN listing_sync ls ON ls.collection = c.id WHERE c.address = ?",
+                (collection,),
+            ).fetchone()
+            if crow is None or crow[1] is None:
+                return {
+                    "indexed_collections": 0,
+                    "scanned_listings": 0,
+                    "candidates_total": 0,
+                    "oldest_sync_age_s": None,
+                    "items": [],
+                    "not_indexed": True,
+                }
+            cid_filter = int(crow[0])
+
+        sync_sql = "SELECT COUNT(*), MIN(COALESCE(quick_at, full_at)) FROM listing_sync WHERE full_at IS NOT NULL"
+        sync_params: list = []
+        if cid_filter is not None:
+            sync_sql += " AND collection = ?"
+            sync_params.append(cid_filter)
+        indexed_collections, oldest_sync = self._db.execute(sync_sql, sync_params).fetchone()
+        indexed_collections = int(indexed_collections or 0)
+        if indexed_collections == 0:
+            return {
+                "indexed_collections": 0,
+                "scanned_listings": 0,
+                "candidates_total": 0,
+                "oldest_sync_age_s": None,
+                "items": [],
+                "not_indexed": True,
+            }
+
+        where = ["l.price_kind = 'priced'", "l.price_nano IS NOT NULL", "l.price_nano >= 1000000000"]
+        params: list = []
+        if not include_auctions:
+            where.append("l.sale_contract IS NOT NULL")
+        if cid_filter is not None:
+            where.append("l.collection = ?")
+            params.append(cid_filter)
+
+        rows = self._db.execute(
+            "SELECT l.address, l.collection, l.sale_contract, l.price_nano, l.updated_at, "
+            "g.number, g.model, g.backdrop, g.symbol "
+            "FROM listing l JOIN gift g ON g.address = l.address "
+            f"WHERE {' AND '.join(where)}",
+            params,
+        ).fetchall()
+
+        coll_addr = dict(self._db.execute("SELECT id, address FROM collection").fetchall())
+        traits = {tid: val for tid, val in self._db.execute("SELECT id, value FROM trait").fetchall()}
+
+        by_coll: dict[int, list[tuple[int, int]]] = defaultdict(list)
+        by_trait: dict[tuple[int, str, int], list[tuple[int, int]]] = defaultdict(list)
+        want_model = "model" in active_drivers
+        want_backdrop = "backdrop" in active_drivers
+        want_symbol = "symbol" in active_drivers
+
+        for idx, r in enumerate(rows):
+            _, cid, _, nano, _, _, mid, bid, sid = r
+            by_coll[cid].append((nano, idx))
+            if want_model and mid is not None:
+                by_trait[(cid, "model", mid)].append((nano, idx))
+            if want_backdrop and bid is not None:
+                by_trait[(cid, "backdrop", bid)].append((nano, idx))
+            if want_symbol and sid is not None:
+                by_trait[(cid, "symbol", sid)].append((nano, idx))
+
+        coll_floor: dict[int, int] = {}
+        for cid, items in by_coll.items():
+            items.sort()
+            coll_floor[cid] = items[0][0]
+
+        best_per_gift: dict[bytes, dict] = {}
+
+        def _consider(
+            items: list[tuple[int, int]],
+            cid: int,
+            driver_kind: str,
+            driver_val: str,
+            req_peers: int,
+            req_disc: float,
+            require_premium: bool,
+        ) -> None:
+            if len(items) < req_peers + 1:
+                return
+            items.sort()
+            p0, idx0 = items[0]
+            p1 = items[1][0]
+            if min_price_nano is not None and p0 < min_price_nano:
+                return
+            if max_price_nano is not None and p0 > max_price_nano:
+                return
+            if p1 <= p0:
+                return
+            cfloor = coll_floor[cid]
+            if require_premium and p1 * 10 < cfloor * 13:
+                return
+            disc_next = float(Fraction(p1 - p0, p1) * 100)
+            if disc_next < req_disc:
+                return
+            peer_prices = [x[0] for x in items[1:]]
+            distinct_top15 = len(set(peer_prices[:15]))
+            if distinct_top15 < min_distinct_prices:
+                return
+            med = self._median_int(peer_prices) or p1
+            p2 = items[2][0] if len(items) > 2 else p1
+            r = rows[idx0]
+            gift_blob, _, sale_contract, _, updated_at, number, mid, bid, sid = r
+            disc_med = float(Fraction(med - p0, med) * 100) if med > 0 else 0.0
+            age_s = max(0, int(now_ts - float(updated_at or now_ts)))
+            cand = {
+                "nft": "0:" + gift_blob.hex(),
+                "contract": sale_contract,
+                "collection_address": coll_addr[cid],
+                "number": number,
+                "traits": {
+                    "model": traits.get(mid) if mid is not None else None,
+                    "backdrop": traits.get(bid) if bid is not None else None,
+                    "symbol": traits.get(sid) if sid is not None else None,
+                },
+                "listing_kind": "fixed_sale" if sale_contract else "auction",
+                "price_nano": p0,
+                "collection_floor_nano": cfloor,
+                "driver": {
+                    "kind": driver_kind,
+                    "value": driver_val,
+                    "peers_count": len(peer_prices),
+                    "distinct_top15": distinct_top15,
+                    "next_lowest_nano": p1,
+                    "third_lowest_nano": p2,
+                    "median_nano": med,
+                    "discount_vs_next_pct": round(disc_next, 1),
+                    "discount_vs_median_pct": round(disc_med, 1),
+                    "next_vs_collection": round(float(Fraction(p1, cfloor)), 2) if cfloor > 0 else None,
+                },
+                "index_age_s": age_s,
+            }
+            prev = best_per_gift.get(gift_blob)
+            if prev is None or cand["driver"]["discount_vs_next_pct"] > prev["driver"]["discount_vs_next_pct"]:
+                best_per_gift[gift_blob] = cand
+
+        for (cid, kind, tid), items in by_trait.items():
+            _consider(items, cid, kind, traits[tid], min_peers, min_discount_pct, require_premium=True)
+
+        if "collection" in active_drivers:
+            coll_disc = min(min_discount_pct, 10.0) if driver in ("auto", "all") else min_discount_pct
+            coll_peers = max(min_peers, 15)
+            for cid, items in by_coll.items():
+                _consider(items, cid, "collection", "floor", coll_peers, coll_disc, require_premium=False)
+
+        cands = sorted(
+            best_per_gift.values(),
+            key=lambda x: (-x["driver"]["discount_vs_next_pct"], x["price_nano"], x["nft"]),
+        )
+        oldest_age_s = max(0, int(now_ts - float(oldest_sync))) if oldest_sync is not None else None
+        return {
+            "indexed_collections": indexed_collections,
+            "scanned_listings": len(rows),
+            "candidates_total": len(cands),
+            "oldest_sync_age_s": oldest_age_s,
+            "items": cands[:limit],
+            "not_indexed": False,
+        }
+
 
 def sync_many(sync: Callable[[str], int | None], entries: list, *, retries: int = 1, pause: float = 300,
               sleep: Callable[[float], None] = time.sleep, report: Callable[[str], None] = print) -> list[str]:
