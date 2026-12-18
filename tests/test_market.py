@@ -480,3 +480,79 @@ def test_underpriced_scanner_price_bounds_empty_store_and_guard(tmp_path, reg):
         "Найди недооценённые подарки",
     )
     assert bad_drv is not None
+
+
+def test_pattern_floor_dynamics_and_underpriced_number_driver(tmp_path, reg):
+    from mena_agent.tools.gifts.store import GiftStore
+
+    store = GiftStore(tmp_path / "num.sqlite")
+    coll_addr = next(iter(reg.collections))
+    cid = store._collection_id(coll_addr)
+    ts = float(NOW)
+    try:
+        with store._db:
+            store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 30 WHERE id = ?", (ts, ts, cid))
+            m_plain = store._trait_id("model", "Plain")
+            b_plain = store._trait_id("backdrop", "Blue")
+            s_star = store._trait_id("symbol", "Star")
+
+            # 12 ordinary high-number gifts around 10 GRAM (collection floor = 10)
+            for i in range(1, 13):
+                raw = bytes.fromhex(f"{(5000 + i):064x}")
+                store._db.execute("INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)", (raw, cid, 5000 + i, m_plain, b_plain, s_star))
+                store._db.execute(
+                    "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (raw, cid, f"0:{(6000 + i):064x}", (10 + (i % 4)) * 10**9, "priced", ts - 60, None),
+                )
+
+            # 1 underpriced double-digit gift (#42) at 15 GRAM vs 7 other double-digit peers at 40..70 GRAM
+            cheap_42 = bytes.fromhex(f"{42:064x}")
+            store._db.execute("INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)", (cheap_42, cid, 42, m_plain, b_plain, s_star))
+            store._db.execute(
+                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (cheap_42, cid, f"0:{7042:064x}", 15 * 10**9, "priced", ts - 60, None),
+            )
+            for j in range(1, 8):
+                num = 10 + j * 5
+                raw = bytes.fromhex(f"{num:064x}")
+                store._db.execute("INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)", (raw, cid, num, m_plain, b_plain, s_star))
+                store._db.execute(
+                    "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (raw, cid, f"0:{(7000 + num):064x}", (40 + j * 5) * 10**9, "priced", ts - 60, None),
+                )
+
+            store._db.execute(
+                "INSERT INTO listing_sync VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (cid, ts - 60, ts - 60, 1000, 20, 20, 10 * 10**9),
+            )
+            # Floor snapshots over 3 days for floor_dynamics()
+            store._db.executemany(
+                "INSERT INTO floor_snapshot VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                    (cid, None, ts - 72 * 3600, 8 * 10**9, 15 * 10**9, 18, 18),
+                    (cid, None, ts - 24 * 3600, 12 * 10**9, 18 * 10**9, 19, 19),
+                    (cid, None, ts, 10 * 10**9, 16 * 10**9, 20, 20),
+                ],
+            )
+
+        pf = store.pattern_floor(coll_addr, "double_digit", exclude_address=f"0:{42:064x}")
+        assert pf is not None and pf["min_nano"] == 45 * 10**9 and pf["on_sale_priced"] == 7
+
+        fd = store.floor_dynamics(coll_addr, now=lambda: ts)
+        assert fd is not None
+        assert fd["floor_change_24h_pct"] == -16.7
+        assert fd["floor_change_7d_pct"] == 25.0
+        assert fd["floor_volatility_7d_pct"] == 50.0  # (12 - 8) / 8
+
+        res = get_market_search(scope="underpriced", deal_kind="sale", driver="pattern", max_price_gram=100, store=store, now=NOW)
+        assert res["complete"] is True and len(res["items"]) == 1
+        it = res["items"][0]
+        assert it["number"] == 42 and it["driver"]["kind"] == "pattern" and it["driver"]["value"] == "double_digit"
+        assert it["driver"]["next_lowest_gram"] == "45" and it["driver"]["discount_vs_next_pct"] == 66.7
+
+        labels = Labels()
+        labels.add(res)
+        assert "драйвер: паттерн номер #10–#99" in "\n".join(card(res, labels))
+    finally:
+        store.close()
+

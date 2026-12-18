@@ -161,8 +161,13 @@ def card(result: dict, labels: Labels) -> list[str]:
                     med = f", медиана {tf['median_gram']} GRAM" if tf.get("median_gram") else ""
                     sp = f", {tf['supply_pressure_pct']}%" if tf.get("supply_pressure_pct") is not None else ""
                     extras.append(f"{label_ru} {tf[trait_key]}: от {tf['min_gram']} GRAM{med}{rx} (на продаже {tf['on_sale_priced']}/{tf['total']}{sp})")
+            if (pf := gf.get("pattern_floor")) and pf.get("min_gram"):
+                rx = f", {pf['vs_collection']} к коллекции" if pf.get("vs_collection") else ""
+                med = f", медиана {pf['median_gram']} GRAM" if pf.get("median_gram") else ""
+                sp = f", {pf['supply_pressure_pct']}%" if pf.get("supply_pressure_pct") is not None else ""
+                extras.append(f"по паттерну {pf.get('label_ru', pf['pattern'])}: от {pf['min_gram']} GRAM{med}{rx} (на продаже {pf['on_sale_priced']}/{pf['total']}{sp})")
             if dom := gf.get("dominant_driver"):
-                t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ"}.get(dom["trait"], dom["trait"])
+                t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ", "pattern": "паттерн"}.get(dom["trait"], dom["trait"])
                 extras.append(f"главный драйвер наценки: {t_ru} {dom['value']} ({dom['vs_collection']}, от {dom['min_gram']} GRAM)")
             if pats := gf.get("patterns"):
                 extras.append("паттерны: " + ", ".join(pats))
@@ -176,6 +181,25 @@ def card(result: dict, labels: Labels) -> list[str]:
                 f"  Ориентир цены подарка {labels.tag(n['address'])} ({gf['collection']}, {traits}): "
                 + "; ".join(extras)
             )
+            if liq := gf.get("collection_liquidity"):
+                l_parts = []
+                if liq.get("liquidity_tier"):
+                    tier_ru = {"high": "высокая", "medium": "средняя", "low": "НИЗКАЯ"}.get(liq["liquidity_tier"], liq["liquidity_tier"])
+                    l_parts.append(f"ликвидность {tier_ru}")
+                if liq.get("sales_per_day") is not None:
+                    l_parts.append(f"~{liq['sales_per_day']} покупок/день (за {liq['span_hours']}ч: {liq['confirmed_sales']} продаж, {liq['cancellations']} снятий, {liq['new_listings']} новых листингов)")
+                if liq.get("transfers_per_day") is not None:
+                    l_parts.append(f"~{liq['transfers_per_day']} передач/день")
+                if liq.get("buy_to_list_ratio") is not None:
+                    l_parts.append(f"покупок/листингов {liq['buy_to_list_ratio']}")
+                if liq.get("floor_change_24h_pct") is not None:
+                    l_parts.append(f"флор 24ч {liq['floor_change_24h_pct']:+.1f}%")
+                if liq.get("floor_change_7d_pct") is not None:
+                    l_parts.append(f"7д {liq['floor_change_7d_pct']:+.1f}%")
+                if liq.get("floor_volatility_7d_pct") is not None:
+                    l_parts.append(f"волатильность 7д {liq['floor_volatility_7d_pct']}%")
+                if l_parts:
+                    lines.append(f"  Динамика коллекции {gf['collection']}: " + "; ".join(l_parts))
         if n.get("listing_age_days") is not None:
             since = f" (с {n['listed_since']})" if n.get("listed_since") else ""
             lines.append(f"  Возраст текущего выставления NFT {labels.tag(n['address'])}: ~{n['listing_age_days']} дн{since}")

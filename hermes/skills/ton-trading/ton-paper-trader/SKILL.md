@@ -39,19 +39,20 @@ For each open position in `paper_portfolio_report`:
 ## Step 3 — Multi-Channel Discovery & Root-Cause Audit
 Follow `/ton-gift-hunter` and `/ton-offer-safety` across **all 3 channels** (as cash reserve allows):
 1. **Fixed-price sales:** `ton_market_search(scope="underpriced", deal_kind="sale", max_price_gram=..., limit=10)` — check both cheap (`2–10 GRAM`) and mid-tier candidates.
-2. **Auctions:** `ton_market_search(scope="underpriced", deal_kind="auction", max_price_gram=..., limit=10)` — verify live `end_time`, `min_next_bid`, and compute a strict `max_bid`.
-3. **Unlisted P2P / direct offers:** find an attractive unlisted gift on an active wallet (`ton_gift_search(order="not_on_sale")` or `ton_market_search(scope="holders")`), inspect owner via `ton_trader_profile` to pick their native marketplace (`Mena`, `Getgems`, `Marketapp`) and check cost basis via `ton_nft_history`.
+2. **Auctions:** `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=72, max_price_gram=..., limit=10)` — verify live `end_time`, `min_next_bid`, leader balance, `collection_liquidity`, and compute a strict `max_bid`. For fresh primary/first-holder auctions (`sales == 0`, age `<= 3d`), evaluate collection sales velocity (`liquidity_tier` high/medium) instead of requiring prior resale of that exact token.
+3. **Unlisted P2P / direct offers:** find an attractive unlisted gift on an active wallet (`ton_gift_search(order="not_on_sale")` or `ton_market_search(scope="holders")`), inspect owner via `ton_trader_profile` to pick the right channel (`Mena` / `Marketapp` for P2P `swap`, `Getgems` for `make_offer` only — Getgems has no gift barter UI) and check cost basis via `ton_nft_history`.
 
 For every candidate audited:
+- Check **`collection_liquidity`** (purchase velocity `sales_per_day`, `buy_to_list_ratio`, `floor_change_24h_pct`, `floor_volatility_7d_pct`) and **`pattern_floor`** (for low/pretty numbers and monochrome). **SKIP** gifts in dead/non-volatile collections with `low_collection_liquidity` (`< 2` sales/day and `< 25` transfers/day).
 - Diagnose **why** the price looks cheap (root-cause liquidity: `listing_age_days`, `supply_pressure_pct`, real sales history, cross-marketplace gap between Getgems and Fragment). Never reject blindly on age alone, and never buy solely on a thin `symbol` floor with `< 5` peers and zero real sales.
 - Plan **exit strategy upfront**: realistic `target_exit_gram` slightly below the 2nd cheapest peer (not median), best exit marketplace (e.g., buy on Getgems → resell on Fragment), and exit fee + gas.
 
 ## Step 4 — Record Structured L1 Decisions
-Call `paper_record_decision` for EVERY audited candidate (pass or reject):
+Call `paper_record_decision` for EVERY audited candidate (pass or reject). ALWAYS pass a valid full `asset_address` (NFT address) and a factual `thesis` (`>= 15` chars; never placeholders like `"test"` or `"skip"`):
 - **Fixed purchase:** `action="buy"`, `offer_checked=true`, exact `entry_gram`, `est_fee_gram`, realistic `target_exit_gram`, full `asset_address` & `contract_address`, exit plan in `thesis`.
-- **Auction bid plan:** `action="bid"`, `entry_gram=<hard max_bid>`, `offer_checked=true`, `target_exit_gram`, `end_time` + current bid + `max_bid` math in `thesis`.
-- **Unlisted P2P swap / offer:** `action="swap"` or `"make_offer"`, target marketplace from `ton_trader_profile`, cost basis, and (if holder never used Mena) concise non-spam encrypted-comment draft in `thesis`.
-- **Rejected candidate:** `action="skip"` with concrete root-cause `signals` and `thesis`.
+- **Auction bid plan:** `action="bid"`, `entry_gram=<hard max_bid>`, `offer_checked=true`, `target_exit_gram`, full NFT address in `asset_address` & `contract_address`, `end_time` + current bid + `max_bid` math in `thesis`.
+- **Unlisted P2P swap / offer:** `action="swap"` (Mena/Marketapp) or `"make_offer"` (Getgems/Marketapp), `contract_address=null` until an escrow/offer contract is actually deployed (NEVER put the owner's wallet address in `contract_address`!), cost basis, and concise non-spam encrypted-comment draft in `thesis`.
+- **Rejected candidate:** `action="skip"` with full `asset_address`, `collection`, `marketplace`, concrete root-cause `signals` and `thesis`.
 
 ## Step 5 — Distill L2 Lessons (No Self-Contradictions!)
 Only add/update an L2 lesson (`paper_add_lesson`) when evidence across L1 records supports a crisp, non-contradictory rule (`confidence="hypothesis"`, upgrade to `"validated"` only after 2+ supporting closed L1 records).

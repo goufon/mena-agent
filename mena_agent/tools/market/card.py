@@ -80,7 +80,12 @@ def card(result: dict, labels: Labels) -> list[str]:
             pat_txt = " [" + ", ".join(PATTERN_RU.get(p, p) for p in pats) + "]" if pats else ""
             lkind = "аукцион" if it.get("listing_kind") == "auction" else "фикс. продажа"
             drv = it["driver"]
-            drv_label = f"{drv['kind']}={drv['value']}" if drv["kind"] != "collection" else "флор коллекции"
+            if drv["kind"] == "collection":
+                drv_label = "флор коллекции"
+            elif drv["kind"] == "pattern":
+                drv_label = f"паттерн {PATTERN_RU.get(drv['value'], drv['value'])}"
+            else:
+                drv_label = f"{drv['kind']}={drv['value']}"
             parts = [
                 f"[{lkind}] {cname}{num}{pat_txt}: {it['price_gram']} GRAM "
                 f"(−{drv['discount_vs_next_pct']}% к 2-му {drv['next_lowest_gram']} GRAM; "

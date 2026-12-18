@@ -1343,6 +1343,55 @@ def test_offer_flags_invalid_workchain_and_concise_keeps_listing_age(reg):
     assert "workchain 6" in short_text
 
 
+def test_offer_pattern_floor_and_low_collection_liquidity_warning(reg):
+    offer = adapters.from_sale(NFT1, 12 * 10**9, seller=W1, contract=CONTRACT, platform="fragment", status="ACTIVE")
+    bundle = _base_bundle(
+        offer,
+        nft_batch={NFT1: {"address": NFT1, "owner": CONTRACT, "real_owner": W1, "on_sale": True}},
+        sbt_flags={NFT1: False},
+        gift_floors={NFT1: {
+            "nft": NFT1, "collection": "Algorithm Cups", "traits": {"model": "Basic"},
+            "checked": 100, "total": 100, "sampled": False, "on_sale_priced": 8, "min_nano": 10 * 10**9,
+            "excludes_self": True, "source": "listing_index",
+            "pattern_floor": {
+                "pattern": "double_digit", "checked": 89, "total": 89, "sampled": False,
+                "on_sale_priced": 12, "min_nano": 45 * 10**9, "median_nano": 90 * 10**9,
+            },
+            "collection_floor": {
+                "checked": 1000, "total": 1000, "sampled": False,
+                "on_sale_priced": 120, "min_nano": 10 * 10**9, "source": "listing_index",
+            },
+            "collection_liquidity": {
+                "sample_transfers": 92, "span_hours": 279.3, "transfers_per_day": 7.9,
+                "new_listings": 3, "confirmed_sales": 0, "cancellations": 3,
+                "sales_per_day": 0.0, "buy_to_list_ratio": 0.0,
+            },
+            "floor_dynamics": {
+                "snapshots_count": 5, "span_hours": 72.0,
+                "floor_change_24h_pct": -4.0, "floor_change_7d_pct": -10.0,
+                "floor_volatility_7d_pct": 11.1, "on_sale_delta": 5,
+            },
+            "patterns": ["low_number"],
+        }},
+    )
+    res = analyze(bundle, reg)
+    g = res["nfts"][0]["gift_price_guide"]
+    assert g["pattern_floor"]["pattern"] == "double_digit"
+    assert g["pattern_floor"]["min_gram"] == "45" and g["pattern_floor"]["vs_collection"] == "4.5x"
+    assert g["dominant_driver"]["trait"] == "pattern" and g["dominant_driver"]["value"] == "номер #10–#99"
+    assert g["collection_liquidity"]["liquidity_tier"] == "low"
+    assert g["collection_liquidity"]["floor_volatility_7d_pct"] == 11.1
+
+    warn_codes = [s["code"] for s in res["signals"] if s["severity"] == "warning"]
+    assert "low_collection_liquidity" in warn_codes
+
+    text = "\n".join(card(concise(res), Labels()))
+    assert "по паттерну номер #10–#99: от 45 GRAM" in text
+    assert "Динамика коллекции Algorithm Cups: ликвидность НИЗКАЯ" in text
+    assert "волатильность 7д 11.1%" in text
+
+
+
 
 
 

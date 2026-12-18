@@ -162,3 +162,29 @@ def test_journal_auction_bid_reserves_max_bid_and_closes_outbid_or_won(tmp_path)
         )
         closed_won = j.close_position(b2["id"], outcome="bid_won", exit_gram=42, actual_fee_gram=1.0)
         assert closed_won["pnl_gram"] == "16" and closed_won["available_cash_gram"] == "116"
+
+
+def test_mcp_record_decision_rejects_placeholder_thesis_and_missing_asset(tmp_path):
+    from mena_agent.journal import build_journal_tools
+
+    with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=100) as j:
+        tools = build_journal_tools(j)
+        rec = tools["paper_record_decision"].handler
+
+        with pytest.raises(ValueError, match="thesis слишком короткий"):
+            rec({"action": "skip", "entry_gram": 0, "asset_address": to_friendly(NFT1), "thesis": "test"})
+        with pytest.raises(ValueError, match="thesis слишком короткий"):
+            rec({"action": "skip", "entry_gram": 10, "asset_address": to_friendly(NFT1), "thesis": "skip"})
+        with pytest.raises(ValueError, match="asset_address обязателен"):
+            rec({"action": "skip", "entry_gram": 10, "thesis": "Valid detailed rejection reason with numbers"})
+
+        summary, data = rec({
+            "action": "skip",
+            "entry_gram": 15,
+            "asset_address": to_friendly(NFT1),
+            "collection": "Hex Pots",
+            "marketplace": "Fragment",
+            "thesis": "Low collection liquidity (<1 sale/day) and high supply pressure",
+        })
+        assert data["id"] == 1 and "Hex Pots" in summary
+

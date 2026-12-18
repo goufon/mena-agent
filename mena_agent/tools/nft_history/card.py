@@ -182,8 +182,11 @@ def card(result: dict, labels: Labels) -> list[str]:
         if gf.get("min_gram"):
             med = f", медиана {gf['median_gram']} GRAM" if gf.get("median_gram") else ""
             parts.append(f"ориентир от {gf['min_gram']} GRAM{med}")
+        if (pf := gf.get("pattern_floor")) and pf.get("min_gram"):
+            rx = f", {pf['vs_collection']}" if pf.get("vs_collection") else ""
+            parts.append(f"по паттерну {pf.get('label_ru', pf['pattern'])}: от {pf['min_gram']} GRAM{rx}")
         if dom := gf.get("dominant_driver"):
-            t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ"}.get(dom["trait"], dom["trait"])
+            t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ", "pattern": "паттерн"}.get(dom["trait"], dom["trait"])
             parts.append(f"главный драйвер: {t_ru} {dom['value']} ({dom['vs_collection']}, от {dom['min_gram']} GRAM)")
         if (cf := gf.get("collection_floor")) and cf.get("min_gram"):
             parts.append(f"флор коллекции: {cf['min_gram']} GRAM")

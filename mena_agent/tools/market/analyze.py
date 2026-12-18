@@ -21,7 +21,7 @@ from mena_agent.tools.gifts.patterns import detect_patterns
 SCOPES = ("listings", "deals", "holders", "underpriced")
 MARKETPLACES = ("getgems", "marketapp", "fragment", "mena")
 DEAL_KINDS = ("all", "sale", "auction", "swap")
-DRIVERS = ("auto", "model", "backdrop", "symbol", "collection", "all")
+DRIVERS = ("auto", "model", "backdrop", "symbol", "pattern", "collection", "all")
 
 
 def _gram(nano: int) -> str:

@@ -90,10 +90,25 @@ def _summary_lessons(items: list[dict]) -> str:
     return "Активные уроки L2:\n" + "\n".join(f"  - {_summary_lesson(x)}" for x in items)
 
 
+_PLACEHOLDER_THESES = frozenset({"test", "skip", "ok", "none", "null", "n/a", "-", "пропуск"})
+
+
+def _validate_mcp_record_args(args: dict) -> None:
+    """Guard MCP `paper_record_decision` against malformed LLM calls (empty asset or placeholder thesis)."""
+    thesis = str(args.get("thesis") or "").strip()
+    if len(thesis) < 15 or thesis.lower() in _PLACEHOLDER_THESES:
+        raise ValueError(
+            "thesis слишком короткий или заглушка: укажи конкретные факты (минимум 15 символов: цена, флор, ликвидность, причина)"
+        )
+    if not str(args.get("asset_address") or "").strip():
+        raise ValueError("asset_address обязателен: укажи полный TON-адрес NFT (EQ…/UQ… или 0:…)")
+
+
 def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
     """Bind the 5 Shadow Mode paper-trading journal tools to a PaperJournal instance."""
 
     def h_record(args: dict) -> tuple[str, dict]:
+        _validate_mcp_record_args(args)
         d = journal.record_decision(
             action=args["action"],
             entry_gram=args["entry_gram"],

@@ -16,12 +16,13 @@ from typing import Callable
 
 import httpx
 
+from mena_agent.chain import sale_data
 from mena_agent.chain import toncenter as tc
 from mena_agent.chain.bundle_fetch import batched, raw_upper
 from mena_agent.registry import Registry
 from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
 from mena_agent.tools.gifts.fetch import fresh_states, sale_prices
-from mena_agent.tools.gifts.patterns import detect_patterns
+from mena_agent.tools.gifts.patterns import detect_patterns, valuation_patterns
 from mena_agent.tools.gifts.store import GiftStore
 from mena_agent.tools.jetton import get_jetton
 from mena_agent.tools.nft_history import get_nft_history
@@ -280,6 +281,30 @@ def _gift_floor_from_index(
         collection_total=(coll_fl["total"] + 1) if coll_fl is not None else None,
     )
 
+    # Evaluate structural number/monochrome pattern floor from local index (0 network calls)
+    pattern_floor_info: dict | None = None
+    v_pats = valuation_patterns(number, model, backdrop)
+    if v_pats:
+        best_pf: dict | None = None
+        for pat in v_pats:
+            pf = store.pattern_floor(coll, pat, exclude_address=nft_address)
+            if pf is None or pf.get("min_nano") is None or pf.get("on_sale_priced", 0) < 3:
+                continue
+            if best_pf is None or pf["min_nano"] > best_pf["min_nano"]:
+                best_pf = pf
+        if best_pf is not None:
+            pattern_floor_info = {
+                "pattern": best_pf["pattern"],
+                "checked": best_pf["checked"],
+                "total": best_pf["total"],
+                "sampled": False,
+                "on_sale_priced": best_pf["on_sale_priced"],
+                "min_nano": best_pf["min_nano"],
+                "median_nano": best_pf.get("median_nano"),
+            }
+
+    floor_dyn = store.floor_dynamics(coll, now=(lambda: ref_now))
+
     entry = registry.collection(collection_addr)
     out = {
         "nft": nft_address,
@@ -303,11 +328,123 @@ def _gift_floor_from_index(
         out["backdrop_floor"] = backdrop_floor_info
     if symbol_floor_info is not None:
         out["symbol_floor"] = symbol_floor_info
+    if pattern_floor_info is not None:
+        out["pattern_floor"] = pattern_floor_info
     if coll_fl is not None:
         out["collection_floor"] = coll_fl
+    if floor_dyn is not None:
+        out["floor_dynamics"] = floor_dyn
     if patterns:
         out["patterns"] = patterns
     return out
+
+
+LIQUIDITY_TRANSFER_SAMPLE = 100
+
+
+def _collection_liquidity(
+    client: ToncenterClient,
+    registry: Registry,
+    collection_addr: str,
+    cache: dict[str, dict | None] | None = None,
+) -> dict | None:
+    """Measure live collection purchase velocity & buy/list dynamics from the latest 100 NFT transfers.
+
+    Uses 1 `/nft/transfers` + batched `/accountStates` on unique transfer endpoints to separate
+    confirmed fixed-price purchases (`new_owner != seller`) from listing cancellations and new listings.
+    Best-effort: returns None on network/API errors without failing offer analysis.
+    """
+    coll = collection_addr.lower()
+    if cache is not None and coll in cache:
+        return cache[coll]
+    try:
+        ans = client.get("/nft/transfers", [("collection_address", raw_upper(coll)), ("limit", LIQUIDITY_TRANSFER_SAMPLE)])
+    except Exception:
+        if cache is not None:
+            cache[coll] = None
+        return None
+    raw_trs = ans.get("nft_transfers") or []
+    valid = [t for t in raw_trs if not t.get("transaction_aborted")]
+    ts_list = [int(t["transaction_now"]) for t in valid if t.get("transaction_now")]
+    if len(ts_list) < 2:
+        if cache is not None:
+            cache[coll] = None
+        return None
+
+    span_hours = max(1.0, (max(ts_list) - min(ts_list)) / 3600.0)
+    span_days = span_hours / 24.0
+    gateways = set(registry.gift_gateways)
+
+    owners = list({
+        raw_upper(a)
+        for t in valid
+        for a in (tc.raw(t.get("old_owner")), tc.raw(t.get("new_owner")))
+        if a and a not in gateways
+    })
+    code_map: dict[str, str | None] = {}
+    for start in range(0, len(owners), 100):
+        chunk = owners[start:start + 100]
+        try:
+            st = client.get("/accountStates", [("address", a) for a in chunk] + [("include_boc", "false")])
+        except Exception:
+            break
+        for acc in st.get("accounts") or []:
+            a_norm = tc.raw(acc.get("address"))
+            if a_norm:
+                code_map[a_norm] = acc.get("code_hash")
+
+    sale_exits: list[tuple[str, str, str]] = []
+    new_listings = 0
+    for t in valid:
+        oo = tc.raw(t.get("old_owner"))
+        no = tc.raw(t.get("new_owner"))
+        oc = registry.contract_codes.get(code_map.get(oo)) if oo else None
+        nc = registry.contract_codes.get(code_map.get(no)) if no else None
+        if nc and nc.type in ("fixprice_sale", "auction"):
+            new_listings += 1
+        if oo and no and oc and oc.type == "fixprice_sale" and oc.version in sale_data.VERSIONS:
+            sale_exits.append((oo, no, oc.version))
+
+    boc_map: dict[str, str | None] = {}
+    uniq_sales = list({oo for oo, _, _ in sale_exits})
+    for start in range(0, len(uniq_sales), 100):
+        chunk = uniq_sales[start:start + 100]
+        try:
+            st = client.get("/accountStates", [("address", raw_upper(a)) for a in chunk] + [("include_boc", "true")])
+        except Exception:
+            break
+        for acc in st.get("accounts") or []:
+            a_norm = tc.raw(acc.get("address"))
+            if a_norm:
+                boc_map[a_norm] = acc.get("data_boc")
+
+    confirmed_sales = 0
+    cancellations = 0
+    for oo, no, ver in sale_exits:
+        boc = boc_map.get(oo)
+        if not boc:
+            continue
+        sd = sale_data.details(boc, ver)
+        if sd is None or not sd.owner:
+            continue
+        if no != sd.owner:
+            confirmed_sales += 1
+        else:
+            cancellations += 1
+
+    liq = {
+        "sample_transfers": len(valid),
+        "span_hours": round(span_hours, 1),
+        "transfers_per_day": round(len(valid) / span_days, 1),
+        "new_listings": new_listings,
+        "confirmed_sales": confirmed_sales,
+        "cancellations": cancellations,
+        "sales_per_day": round(confirmed_sales / span_days, 1),
+        "buy_to_list_ratio": round(confirmed_sales / new_listings, 2) if new_listings > 0 else None,
+    }
+    if cache is not None:
+        cache[coll] = liq
+    return liq
 
 
 def _collection_floor_slice(
@@ -553,6 +690,7 @@ def collect(
             if active_store is not None:
                 count = 0
                 coll_floor_cache: dict = {}
+                coll_liq_cache: dict = {}
                 for addr in all_nfts:
                     if count >= MAX_GIFT_FLOORS:
                         break
@@ -565,6 +703,9 @@ def collect(
                             collection_floor_cache=coll_floor_cache,
                         )
                         if guide:
+                            liq = _collection_liquidity(client, registry, coll_addr, cache=coll_liq_cache)
+                            if liq:
+                                guide["collection_liquidity"] = liq
                             gift_floors[addr] = guide
                             count += 1
         finally:
