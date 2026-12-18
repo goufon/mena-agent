@@ -1,7 +1,7 @@
 ---
 name: ton-gift-hunter
 description: Three-channel discovery of undervalued TON Telegram gifts and NFTs across fixed-price sales, live auctions (with strict max_bid planning), and unlisted active wallets (P2P swaps/offers).
-version: 1.2.0
+version: 1.3.0
 license: MIT
 platforms: [macos, linux]
 metadata:
@@ -32,18 +32,28 @@ Scan fixed-price listings, auctions, and unlisted wallets on the TON blockchain 
    - `max_bid = conservative_exit_gram * (1 - exit_fee_pct) - 0.25_gas - min_target_profit`
    - Never chase above `max_bid`.
 
-## Channel 3 — Unlisted Assets on Active Wallets (P2P Swaps & Direct Offers)
+## Channel 3 — Unlisted Assets on Active Wallets (Multi-Service P2P Buy Offers & Swaps)
 Many rare or mispriced gifts sit on wallets and are **not** listed on marketplaces:
 1. Find active holders of unlisted gifts/NFTs:
    - `ton_gift_search(collections=["<Collection Name>"], order="not_on_sale", pattern="<pattern>", owner_active_days=14)` (shows owners + historical purchase price)
-   - or `ton_market_search(scope="holders", collection="<Collection Name>", owner_active_days=30, min_nfts_in_collection=1)`.
+   - or `ton_market_search(scope="holders", collection="<Collection Name>", owner_active_days=14, min_nfts_in_collection=1)`.
 2. Inspect the holder via `ton_trader_profile(address="<wallet>")` and the gift via `ton_nft_history(address="<nft>", response_format="concise")`:
    - Check which marketplaces the holder actually trusts (`Mena`, `Getgems`, `Marketapp`, `Fragment`) and their cost basis (`last_sale_gram`).
-   - Pick the best outreach channel based on what each platform actually supports on TON:
-     - Holder uses **Mena** → plan `swap` on Mena (lowest fee: `0.1 GRAM`, set `contract_address=null` until escrow is deployed).
-     - Holder uses **Marketapp** → plan `swap` (P2P barter) or `make_offer` on Marketapp (`contract_address=null` until deployed).
-     - Holder uses **Getgems** → plan **`make_offer`** (`NftOffer`, price offer in GRAM) on Getgems — do **NOT** propose a Getgems P2P barter `swap` (Getgems UI has no gift barter UI; for gift-for-gift swap, offer **Mena** or **Marketapp** instead).
-     - Holder has never used Mena/Marketapp swaps → draft a short, polite, non-spam on-chain encrypted comment with a ready swap/offer link (Shadow Mode: record the draft in `thesis`, never send transactions).
+   - **Realistic offer pricing (no insulting lowballs):** offer prices must be realistic enough for the holder to consider — NEVER offer far below the collection floor (`>= 85–100%` of collection floor, and above the holder's cost basis when known). For `single_digit` (`#1–#9`), `double_digit` (`#10–#99`), `palindrome`, or `repdigit` gifts, anchor your offer to `pattern_floor` and trait floors rather than `0` (minted with no past sale).
+   - Pick the best outreach service based on what each platform actually supports on TON:
+     - Holder uses **Mena** → plan `swap` on Mena (lowest fee: `0.1 GRAM`, gift↔GRAM or gift↔gift, `contract_address=null` until escrow is deployed).
+     - Holder uses **Marketapp** → plan `swap` (P2P gift↔gift barter + top-up) or `make_offer` (GRAM offer) on Marketapp (`contract_address=null` until deployed).
+     - Holder uses **Getgems** → plan **`make_offer`** (`NftOffer`, price offer in GRAM) on Getgems — do **NOT** propose a Getgems P2P gift barter `swap` (Getgems UI has no gift barter UI; for gift-for-gift barter, offer **Mena** or **Marketapp** instead).
+     - Holder only uses **Fragment** or has never used swaps → draft a short, polite, non-spam on-chain encrypted comment proposing a direct deal via Getgems / Marketapp / Mena (Shadow Mode: record the draft in `thesis`, never send transactions).
+
+## Channel 4 — Proactive Outbound Sales & Swaps for Held Positions (`sell_offer`)
+After buying a gift (or for already open portfolio positions), do **not** rely solely on passive listings — actively find likely **human** buyers on-chain:
+1. Call `ton_market_search(scope="holders", collection="<Our Collection>", min_nfts_in_collection=2, owner_active_days=14, min_balance_gram=<target_exit_gram>)` to find active personal wallets (`tg-wallet` and `highload` service bots are automatically excluded) who already hold similar gifts in that collection AND have enough liquid GRAM on their wallet to buy our gift.
+2. Inspect top collector wallets with `ton_trader_profile(address="<wallet>")` to confirm they are **real human buyers** (`buys > 0` or `sells > 0` on Getgems / Marketapp / Fragment / Mena). **NEVER** send a `sell_offer` to a `likely_service_wallet` or a wallet with `0` marketplace trades and hundreds of transfers per day.
+3. Propose a targeted sale or gift-for-gift swap tailored to their preferred venue (record as `action="sell_offer"`, `asset_address` = exact `EQ…` of OUR held NFT from `[OPEN #id] · NFT EQ…`, `collection` = exact collection name, `entry_gram=<ask_gram>`, `contract_address=null` until deployed, buyer wallet + venue + short non-spam encrypted-comment draft in `thesis`).
+
+## Skip Deduplication
+- Before calling `ton_check_offer` on a candidate from `ton_market_search`, check `recent_skipped` in `paper_portfolio_report`. Do **not** waste live calls re-auditing an `asset_address` that was recently skipped unless its price or listing status materially changed — move on to the next candidate!
 
 ## Root-Cause Liquidity & Volatility Discipline (No Shallow Heuristics)
 - Never reject a gift *solely* because `listing_age_days` is high, and never buy *solely* because a narrow `symbol` floor with `< 5` peers looks high.

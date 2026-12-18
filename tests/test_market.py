@@ -606,3 +606,47 @@ def test_holders_min_balance_gram_filters_and_ranks_collectors(reg):
     assert err_neg is not None
 
 
+def test_holders_excludes_tg_wallet_and_highload_and_profile_flags_service_wallet(reg):
+    from mena_agent.tools.wallet.card import profile_card
+    from mena_agent.tools.wallet.profile import profile
+
+    gift_coll = next(c for c in reg.collections.values() if c.gift)
+    bundle = {
+        "scope": "holders",
+        "fetched_at": NOW,
+        "collection_address": gift_coll.address,
+        "scanned_nfts": 3,
+        "nfts": [
+            {"address": NFT1, "owner": W1, "real_owner": None, "on_sale": False},
+            {"address": NFT2, "owner": W2, "real_owner": None, "on_sale": False},
+            {"address": NFT3, "owner": OTHER, "real_owner": None, "on_sale": False},
+        ],
+        "candidate_owners": [W1, W2, OTHER],
+        "wallet_states": {
+            W1: {"address": W1.upper(), "is_wallet": True, "wallet_type": "tg-wallet", "balance": str(960 * 10**9)},
+            W2: {"address": W2.upper(), "is_wallet": True, "wallet_type": "highload v3", "balance": str(500 * 10**9)},
+            OTHER: {"address": OTHER.upper(), "is_wallet": True, "wallet_type": "wallet v5 r1", "balance": str(55 * 10**9)},
+        },
+        "owner_activity": {W1: NOW - 100, W2: NOW - 100, OTHER: NOW - 3600},
+        "gift_traits": {},
+        "errors": [],
+    }
+    res = analyze_holders(bundle, reg, owner_active_days=14, min_balance_nano=30 * 10**9)
+    assert [h["wallet"] for h in res["items"]] == [OTHER]
+    assert res["items"][0]["wallet_type"] == "wallet v5 r1"
+    assert res["scan_summary"]["skipped_service_wallets"] == 2
+    assert "сервисных кошельков 2" in "\n".join(card(res, Labels()))
+
+    # High-frequency wallet with 500 actions in 24h and 0 marketplace deals is flagged as service/bot
+    prof = profile({
+        "wallet": W1,
+        "window": {"actions": 500, "from": "2026-12-17T14:00:00Z", "to": "2026-12-18T14:00:00Z"},
+        "sales": [],
+        "swaps": [],
+        "owner_changes": [],
+    })
+    assert prof["likely_service_wallet"] is True
+    assert "сервисный/кастодиальный кошелёк" in "\n".join(profile_card(prof, Labels()))
+
+
+

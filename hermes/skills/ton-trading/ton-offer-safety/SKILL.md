@@ -1,7 +1,7 @@
 ---
 name: ton-offer-safety
 description: Mandatory pre-trade TON safety audit before any paper or real buy, offer, auction bid, or P2P swap on Mena, Getgems, Marketapp, or Fragment.
-version: 1.0.0
+version: 1.1.0
 license: MIT
 platforms: [macos, linux]
 metadata:
@@ -38,6 +38,7 @@ Abort and record `action="skip"` in `paper_record_decision` if **any** of these 
 - If valuation is `partial` (missing floor or unpriced assets), state clearly what is missing — never extrapolate missing values.
 - Always quote full `UQ…`/`EQ…` addresses when reporting to the owner.
 - **Distinguish contract address from NFT address:** Swap/escrow contract addresses (`EQB…`, `UQ…`) are NOT NFTs. `ton_nft_history` on a contract address returns "wallet/jetton/unknown". Pass the NFT address, not the deal contract, when checking an asset's history.
+- **Fragment Teleitem auction escrow mechanics:** On Fragment auctions, the leader's current bid is **already deducted from their wallet and locked inside the auction contract**. A low remaining wallet balance on `last_bidder` does NOT mean an unpaid or fake bid — it means the leader has little spare GRAM left to counter-bid. To check for shill bidding on a young leader wallet, inspect wallet links with the seller via `ton_wallets` (`links` / `round_trips`) rather than rejecting on `balance < current_bid`.
 
 ## 4. Reading `ton_check_offer` / `ton_nft_history` Signals (Pre- and Post-Trade)
 Both tools emit structured `signals` with `code`, `severity` (critical/warning), and `evidence`. Treat them as first-class evidence — do not rely only on the summary card.

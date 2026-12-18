@@ -115,9 +115,19 @@ def profile(result: dict) -> dict:
                        "_p": (got if got is not None else ps) - pb})
     profits = [c.pop("_p") for c in closed]
 
+    window = result.get("window") or {}
+    w_actions = int(window.get("actions") or 0)
+    w_from, w_to = window.get("from"), window.get("to")
+    likely_service_wallet = False
+    if w_actions >= 200 and not bought and not sold and not swaps and w_from and w_to:
+        span_h = max(0.0, (_utime(w_to) - _utime(w_from)) / 3600.0)
+        if span_h <= 48.0:
+            likely_service_wallet = True
+
     return {
         "wallet": wallet,
         "window": result.get("window"),
+        "likely_service_wallet": likely_service_wallet,
         "deals": {"bought": len(bought), "sold": len(sold), "swaps": len(swaps),
                   "owner_changes": len(result.get("owner_changes") or [])},
         "collections": [{"collection": c, **dict(n)} for c, n in top[:10]],

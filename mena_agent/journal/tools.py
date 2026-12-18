@@ -72,11 +72,17 @@ def _summary_report(rep: dict) -> str:
         f"пропущено: {c['skipped']}; активных уроков L2: {c['active_lessons']}",
     ]
     for pos in rep.get("open_positions") or []:
+        addr = pos.get("asset_address") or ""
+        try:
+            addr_disp = to_friendly(addr, bounceable=True) if addr else ""
+        except AddressError:
+            addr_disp = addr
         lines.append(
             f"  - [OPEN #{pos['id']}] {pos['action']} {pos['entry_gram']} GRAM"
             + (f" ({pos['collection']})" if pos.get("collection") else "")
             + (f" @ {pos['marketplace']}" if pos.get("marketplace") else "")
             + (f" цель {pos['target_exit_gram']} GRAM" if pos.get("target_exit_gram") else "")
+            + (f" · NFT {addr_disp}" if addr_disp else "")
         )
     if skipped := rep.get("recent_skipped"):
         lines.append("  Недавно пропущенные (не перепроверять, если цена/статус не менялись):")
@@ -118,6 +124,8 @@ def _validate_mcp_record_args(args: dict) -> None:
         )
     if not str(args.get("asset_address") or "").strip():
         raise ValueError("asset_address обязателен: укажи полный TON-адрес NFT (EQ…/UQ… или 0:…)")
+    if not str(args.get("collection") or "").strip():
+        raise ValueError("collection обязательна: укажи название коллекции (например, Hex Pots)")
 
 
 def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:

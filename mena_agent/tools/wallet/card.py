@@ -135,6 +135,11 @@ def profile_card(p: dict, labels: Labels) -> list[str]:
     n = p["deals"]
     lines = [f"Сделки с NFT {labels.tag(p['wallet'])} с {_date(w.get('from'))} (последние {w.get('actions')} действий):"
              f" купил {n['bought']}, продал {n['sold']}, обменов {n['swaps']}"]
+    if p.get("likely_service_wallet"):
+        lines.append(
+            "  ⚠ Похоже на сервисный/кастодиальный кошелёк или бота "
+            "(высокая частота действий и 0 сделок на маркетплейсах) — не подходит для P2P-предложений"
+        )
     if p["collections"]:
         parts = [f"{labels.tag(c['collection'])}" + "".join(
             f" {word} {c[k]}" for k, word in (("bought", "куп."), ("sold", "прод."), ("swapped", "обм.")) if c.get(k))

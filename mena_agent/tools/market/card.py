@@ -63,9 +63,11 @@ def card(result: dict, labels: Labels) -> list[str]:
                 f"кандидатов найдено {ss['candidates_total']}{age_txt}{ar_txt}"
             )
         else:
+            srv = ss.get("skipped_service_wallets") or 0
+            srv_txt = f", сервисных кошельков {srv}" if srv else ""
             lines.append(
                 f"  Срез держателей: просмотрено NFT {ss['scanned_nfts']} "
-                f"(на продаже пропущено {ss['skipped_on_sale']}, в Telegram {ss['skipped_in_telegram']}); "
+                f"(на продаже пропущено {ss['skipped_on_sale']}, в Telegram {ss['skipped_in_telegram']}{srv_txt}); "
                 f"проверено кошельков {ss['wallets_checked']}, активных подходит {ss['active_holders_found']}"
             )
 

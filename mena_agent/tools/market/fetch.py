@@ -33,6 +33,15 @@ DEALS_CONTRACT_CAP = 60
 HOLDERS_NFT_PAGES = 2
 HOLDERS_NFT_PAGE_SIZE = 100
 MAX_HOLDER_CHECKS = 20
+MAX_WALLET_STATE_CHECKS = 50
+
+SERVICE_WALLET_PREFIXES = ("tg-wallet", "highload", "lockup", "vesting")
+
+
+def is_service_wallet_type(wallet_type: str | None) -> bool:
+    """Return True for custodial/relayer/highload wallet contracts (not human collectors)."""
+    wt = (wallet_type or "").strip().lower()
+    return bool(wt) and any(wt == p or wt.startswith(p) for p in SERVICE_WALLET_PREFIXES)
 
 # Confirmed factories from registry/marketplaces.json
 FACTORY_MARKETAPP_SWAPS = "0:ee007f6b7bf272a50821e2558373fb1c0c64eaa62951e008eac7f3451a516e46"
@@ -313,7 +322,7 @@ def collect_holders(
     ranked_owners = [
         o for o, items in sorted(by_owner.items(), key=lambda kv: (-len(kv[1]), kv[0]))
         if len(items) >= min_nfts_in_collection
-    ][:MAX_HOLDER_CHECKS]
+    ][:MAX_WALLET_STATE_CHECKS]
 
     wallet_states: dict[str, dict] = {}
     if ranked_owners:
@@ -326,8 +335,13 @@ def collect_holders(
         except ToncenterError as exc:
             errors.append(f"walletStates: {exc}")
 
-    # Check last activity only for confirmed wallets (skip unknown contracts!)
-    confirmed_wallets = [o for o in ranked_owners if wallet_states.get(o, {}).get("is_wallet", True) and o in wallet_states]
+    # Check last activity only for confirmed personal wallets (skip unknown contracts and tg-wallet/highload bots!)
+    confirmed_wallets = [
+        o for o in ranked_owners
+        if o in wallet_states
+        and wallet_states[o].get("is_wallet", True)
+        and not is_service_wallet_type(wallet_states[o].get("wallet_type"))
+    ][:MAX_HOLDER_CHECKS]
     activity, act_errs = owner_last_activity(client, confirmed_wallets, limit=MAX_HOLDER_CHECKS)
     errors += act_errs
 

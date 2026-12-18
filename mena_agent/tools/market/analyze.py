@@ -17,6 +17,7 @@ from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time
 from mena_agent.detectors import roles, signals as sig
 from mena_agent.registry import Registry
 from mena_agent.tools.gifts.patterns import detect_patterns
+from mena_agent.tools.market.fetch import is_service_wallet_type
 
 SCOPES = ("listings", "deals", "holders", "underpriced")
 MARKETPLACES = ("getgems", "marketapp", "fragment", "mena")
@@ -556,12 +557,16 @@ def analyze_holders(
 
     cutoff = now_ts - owner_active_days * 86_400
     holders_out: list[dict] = []
+    skipped_service_wallets = 0
     for owner in bundle.get("candidate_owners") or []:
         items = by_owner.get(owner) or []
         if len(items) < min_nfts_in_collection:
             continue
         ws = wallet_states.get(owner)
         if not ws or ws.get("is_wallet") is False:
+            continue
+        if is_service_wallet_type(ws.get("wallet_type")):
+            skipped_service_wallets += 1
             continue
         last_ts = activity.get(owner)
         if last_ts is None or last_ts < cutoff:
@@ -581,7 +586,7 @@ def analyze_holders(
                 if pats:
                     entry["patterns"] = pats
             sample_nfts.append(entry)
-        holders_out.append({
+        holder_row: dict = {
             "wallet": owner,
             "balance_gram": bal_gram,
             "_bal_nano": bal_nano,
@@ -589,7 +594,10 @@ def analyze_holders(
             "active_days_ago": days_ago,
             "nfts_count": len(items),
             "nfts": sample_nfts,
-        })
+        }
+        if ws.get("wallet_type"):
+            holder_row["wallet_type"] = ws["wallet_type"]
+        holders_out.append(holder_row)
 
     holders_out.sort(key=lambda h: (-h["nfts_count"], -h["_bal_nano"], h["active_days_ago"], h["wallet"]))
     for h in holders_out:
@@ -619,6 +627,7 @@ def analyze_holders(
             "scanned_nfts": bundle.get("scanned_nfts", len(bundle.get("nfts") or [])),
             "skipped_on_sale": skipped_on_sale,
             "skipped_in_telegram": skipped_gateway,
+            "skipped_service_wallets": skipped_service_wallets,
             "wallets_checked": len(wallet_states),
             "active_holders_found": len(holders_out),
         },
