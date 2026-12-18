@@ -20,7 +20,7 @@ DEFAULT_PATH = Path(__file__).resolve().parents[2] / ".cache" / "paper_journal.s
 DEFAULT_BANKROLL_GRAM = 500
 _UNIT = 10**GRAM_DECIMALS
 
-ACTIONS = ("buy", "bid", "make_offer", "swap", "list_for_sale", "skip")
+ACTIONS = ("buy", "bid", "make_offer", "swap", "list_for_sale", "sell_offer", "skip")
 CAPITAL_RESERVE_ACTIONS = frozenset({"buy", "bid", "make_offer"})
 OUTCOMES = ("sold", "bid_won", "outbid", "offer_accepted", "offer_rejected", "expired", "cancelled", "mark_to_market")
 LESSON_CATEGORIES = ("pricing", "liquidity", "pattern", "risk", "execution", "marketplace")
@@ -325,6 +325,28 @@ class PaperJournal:
         open_rows = self._db.execute("SELECT * FROM decisions WHERE status = 'open' ORDER BY id DESC").fetchall()
         closed_rows = self._db.execute("SELECT * FROM decisions WHERE status = 'closed' ORDER BY id DESC").fetchall()
         skipped_count = int(self._db.execute("SELECT COUNT(*) FROM decisions WHERE status = 'skipped'").fetchone()[0])
+        skipped_rows = self._db.execute(
+            "SELECT id, created_at, asset_address, collection, marketplace, entry_nano "
+            "FROM decisions WHERE status = 'skipped' AND asset_address IS NOT NULL "
+            "ORDER BY id DESC LIMIT 60"
+        ).fetchall()
+        recent_skipped: list[dict] = []
+        seen_skip_assets: set[str] = set()
+        for r in skipped_rows:
+            a = r["asset_address"]
+            if a in seen_skip_assets:
+                continue
+            seen_skip_assets.add(a)
+            recent_skipped.append({
+                "id": r["id"],
+                "created_at": r["created_at"],
+                "asset_address": a,
+                "collection": r["collection"],
+                "marketplace": r["marketplace"],
+                "entry_gram": _gram(r["entry_nano"]),
+            })
+            if len(recent_skipped) >= 15:
+                break
 
         wins = losses = breakeven = 0
         by_coll: dict[str, dict[str, int]] = {}
@@ -375,6 +397,7 @@ class PaperJournal:
             "win_rate_pct": win_rate,
             "open_positions": [_row_to_decision(r) for r in open_rows[:15]],
             "recent_closed": [_row_to_decision(r) for r in closed_rows[:10]],
+            "recent_skipped": recent_skipped,
             "by_collection": [
                 {"collection": k, "closed": v["closed"], "pnl_gram": _gram(v["pnl_nano"])}
                 for k, v in sorted(by_coll.items(), key=lambda kv: -kv[1]["pnl_nano"])

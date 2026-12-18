@@ -528,6 +528,7 @@ def analyze_holders(
     owner_active_days: int = 30,
     exclude_on_sale: bool = True,
     min_nfts_in_collection: int = 1,
+    min_balance_nano: int | None = None,
     limit: int = 10,
 ) -> dict:
     now_ts = int(bundle.get("fetched_at") or 0)
@@ -565,7 +566,10 @@ def analyze_holders(
         last_ts = activity.get(owner)
         if last_ts is None or last_ts < cutoff:
             continue
-        bal_gram = _gram(int(ws.get("balance") or 0))
+        bal_nano = int(ws.get("balance") or 0)
+        if min_balance_nano is not None and bal_nano < min_balance_nano:
+            continue
+        bal_gram = _gram(bal_nano)
         days_ago = max(0, (now_ts - last_ts) // 86_400)
         sample_nfts = []
         for n in items[:5]:
@@ -580,16 +584,26 @@ def analyze_holders(
         holders_out.append({
             "wallet": owner,
             "balance_gram": bal_gram,
+            "_bal_nano": bal_nano,
             "last_active": iso_time(last_ts),
             "active_days_ago": days_ago,
             "nfts_count": len(items),
             "nfts": sample_nfts,
         })
 
-    holders_out.sort(key=lambda h: (-h["nfts_count"], h["active_days_ago"], h["wallet"]))
+    holders_out.sort(key=lambda h: (-h["nfts_count"], -h["_bal_nano"], h["active_days_ago"], h["wallet"]))
+    for h in holders_out:
+        h.pop("_bal_nano", None)
     shown = holders_out[:limit]
 
     role_map = {roles.WALLET_TEXT: [h["wallet"] for h in shown]} if shown else {}
+    h_filters: dict = {
+        "owner_active_days": owner_active_days,
+        "exclude_on_sale": exclude_on_sale,
+        "min_nfts_in_collection": min_nfts_in_collection,
+    }
+    if min_balance_nano is not None:
+        h_filters["min_balance_gram"] = _gram(min_balance_nano)
     out = {
         "scope": "holders",
         "as_of": iso_time(now_ts),
@@ -600,11 +614,7 @@ def analyze_holders(
             "name": coll_entry.name if coll_entry else None,
             "in_registry": coll_entry is not None,
         },
-        "filters": {
-            "owner_active_days": owner_active_days,
-            "exclude_on_sale": exclude_on_sale,
-            "min_nfts_in_collection": min_nfts_in_collection,
-        },
+        "filters": h_filters,
         "scan_summary": {
             "scanned_nfts": bundle.get("scanned_nfts", len(bundle.get("nfts") or [])),
             "skipped_on_sale": skipped_on_sale,

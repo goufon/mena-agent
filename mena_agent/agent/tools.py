@@ -306,7 +306,8 @@ TOOLS = {
             "listings (активные продажи и аукционы КОНКРЕТНОЙ коллекции — обязательно передай collection: название из "
             "реестра или адрес), deals (живая лента свежих активных продаж, аукционов и P2P-обменов по всему рынку "
             "без указания коллекции), holders (активные кошельки-держатели невыставленных NFT конкретной коллекции с "
-            "балансом GRAM и датой активности). Для поиска подарков по признакам используй ton_gift_search. Только чтение."),
+            "живым балансом GRAM и датой активности — подходит и для офферов/обменов по невыставленным подаркам, "
+            "и для поиска платёжеспособных покупателей через min_balance_gram). Для поиска подарков по признакам используй ton_gift_search. Только чтение."),
             {"scope": {"type": ["string", "null"], "enum": [*SCOPES, None], "description": "underpriced | listings | deals | holders."},
              "collection": {**_NULLABLE, "description": "Название коллекции из реестра или её адрес (обязательно для listings и holders; опционально для underpriced/deals) или null."},
              "marketplace": {"type": ["string", "null"], "enum": [*MARKETPLACES, None], "description": "Фильтр площадки или null."},
@@ -317,18 +318,21 @@ TOOLS = {
              "max_auction_hours": {"type": ["number", "null"], "description": "Для underpriced + auction: макс. часов до окончания аукциона (1–8760, напр. 72) или null."},
              "owner_active_days": {"type": ["integer", "null"], "description": "Для holders: активность владельца за N дней (1–365) или null."},
              "min_nfts_in_collection": {"type": ["integer", "null"], "description": "Для holders: мин. число NFT у кошелька (по умолчанию 1) или null."},
+             "min_balance_gram": {"type": ["number", "null"], "description": "Для holders: мин. баланс кошелька в GRAM (для поиска платёжеспособных покупателей) или null."},
              "limit": {"type": ["integer", "null"], "description": "Сколько позиций вернуть (1–20, по умолчанию 10)."},
              "response_format": _FORMAT}),
         {"scope": "market_scope", "collection": "market_collection", "marketplace": "marketplace",
          "deal_kind": "deal_kind", "driver": "market_driver", "min_price_gram": "price", "max_price_gram": "price",
          "max_auction_hours": "auction_hours",
-         "owner_active_days": "days", "min_nfts_in_collection": "min_count", "limit": "market_limit",
+         "owner_active_days": "days", "min_nfts_in_collection": "min_count", "min_balance_gram": "price",
+         "limit": "market_limit",
          "response_format": "format"},
         lambda a: get_market_search(
             scope=a["scope"], collection=a["collection"], marketplace=a["marketplace"],
             deal_kind=a["deal_kind"], driver=a["driver"], min_price_gram=a["min_price_gram"], max_price_gram=a["max_price_gram"],
             max_auction_hours=a["max_auction_hours"],
             owner_active_days=a["owner_active_days"], min_nfts_in_collection=a["min_nfts_in_collection"],
+            min_balance_gram=a["min_balance_gram"],
             limit=a["limit"], response_format=a["response_format"],
         ),
         _market_subjects,

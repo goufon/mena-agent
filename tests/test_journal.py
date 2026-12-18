@@ -188,3 +188,38 @@ def test_mcp_record_decision_rejects_placeholder_thesis_and_missing_asset(tmp_pa
         })
         assert data["id"] == 1 and "Hex Pots" in summary
 
+
+def test_sell_offer_and_recent_skipped_dedup_in_report(tmp_path):
+    from mena_agent.journal import build_journal_tools
+
+    nft2 = "0:" + "b" * 64
+    with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=200) as j:
+        tools = build_journal_tools(j)
+        rec = tools["paper_record_decision"].handler
+        rep_fn = tools["paper_portfolio_report"].handler
+
+        # Proactive outbound sell_offer does not reserve cash
+        _, sell = rec({
+            "action": "sell_offer",
+            "entry_gram": 34,
+            "asset_address": to_friendly(NFT1),
+            "collection": "Restless Jars",
+            "marketplace": "Getgems",
+            "offer_checked": True,
+            "thesis": "Outbound sale proposal to active collector holding 4 Restless Jars with 120 GRAM balance",
+        })
+        assert sell["status"] == "open" and sell["available_cash_gram"] == "200"
+
+        # Two skips on same NFT + one on another NFT -> deduped in recent_skipped
+        j.record_decision(action="skip", entry_gram=15, asset_address=NFT1, collection="Lush Bouquets", marketplace="Getgems", thesis="Stale 284d listing", now_ts=NOW)
+        j.record_decision(action="skip", entry_gram=15, asset_address=NFT1, collection="Lush Bouquets", marketplace="Getgems", thesis="Stale 286d listing", now_ts=NOW + 100)
+        j.record_decision(action="skip", entry_gram=9, asset_address=nft2, collection="Spiced Wines", marketplace="Fragment", thesis="Wash trade warning", now_ts=NOW + 200)
+
+        summary, rep = rep_fn({})
+        assert len(rep["recent_skipped"]) == 2
+        assert [x["asset_address"] for x in rep["recent_skipped"]] == [nft2, NFT1]
+        assert "Недавно пропущенные" in summary
+        assert to_friendly(NFT1) in summary
+        assert to_friendly(nft2) in summary
+
+

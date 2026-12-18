@@ -71,6 +71,7 @@ def get_market_search(
     max_auction_hours: float | int | None = None,
     owner_active_days: int | None = None,
     min_nfts_in_collection: int = 1,
+    min_balance_gram: float | int | str | None = None,
     limit: int = 10,
     response_format: str = "concise",
     client: ToncenterClient | None = None,
@@ -94,10 +95,13 @@ def get_market_search(
         return {"complete": False, "errors": [f"limit — целое число от 1 до {MAX_LIMIT}"]}
     min_nano = _to_nano(min_price_gram) if min_price_gram is not None else None
     max_nano = _to_nano(max_price_gram) if max_price_gram is not None else None
+    min_bal_nano = _to_nano(min_balance_gram) if min_balance_gram is not None else None
     if min_price_gram is not None and min_nano is None:
         return {"complete": False, "errors": ["min_price_gram должно быть неотрицательным числом"]}
     if max_price_gram is not None and max_nano is None:
         return {"complete": False, "errors": ["max_price_gram должно быть неотрицательным числом"]}
+    if min_balance_gram is not None and min_bal_nano is None:
+        return {"complete": False, "errors": ["min_balance_gram должно быть неотрицательным числом"]}
     if min_nano is not None and max_nano is not None and min_nano > max_nano:
         return {"complete": False, "errors": ["min_price_gram больше max_price_gram"]}
     if max_auction_hours is not None and (
@@ -222,7 +226,9 @@ def get_market_search(
             result = analyze_holders(
                 bundle, registry,
                 owner_active_days=days, exclude_on_sale=True,
-                min_nfts_in_collection=min_nfts_in_collection, limit=limit,
+                min_nfts_in_collection=min_nfts_in_collection,
+                min_balance_nano=min_bal_nano,
+                limit=limit,
             )
     finally:
         if own_client:

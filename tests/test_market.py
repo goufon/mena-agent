@@ -556,3 +556,53 @@ def test_pattern_floor_dynamics_and_underpriced_number_driver(tmp_path, reg):
     finally:
         store.close()
 
+
+def test_holders_min_balance_gram_filters_and_ranks_collectors(reg):
+    gift_coll = next(c for c in reg.collections.values() if c.gift)
+    bundle = {
+        "scope": "holders",
+        "fetched_at": NOW,
+        "collection_address": gift_coll.address,
+        "scanned_nfts": 3,
+        "nfts": [
+            {"address": NFT1, "owner": W1, "real_owner": None, "on_sale": False},
+            {"address": NFT2, "owner": W2, "real_owner": None, "on_sale": False},
+            {"address": NFT3, "owner": OTHER, "real_owner": None, "on_sale": False},
+        ],
+        "candidate_owners": [W1, W2, OTHER],
+        "wallet_states": {
+            W1: {"address": W1.upper(), "is_wallet": True, "balance": str(12 * 10**9)},
+            W2: {"address": W2.upper(), "is_wallet": True, "balance": str(85 * 10**9)},
+            OTHER: {"address": OTHER.upper(), "is_wallet": True, "balance": str(40 * 10**9)},
+        },
+        "owner_activity": {
+            W1: NOW - 1 * 86_400,
+            W2: NOW - 3 * 86_400,
+            OTHER: NOW - 2 * 86_400,
+        },
+        "gift_traits": {},
+        "errors": [],
+    }
+    res = analyze_holders(
+        bundle, reg,
+        owner_active_days=14, exclude_on_sale=True,
+        min_nfts_in_collection=1, min_balance_nano=30 * 10**9,
+    )
+    assert res["filters"]["min_balance_gram"] == "30"
+    assert [h["wallet"] for h in res["items"]] == [W2, OTHER]
+
+    # Guard accepts valid min_balance_gram and rejects negative
+    args, err = guard.check_call(
+        MARKET,
+        json.dumps({"scope": "holders", "collection": gift_coll.name, "min_balance_gram": 25, "owner_active_days": 14}),
+        f"Найди покупателей {gift_coll.name}",
+    )
+    assert err is None and args["min_balance_gram"] == 25
+    _, err_neg = guard.check_call(
+        MARKET,
+        json.dumps({"scope": "holders", "collection": gift_coll.name, "min_balance_gram": -5}),
+        f"Найди покупателей {gift_coll.name}",
+    )
+    assert err_neg is not None
+
+
