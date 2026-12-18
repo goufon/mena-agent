@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
+from mena_agent.ton.address import AddressError, to_friendly
+
 from .store import ACTIONS, CONFIDENCES, LESSON_CATEGORIES, OUTCOMES, PaperJournal
 
 JOURNAL_TOOLS = (
@@ -76,6 +78,20 @@ def _summary_report(rep: dict) -> str:
             + (f" @ {pos['marketplace']}" if pos.get("marketplace") else "")
             + (f" цель {pos['target_exit_gram']} GRAM" if pos.get("target_exit_gram") else "")
         )
+    if skipped := rep.get("recent_skipped"):
+        lines.append("  Недавно пропущенные (не перепроверять, если цена/статус не менялись):")
+        for sk in skipped[:10]:
+            addr = sk.get("asset_address") or ""
+            try:
+                addr_disp = to_friendly(addr, bounceable=True) if addr else ""
+            except AddressError:
+                addr_disp = addr
+            lines.append(
+                f"  - [SKIP #{sk['id']}] {addr_disp}"
+                + (f" ({sk['collection']})" if sk.get("collection") else "")
+                + f" {sk['entry_gram']} GRAM"
+                + (f" @ {sk['marketplace']}" if sk.get("marketplace") else "")
+            )
     return "\n".join(lines)
 
 
@@ -165,12 +181,13 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
                 "Записать бумажное торговое решение (Shadow Mode, L1) в локальный SQLite-журнал БЕЗ отправки "
                 "транзакций в блокчейн. Используй после анализа рынка и проверки ton_check_offer, чтобы "
                 "эмулировать покупку (buy), ставку на аукционе с жёстким потолком max_bid (bid, entry_gram=max_bid), "
-                "оффер (make_offer), P2P-обмен (swap), выставление (list_for_sale) или отказ (skip) с точной ценой в GRAM и тезисом."
+                "оффер на покупку (make_offer), P2P-обмен (swap), выставление (list_for_sale), "
+                "проактивное предложение продажи/обмена целевому покупателю (sell_offer) или отказ (skip) с точной ценой в GRAM и тезисом."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | bid | make_offer | swap | list_for_sale | skip"},
+                    "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | bid | make_offer | swap | list_for_sale | sell_offer | skip"},
                     "entry_gram": {"type": "number", "description": "Сумма входа (для bid — жёсткий потолок max_bid) или оценки в GRAM (>= 0)."},
                     "thesis": {"type": "string", "description": "Короткое обоснование решения на основе данных TON-тулзов."},
                     "asset_address": {"type": ["string", "null"], "description": "Адрес NFT/подарка или null."},
