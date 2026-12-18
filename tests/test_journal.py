@@ -176,7 +176,9 @@ def test_mcp_record_decision_rejects_placeholder_thesis_and_missing_asset(tmp_pa
         with pytest.raises(ValueError, match="thesis слишком короткий"):
             rec({"action": "skip", "entry_gram": 10, "asset_address": to_friendly(NFT1), "thesis": "skip"})
         with pytest.raises(ValueError, match="asset_address обязателен"):
-            rec({"action": "skip", "entry_gram": 10, "thesis": "Valid detailed rejection reason with numbers"})
+            rec({"action": "skip", "entry_gram": 10, "collection": "Hex Pots", "thesis": "Valid detailed rejection reason with numbers"})
+        with pytest.raises(ValueError, match="collection обязательна"):
+            rec({"action": "skip", "entry_gram": 10, "asset_address": to_friendly(NFT1), "thesis": "Valid detailed rejection reason with numbers"})
 
         summary, data = rec({
             "action": "skip",
@@ -218,8 +220,8 @@ def test_sell_offer_and_recent_skipped_dedup_in_report(tmp_path):
         summary, rep = rep_fn({})
         assert len(rep["recent_skipped"]) == 2
         assert [x["asset_address"] for x in rep["recent_skipped"]] == [nft2, NFT1]
+        assert f"· NFT {to_friendly(NFT1)}" in summary
         assert "Недавно пропущенные" in summary
-        assert to_friendly(NFT1) in summary
         assert to_friendly(nft2) in summary
 
 

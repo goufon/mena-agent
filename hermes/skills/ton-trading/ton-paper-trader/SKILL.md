@@ -1,7 +1,7 @@
 ---
 name: ton-paper-trader
 description: Multi-channel Shadow Mode paper-trading loop on live TON mainnet (fixed sales, auctions with max_bid, unlisted P2P swaps/offers, exit/repricing, and L1/L2 SQLite journal) with zero real funds at risk.
-version: 1.1.0
+version: 1.2.0
 license: MIT
 platforms: [macos, linux]
 metadata:
@@ -36,11 +36,19 @@ For each open position in `paper_portfolio_report`:
    - **Unlisted `make_offer` / `swap` position:**
      - Check whether the holder sold/moved the NFT or whether the offer would have expired (`expired` / `offer_rejected`).
 
-## Step 3 — Multi-Channel Discovery & Root-Cause Audit
-Follow `/ton-gift-hunter` and `/ton-offer-safety` across **all 3 channels** (as cash reserve allows):
-1. **Fixed-price sales:** `ton_market_search(scope="underpriced", deal_kind="sale", max_price_gram=..., limit=10)` — check both cheap (`2–10 GRAM`) and mid-tier candidates.
-2. **Auctions:** `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=72, max_price_gram=..., limit=10)` — verify live `end_time`, `min_next_bid`, leader balance, `collection_liquidity`, and compute a strict `max_bid`. For fresh primary/first-holder auctions (`sales == 0`, age `<= 3d`), evaluate collection sales velocity (`liquidity_tier` high/medium) instead of requiring prior resale of that exact token.
-3. **Unlisted P2P / direct offers:** find an attractive unlisted gift on an active wallet (`ton_gift_search(order="not_on_sale")` or `ton_market_search(scope="holders")`), inspect owner via `ton_trader_profile` to pick the right channel (`Mena` / `Marketapp` for P2P `swap`, `Getgems` for `make_offer` only — Getgems has no gift barter UI) and check cost basis via `ton_nft_history`.
+## Step 3 — Multi-Channel Discovery & Root-Cause Audit (Quota: 3 Buys + 3 Auctions + 3 P2P)
+Follow `/ton-gift-hunter` and `/ton-offer-safety` across **all channels** (as cash reserve allows).
+**Target per full hunt cycle:** aim to log **3 fixed buys (`buy`) + 3 auction bids (`bid`) + 3 P2P deals (`make_offer` / `swap` / `sell_offer`)**.
+- Whenever a candidate gets `skip`, log `action="skip"` with the concrete root-cause reason and **continue to the next candidate** in that channel (do NOT stop after 1–2 skips!).
+- Skip any `asset_address` already listed in `recent_skipped` from `paper_portfolio_report` (unless its price/status changed) so you don't waste tool calls on previously rejected dead listings.
+- **Never lower risk standards just to hit the quota:** if after auditing up to 6–8 candidates in a channel no more clean deals pass safety/liquidity checks, stop that channel and report the honest count.
+
+Channels to cover:
+1. **Fixed-price sales (target 3 `buy`):** `ton_market_search(scope="underpriced", deal_kind="sale", max_price_gram=..., driver="auto", limit=15)` and/or `driver="pattern"` for mispriced numbers (`#1–#9`, `#10–#99`, `#100–#999`, `repdigit`, `palindrome`, `monochrome`). Check both cheap (`2–10 GRAM`) and mid-tier candidates.
+2. **Auctions (target 3 `bid`):** `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=72, max_price_gram=..., driver="auto", limit=15)` — verify live `end_time`, `min_next_bid`, leader wallet, `collection_liquidity`, and compute a strict `max_bid`. Remember: on Fragment auctions, the leader's current bid is ALREADY escrowed in the contract (low remaining balance = weak competitor, NOT fake bid). For fresh primary/first-holder auctions (`sales == 0`, age `<= 3d`), evaluate collection sales velocity (`liquidity_tier` high/medium) instead of requiring prior resale of that exact token.
+3. **P2P deals — unlisted buy offers/swaps AND proactive outbound sales (target 3 total across `make_offer` / `swap` / `sell_offer`):**
+   - **Unlisted buys (`make_offer` / `swap`):** find active holders via `ton_gift_search(order="not_on_sale", owner_active_days=14)` or `ton_market_search(scope="holders", owner_active_days=14)`, check `ton_trader_profile` + `ton_nft_history`, pick the venue the holder actually uses (`Getgems` → `make_offer`, `Marketapp` → `make_offer` or `swap`, `Mena` → `swap`, `Fragment` → direct outreach comment).
+   - **Proactive outbound sale (`sell_offer`):** for at least one open held position, find active collectors holding similar gifts in the same collection with sufficient balance via `ton_market_search(scope="holders", collection="<Name>", min_nfts_in_collection=2, owner_active_days=14, min_balance_gram=<target_exit>)`, verify venue preference via `ton_trader_profile`, and record `action="sell_offer"` (with buyer wallet, preferred venue, and non-spam encrypted-comment draft in `thesis`).
 
 For every candidate audited:
 - Check **`collection_liquidity`** (purchase velocity `sales_per_day`, `buy_to_list_ratio`, `floor_change_24h_pct`, `floor_volatility_7d_pct`) and **`pattern_floor`** (for low/pretty numbers and monochrome). **SKIP** gifts in dead/non-volatile collections with `low_collection_liquidity` (`< 2` sales/day and `< 25` transfers/day).
@@ -48,10 +56,11 @@ For every candidate audited:
 - Plan **exit strategy upfront**: realistic `target_exit_gram` slightly below the 2nd cheapest peer (not median), best exit marketplace (e.g., buy on Getgems → resell on Fragment), and exit fee + gas.
 
 ## Step 4 — Record Structured L1 Decisions
-Call `paper_record_decision` for EVERY audited candidate (pass or reject). ALWAYS pass a valid full `asset_address` (NFT address) and a factual `thesis` (`>= 15` chars; never placeholders like `"test"` or `"skip"`):
-- **Fixed purchase:** `action="buy"`, `offer_checked=true`, exact `entry_gram`, `est_fee_gram`, realistic `target_exit_gram`, full `asset_address` & `contract_address`, exit plan in `thesis`.
-- **Auction bid plan:** `action="bid"`, `entry_gram=<hard max_bid>`, `offer_checked=true`, `target_exit_gram`, full NFT address in `asset_address` & `contract_address`, `end_time` + current bid + `max_bid` math in `thesis`.
-- **Unlisted P2P swap / offer:** `action="swap"` (Mena/Marketapp) or `"make_offer"` (Getgems/Marketapp), `contract_address=null` until an escrow/offer contract is actually deployed (NEVER put the owner's wallet address in `contract_address`!), cost basis, and concise non-spam encrypted-comment draft in `thesis`.
+Call `paper_record_decision` for EVERY audited candidate (pass or reject — NEVER reject a checked candidate only in prose without calling `paper_record_decision(action="skip")`). ALWAYS pass a valid full `asset_address` (NFT address), non-empty `collection`, and a factual `thesis` (`>= 15` chars; never placeholders like `"test"` or `"skip"`):
+- **Fixed purchase:** `action="buy"`, `offer_checked=true`, exact `entry_gram`, `est_fee_gram`, realistic `target_exit_gram`, full `asset_address` & `contract_address`, `collection`, exit plan in `thesis`.
+- **Auction bid plan:** `action="bid"`, `entry_gram=<hard max_bid>`, `offer_checked=true`, `target_exit_gram`, `collection`, full NFT address in `asset_address` & `contract_address`, `end_time` + current bid + `max_bid` math in `thesis`.
+- **Unlisted P2P swap / offer:** `action="swap"` (Mena/Marketapp) or `"make_offer"` (Getgems/Marketapp), `collection`, realistic `entry_gram` (`>= 85–100%` collection floor; anchored to `pattern_floor` for rare numbers, never lowballed to `0` mint cost), `target_exit_gram`, `contract_address=null` until deployed (NEVER put the owner's wallet address in `contract_address`!), cost basis, and concise non-spam encrypted-comment draft in `thesis`.
+- **Proactive outbound sale/swap on a held asset:** `action="sell_offer"`, `collection`, `asset_address` copied verbatim from our `[OPEN #id] · NFT EQ…` line (NEVER a buyer's NFT!), `entry_gram=<asking_gram>`, `contract_address=null` until deployed, `marketplace` = buyer's confirmed venue (`Getgems`/`Marketapp`/`Mena`/`Fragment`, only after verifying the buyer is a real human trader in `ton_trader_profile`, NEVER `likely_service_wallet`), buyer wallet + holdings + balance + non-spam encrypted-comment draft in `thesis` (does not reserve extra GRAM cash).
 - **Rejected candidate:** `action="skip"` with full `asset_address`, `collection`, `marketplace`, concrete root-cause `signals` and `thesis`.
 
 ## Step 5 — Distill L2 Lessons (No Self-Contradictions!)
