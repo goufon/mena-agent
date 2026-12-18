@@ -16,6 +16,9 @@ PATTERNS = ("pretty_number", "low_number", "repdigit", "palindrome", "monochrome
 PATTERN_RU = {
     "pretty_number": "красивый номер",
     "low_number": "низкий номер",
+    "single_digit": "номер #1–#9",
+    "double_digit": "номер #10–#99",
+    "triple_digit": "номер #100–#999",
     "repdigit": "повтор цифр",
     "palindrome": "палиндром",
     "sequential": "последовательный номер",
@@ -78,6 +81,33 @@ def number_tags(number: int | None) -> list[str]:
         tags.append("round_number")
     if number in ICONIC_NUMBERS:
         tags.append("iconic_number")
+    return tags
+
+
+def number_tier(number: int | None) -> str | None:
+    """Mint-number rarity tier used for pricing/floor comparison (None for #1000+)."""
+    if number is None or number <= 0:
+        return None
+    if number <= 9:
+        return "single_digit"
+    if number <= 99:
+        return "double_digit"
+    if number <= 999:
+        return "triple_digit"
+    return None
+
+
+def valuation_patterns(number: int | None, model: str | None, backdrop: str | None) -> list[str]:
+    """Structural patterns that warrant their own local floor comparison inside a collection."""
+    tags: list[str] = []
+    tier = number_tier(number)
+    if tier is not None:
+        tags.append(tier)
+    for t in number_tags(number):
+        if t != "low_number":
+            tags.append(t)
+    if is_monochrome(model, backdrop):
+        tags.append("monochrome")
     return tags
 
 

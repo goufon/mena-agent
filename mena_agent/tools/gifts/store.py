@@ -21,6 +21,7 @@ from .fetch import (
     all_gifts, detect_unflagged_sales, fresh_states_by_address,
     recent_gifts, recent_listing_changes, sale_prices,
 )
+from .patterns import valuation_patterns
 
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / ".cache" / "gifts.sqlite"
 TRAITS = ("model", "backdrop", "symbol")
@@ -560,6 +561,119 @@ class GiftStore:
             "source": "listing_index",
         }
 
+    def pattern_floor(
+        self,
+        collection: str,
+        pattern: str,
+        *,
+        exclude_address: str | None = None,
+    ) -> dict | None:
+        """True full-population floor for a structural number/monochrome pattern in one indexed collection."""
+        row = self._db.execute(
+            "SELECT c.id, COALESCE(ls.quick_at, ls.full_at) FROM collection c "
+            "JOIN listing_sync ls ON ls.collection = c.id WHERE c.address = ? AND ls.full_at IS NOT NULL",
+            (collection,),
+        ).fetchone()
+        if row is None:
+            return None
+        cid, synced_at = row[0], float(row[1])
+        excl = self._addr_bytes(exclude_address)
+
+        traits = {tid: val for tid, val in self._db.execute("SELECT id, value FROM trait").fetchall()}
+        need_traits = pattern == "monochrome"
+        if need_traits:
+            grows = self._db.execute(
+                "SELECT g.address, g.number, g.model, g.backdrop, l.price_kind, l.price_nano "
+                "FROM gift g LEFT JOIN listing l ON l.address = g.address WHERE g.collection = ?",
+                (cid,),
+            ).fetchall()
+        else:
+            grows = self._db.execute(
+                "SELECT g.address, g.number, NULL, NULL, l.price_kind, l.price_nano "
+                "FROM gift g LEFT JOIN listing l ON l.address = g.address WHERE g.collection = ?",
+                (cid,),
+            ).fetchall()
+
+        total = 0
+        on_sale_total = 0
+        priced: list[int] = []
+        for gaddr, num, mid, bid, pkind, pnano in grows:
+            if excl is not None and gaddr == excl:
+                continue
+            m_val = traits.get(mid) if (need_traits and mid is not None) else None
+            b_val = traits.get(bid) if (need_traits and bid is not None) else None
+            if pattern not in valuation_patterns(num, m_val, b_val):
+                continue
+            total += 1
+            if pkind is not None:
+                on_sale_total += 1
+                if pkind == "priced" and pnano is not None:
+                    priced.append(int(pnano))
+        if total == 0:
+            return None
+        priced.sort()
+        return {
+            "pattern": pattern,
+            "min_nano": priced[0] if priced else None,
+            "median_nano": self._median_int(priced),
+            "on_sale_priced": len(priced),
+            "on_sale_total": on_sale_total,
+            "checked": total,
+            "total": total,
+            "sampled": False,
+            "synced_at": synced_at,
+            "source": "listing_index",
+        }
+
+    def floor_dynamics(
+        self,
+        collection: str,
+        *,
+        now: Callable[[], float] = time.time,
+    ) -> dict | None:
+        """Compute local floor trend (24h/7d) and 7d volatility from accumulated `floor_snapshot` history."""
+        crow = self._db.execute("SELECT id FROM collection WHERE address = ?", (collection,)).fetchone()
+        if crow is None:
+            return None
+        cid = int(crow[0])
+        now_ts = float(now())
+        snaps = self._db.execute(
+            "SELECT ts, floor_nano, on_sale_count FROM floor_snapshot "
+            "WHERE collection = ? AND model IS NULL AND floor_nano IS NOT NULL AND ts >= ? ORDER BY ts ASC",
+            (cid, now_ts - 8 * 86_400),
+        ).fetchall()
+        if len(snaps) < 2:
+            return None
+        latest_ts, latest_floor, latest_on_sale = float(snaps[-1][0]), int(snaps[-1][1]), int(snaps[-1][2])
+        oldest_ts = float(snaps[0][0])
+        span_hours = (latest_ts - oldest_ts) / 3600.0
+        if span_hours < 4.0 or latest_floor <= 0:
+            return None
+
+        def _pct_change(base: int) -> float | None:
+            if base <= 0:
+                return None
+            return round(((latest_floor - base) / base) * 100.0, 1)
+
+        # Pick snapshot closest to 24h ago (within 6h..48h window) and 7d ago (within 48h..8d window)
+        s24 = [s for s in snaps if 6 * 3600 <= (latest_ts - float(s[0])) <= 48 * 3600]
+        s7d = [s for s in snaps if 48 * 3600 <= (latest_ts - float(s[0])) <= 8 * 86_400]
+        chg_24h = _pct_change(int(min(s24, key=lambda s: abs((latest_ts - float(s[0])) - 86_400))[1])) if s24 else None
+        chg_7d = _pct_change(int(s7d[0][1])) if s7d else None
+
+        floors = [int(s[1]) for s in snaps if int(s[1]) > 0]
+        min_f, max_f = min(floors), max(floors)
+        vol_pct = round(((max_f - min_f) / min_f) * 100.0, 1) if min_f > 0 else 0.0
+        on_sale_delta = latest_on_sale - int(snaps[0][2])
+        return {
+            "snapshots_count": len(snaps),
+            "span_hours": round(span_hours, 1),
+            "floor_change_24h_pct": chg_24h,
+            "floor_change_7d_pct": chg_7d,
+            "floor_volatility_7d_pct": vol_pct,
+            "on_sale_delta": on_sale_delta,
+        }
+
     def trait_floor(
         self,
         collection: str,
@@ -727,14 +841,15 @@ class GiftStore:
             effective_kind = deal_kind if deal_kind in ("sale", "auction", "all") else "all"
 
         driver_sets = {
-            "auto": ("model", "backdrop", "collection"),
-            "all": ("model", "backdrop", "symbol", "collection"),
+            "auto": ("model", "backdrop", "pattern", "collection"),
+            "all": ("model", "backdrop", "symbol", "pattern", "collection"),
             "model": ("model",),
             "backdrop": ("backdrop",),
             "symbol": ("symbol",),
+            "pattern": ("pattern",),
             "collection": ("collection",),
         }
-        active_drivers = driver_sets.get(driver, ("model", "backdrop", "collection"))
+        active_drivers = driver_sets.get(driver, ("model", "backdrop", "pattern", "collection"))
 
         cid_filter: int | None = None
         if collection is not None:
@@ -790,12 +905,14 @@ class GiftStore:
 
         by_coll: dict[int, list[tuple[int, int]]] = defaultdict(list)
         by_trait: dict[tuple[int, str, int], list[tuple[int, int]]] = defaultdict(list)
+        by_pattern: dict[tuple[int, str], list[tuple[int, int]]] = defaultdict(list)
         want_model = "model" in active_drivers
         want_backdrop = "backdrop" in active_drivers
         want_symbol = "symbol" in active_drivers
+        want_pattern = "pattern" in active_drivers
 
         for idx, r in enumerate(rows):
-            _, cid, _, nano, _, _, mid, bid, sid, _ = r
+            _, cid, _, nano, _, number, mid, bid, sid, _ = r
             by_coll[cid].append((nano, idx))
             if want_model and mid is not None:
                 by_trait[(cid, "model", mid)].append((nano, idx))
@@ -803,6 +920,11 @@ class GiftStore:
                 by_trait[(cid, "backdrop", bid)].append((nano, idx))
             if want_symbol and sid is not None:
                 by_trait[(cid, "symbol", sid)].append((nano, idx))
+            if want_pattern:
+                m_val = traits.get(mid) if mid is not None else None
+                b_val = traits.get(bid) if bid is not None else None
+                for pat in valuation_patterns(number, m_val, b_val):
+                    by_pattern[(cid, pat)].append((nano, idx))
 
         coll_floor: dict[int, int] = {}
         for cid, items in by_coll.items():
@@ -907,6 +1029,11 @@ class GiftStore:
 
         for (cid, kind, tid), items in by_trait.items():
             _consider(items, cid, kind, traits[tid], min_peers, min_discount_pct, require_premium=True)
+
+        if want_pattern:
+            pat_peers = max(5, min_peers // 2)
+            for (cid, pat), items in by_pattern.items():
+                _consider(items, cid, "pattern", pat, pat_peers, min_discount_pct, require_premium=True)
 
         if "collection" in active_drivers:
             coll_disc = min(min_discount_pct, 10.0) if driver in ("auto", "all") else min_discount_pct

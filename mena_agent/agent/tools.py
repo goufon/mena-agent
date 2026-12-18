@@ -311,7 +311,7 @@ TOOLS = {
              "collection": {**_NULLABLE, "description": "Название коллекции из реестра или её адрес (обязательно для listings и holders; опционально для underpriced/deals) или null."},
              "marketplace": {"type": ["string", "null"], "enum": [*MARKETPLACES, None], "description": "Фильтр площадки или null."},
              "deal_kind": {"type": ["string", "null"], "enum": [*DEAL_KINDS, None], "description": "all | sale | auction | swap."},
-             "driver": {"type": ["string", "null"], "enum": [*DRIVERS, None], "description": "Для underpriced: auto (model+backdrop+collection) | model | backdrop | symbol | collection | all, или null."},
+             "driver": {"type": ["string", "null"], "enum": [*DRIVERS, None], "description": "Для underpriced: auto (model+backdrop+pattern+collection) | model | backdrop | symbol | pattern | collection | all, или null."},
              "min_price_gram": {"type": ["number", "null"], "description": "Мин. цена в GRAM или null."},
              "max_price_gram": {"type": ["number", "null"], "description": "Макс. цена в GRAM или null."},
              "max_auction_hours": {"type": ["number", "null"], "description": "Для underpriced + auction: макс. часов до окончания аукциона (1–8760, напр. 72) или null."},

@@ -21,6 +21,7 @@ from mena_agent.chain import toncenter as tc
 from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time
 from mena_agent.detectors import signals as sig
 from mena_agent.registry import Registry, _name_key
+from mena_agent.tools.gifts.patterns import PATTERN_RU
 
 # Mena escrow protocol constants (escrowLimits / swap-limits)
 MENA_DUST_NANO = 3_000_000  # 0.003 GRAM
@@ -836,6 +837,27 @@ def format_gift_price_guide(gf: dict) -> dict:
         if tf.get("min_nano") and coll_min_nano and tf["min_nano"] * 10 >= coll_min_nano * 13:
             drivers.append((tf["min_nano"], trait_key, tf[trait_key], tb))
 
+    if (pf := gf.get("pattern_floor")) and pf.get("pattern"):
+        p_code = pf["pattern"]
+        pb = {
+            "pattern": p_code,
+            "label_ru": PATTERN_RU.get(p_code, p_code),
+            "checked": pf["checked"],
+            "total": pf["total"],
+            "sampled": pf.get("sampled", False),
+            "on_sale_priced": pf["on_sale_priced"],
+            "min_gram": _gram(pf["min_nano"]) if pf.get("min_nano") is not None else None,
+        }
+        if pf.get("median_nano") is not None:
+            pb["median_gram"] = _gram(pf["median_nano"])
+        if pf.get("total"):
+            pb["supply_pressure_pct"] = round(float(Fraction(pf["on_sale_priced"] * 100, pf["total"])), 1)
+        if (rx := _ratio_x(pf.get("min_nano"))) is not None:
+            pb["vs_collection"] = rx
+        guide_out["pattern_floor"] = pb
+        if pf.get("min_nano") and pf.get("on_sale_priced", 0) >= 3 and coll_min_nano and pf["min_nano"] * 10 >= coll_min_nano * 13:
+            drivers.append((pf["min_nano"], "pattern", pb["label_ru"], pb))
+
     if cf:
         c_out = {
             "checked": cf["checked"],
@@ -850,6 +872,34 @@ def format_gift_price_guide(gf: dict) -> dict:
         if cf.get("total"):
             c_out["supply_pressure_pct"] = round(float(Fraction(cf["on_sale_priced"] * 100, cf["total"])), 1)
         guide_out["collection_floor"] = c_out
+
+    if (liq := gf.get("collection_liquidity")) or (fd := gf.get("floor_dynamics")):
+        liq_out: dict = {}
+        if liq:
+            spd = float(liq.get("sales_per_day") or 0.0)
+            tpd = float(liq.get("transfers_per_day") or 0.0)
+            if spd < 2.0 and tpd < 25.0:
+                tier = "low"
+            elif spd < 8.0 or tpd < 100.0:
+                tier = "medium"
+            else:
+                tier = "high"
+            liq_out.update({
+                "liquidity_tier": tier,
+                "sales_per_day": liq["sales_per_day"],
+                "transfers_per_day": liq["transfers_per_day"],
+                "confirmed_sales": liq["confirmed_sales"],
+                "cancellations": liq["cancellations"],
+                "new_listings": liq["new_listings"],
+                "buy_to_list_ratio": liq.get("buy_to_list_ratio"),
+                "span_hours": liq["span_hours"],
+            })
+        if fd := gf.get("floor_dynamics"):
+            for k in ("floor_change_24h_pct", "floor_change_7d_pct", "floor_volatility_7d_pct", "on_sale_delta", "snapshots_count"):
+                if fd.get(k) is not None:
+                    liq_out[k] = fd[k]
+        if liq_out:
+            guide_out["collection_liquidity"] = liq_out
 
     if drivers:
         drivers.sort(key=lambda item: item[0], reverse=True)
@@ -1046,7 +1096,18 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
 
         # 5. Gift price guide (Level B, when available — excludes self!)
         if addr in floors:
-            entry_out["gift_price_guide"] = format_gift_price_guide(floors[addr])
+            guide = format_gift_price_guide(floors[addr])
+            entry_out["gift_price_guide"] = guide
+            liq = guide.get("collection_liquidity") or {}
+            if liq.get("liquidity_tier") == "low":
+                found.append(_signal(
+                    "low_collection_liquidity", "warning",
+                    f"низкая ликвидность и динамика покупок коллекции {guide['collection']}: "
+                    f"~{liq['sales_per_day']} покупок/день, ~{liq['transfers_per_day']} передач/день — "
+                    "высокий риск зависнуть без покупателя",
+                    nft=addr, collection=guide["collection"],
+                    sales_per_day=liq["sales_per_day"], transfers_per_day=liq["transfers_per_day"],
+                ))
 
         summaries.append(entry_out)
     return summaries, omitted
