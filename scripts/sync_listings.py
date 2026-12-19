@@ -21,6 +21,7 @@ from mena_agent.chain.units import GRAM_DECIMALS, fmt
 from mena_agent.registry import load
 from mena_agent.ton.toncenter import ToncenterClient
 from mena_agent.tools.gifts.store import GiftStore
+from mena_agent.tools.offer.fetch import _collection_liquidity
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,6 +37,7 @@ def main() -> None:
     ap.add_argument("--quick", action="store_true", help="Incremental update (sort_by_last_transaction_lt) for indexed collections")
     ap.add_argument("--older", type=float, default=None, help="Re-index collections whose listing index is older than DAYS")
     ap.add_argument("--backfill-auction-ends", action="store_true", help="Populate auction_end_ts for indexed teleitem listings")
+    ap.add_argument("--liquidity", action="store_true", help="Measure & cache live collection_liquidity and recent real sale prices")
     ap.add_argument("--models", action="store_true", help="Print per-model floor map after syncing")
     a = ap.parse_args()
 
@@ -62,6 +64,29 @@ def main() -> None:
                     f"удалено истёкших {res['expired_removed']} за {dt:.1f} с",
                     flush=True,
                 )
+                return
+            if a.liquidity:
+                ok_cnt = 0
+                for entry in entries:
+                    if store.synced_at(entry.address) is None:
+                        continue
+                    started = time.time()
+                    liq = _collection_liquidity(client, registry, entry.address, store=store)
+                    dt = time.time() - started
+                    if liq is None:
+                        failed.append(entry.name)
+                        print(f"ликвидность: {entry.name} — НЕТ ДАННЫХ ({dt:.1f} с)", flush=True)
+                    else:
+                        ok_cnt += 1
+                        med = _g(liq.get("recent_sale_median_nano"))
+                        mx = _g(liq.get("recent_sale_max_nano"))
+                        print(
+                            f"ликвидность: {entry.name} — {liq['liquidity_tier'].upper()} "
+                            f"(~{liq['sales_per_day']}/дн, продаж {liq['confirmed_sales']}, "
+                            f"мед. {med} / макс. {mx} GRAM) за {dt:.1f} с",
+                            flush=True,
+                        )
+                print(f"Готово: обновлена ликвидность по {ok_cnt} коллекциям.", flush=True)
                 return
             for entry in entries:
                 synced_at = store.listing_synced_at(entry.address)

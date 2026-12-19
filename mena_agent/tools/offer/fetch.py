@@ -347,12 +347,16 @@ def _collection_liquidity(
     registry: Registry,
     collection_addr: str,
     cache: dict[str, dict | None] | None = None,
+    store: GiftStore | None = None,
 ) -> dict | None:
-    """Measure live collection purchase velocity & buy/list dynamics from the latest 100 NFT transfers.
+    """Measure live collection purchase velocity, buy/list dynamics, and real recent sale prices
+    from the latest 100 NFT transfers.
 
     Uses 1 `/nft/transfers` + batched `/accountStates` on unique transfer endpoints to separate
-    confirmed fixed-price purchases (`new_owner != seller`) from listing cancellations and new listings.
-    Best-effort: returns None on network/API errors without failing offer analysis.
+    confirmed fixed-price purchases (`new_owner != seller`) from listing cancellations and new listings,
+    and reads actual GRAM sale prices directly from the decoded sale contracts (zero extra API calls).
+    When `store` is provided, also matches sold NFTs against local traits and persists cached metrics
+    to `collection_liquidity` for local scanner ranking.
     """
     coll = collection_addr.lower()
     if cache is not None and coll in cache:
@@ -420,6 +424,8 @@ def _collection_liquidity(
 
     confirmed_sales = 0
     cancellations = 0
+    sale_prices_nano: list[int] = []
+    sold_traits: list[dict] = []
     for oo, no, ver in sale_exits:
         boc = boc_map.get(oo)
         if not boc:
@@ -429,19 +435,49 @@ def _collection_liquidity(
             continue
         if no != sd.owner:
             confirmed_sales += 1
+            if sd.nano >= 10**9 and not sd.jettons:
+                sale_prices_nano.append(int(sd.nano))
+                if store is not None and sd.nft:
+                    g = store.get(sd.nft)
+                    if g:
+                        sold_traits.append({
+                            "price_nano": int(sd.nano),
+                            "model": g.get("model"),
+                            "backdrop": g.get("backdrop"),
+                            "symbol": g.get("symbol"),
+                        })
         else:
             cancellations += 1
 
-    liq = {
+    spd = round(confirmed_sales / span_days, 1)
+    tpd = round(len(valid) / span_days, 1)
+    tier = "low" if (spd < 2.0 and tpd < 25.0) else ("medium" if (spd < 8.0 or tpd < 100.0) else "high")
+    liq: dict = {
+        "liquidity_tier": tier,
         "sample_transfers": len(valid),
         "span_hours": round(span_hours, 1),
-        "transfers_per_day": round(len(valid) / span_days, 1),
+        "transfers_per_day": tpd,
         "new_listings": new_listings,
         "confirmed_sales": confirmed_sales,
         "cancellations": cancellations,
-        "sales_per_day": round(confirmed_sales / span_days, 1),
+        "sales_per_day": spd,
         "buy_to_list_ratio": round(confirmed_sales / new_listings, 2) if new_listings > 0 else None,
     }
+    if sale_prices_nano:
+        sp_sorted = sorted(sale_prices_nano)
+        mid = len(sp_sorted) // 2
+        med_nano = sp_sorted[mid] if len(sp_sorted) % 2 else (sp_sorted[mid - 1] + sp_sorted[mid]) // 2
+        liq["recent_sales_count"] = len(sp_sorted)
+        liq["recent_sale_min_nano"] = sp_sorted[0]
+        liq["recent_sale_median_nano"] = med_nano
+        liq["recent_sale_max_nano"] = sp_sorted[-1]
+    if sold_traits:
+        liq["sold_traits"] = sold_traits
+    if store is not None:
+        try:
+            store.save_collection_liquidity(coll, liq)
+        except Exception:
+            pass
     if cache is not None:
         cache[coll] = liq
     return liq
@@ -703,7 +739,7 @@ def collect(
                             collection_floor_cache=coll_floor_cache,
                         )
                         if guide:
-                            liq = _collection_liquidity(client, registry, coll_addr, cache=coll_liq_cache)
+                            liq = _collection_liquidity(client, registry, coll_addr, cache=coll_liq_cache, store=active_store)
                             if liq:
                                 guide["collection_liquidity"] = liq
                             gift_floors[addr] = guide

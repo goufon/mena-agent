@@ -894,6 +894,36 @@ def format_gift_price_guide(gf: dict) -> dict:
                 "buy_to_list_ratio": liq.get("buy_to_list_ratio"),
                 "span_hours": liq["span_hours"],
             })
+            if liq.get("recent_sales_count"):
+                liq_out["recent_sales_count"] = int(liq["recent_sales_count"])
+                if liq.get("recent_sale_min_nano") is not None:
+                    liq_out["recent_sale_min_gram"] = _gram(int(liq["recent_sale_min_nano"]))
+                if liq.get("recent_sale_median_nano") is not None:
+                    liq_out["recent_sale_median_gram"] = _gram(int(liq["recent_sale_median_nano"]))
+                if liq.get("recent_sale_max_nano") is not None:
+                    liq_out["recent_sale_max_gram"] = _gram(int(liq["recent_sale_max_nano"]))
+            # Match real confirmed sales against this NFT's own model / backdrop
+            sold_traits = liq.get("sold_traits") or []
+            if sold_traits:
+                t_matches: list[dict] = []
+                for fkey, tkey in (("model_floor", "model"), ("backdrop_floor", "backdrop")):
+                    tval = (gf.get(fkey) or {}).get(tkey) or (gf.get("traits") or {}).get(tkey)
+                    if not tval:
+                        continue
+                    prices = sorted(int(s["price_nano"]) for s in sold_traits if s.get(tkey) == tval and s.get("price_nano"))
+                    if prices:
+                        mid = len(prices) // 2
+                        med = prices[mid] if len(prices) % 2 else (prices[mid - 1] + prices[mid]) // 2
+                        t_matches.append({
+                            "trait": tkey,
+                            "value": tval,
+                            "count": len(prices),
+                            "min_gram": _gram(prices[0]),
+                            "median_gram": _gram(med),
+                            "max_gram": _gram(prices[-1]),
+                        })
+                if t_matches:
+                    liq_out["trait_recent_sales"] = t_matches
         if fd := gf.get("floor_dynamics"):
             for k in ("floor_change_24h_pct", "floor_change_7d_pct", "floor_volatility_7d_pct", "on_sale_delta", "snapshots_count"):
                 if fd.get(k) is not None:
@@ -1108,6 +1138,29 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
                     nft=addr, collection=guide["collection"],
                     sales_per_day=liq["sales_per_day"], transfers_per_day=liq["transfers_per_day"],
                 ))
+            # Asking-floor vs real-sales reality check
+            raw_liq = (floors[addr].get("collection_liquidity") or {})
+            med_s = raw_liq.get("recent_sale_median_nano")
+            max_s = raw_liq.get("recent_sale_max_nano")
+            cnt_s = int(raw_liq.get("recent_sales_count") or 0)
+            dom = guide.get("dominant_driver")
+            if dom and cnt_s >= 3 and med_s and max_s:
+                try:
+                    dom_nano = int(Fraction(str(dom["min_gram"])) * 10**GRAM_DECIMALS)
+                except (ValueError, ZeroDivisionError):
+                    dom_nano = 0
+                if dom_nano > 0 and dom_nano * 10 > int(med_s) * 25 and int(max_s) * 10 < dom_nano * 7:
+                    found.append(_signal(
+                        "asking_above_recent_sales", "warning",
+                        f"витринный флор драйвера ({dom['trait']}={dom['value']}, от {dom['min_gram']} GRAM) "
+                        f"заметно выше реальных недавних продаж коллекции {guide['collection']} "
+                        f"(макс. {liq.get('recent_sale_max_gram')}, медиана {liq.get('recent_sale_median_gram')} GRAM по {cnt_s} сделкам) — "
+                        "реальная цена выхода может быть ниже витрины",
+                        nft=addr, collection=guide["collection"],
+                        driver_floor_gram=dom["min_gram"],
+                        recent_sale_max_gram=liq.get("recent_sale_max_gram"),
+                        recent_sale_median_gram=liq.get("recent_sale_median_gram"),
+                    ))
 
         summaries.append(entry_out)
     return summaries, omitted

@@ -196,6 +196,14 @@ def card(result: dict, labels: Labels) -> list[str]:
                     l_parts.append(f"флор 24ч {liq['floor_change_24h_pct']:+.1f}%")
                 if liq.get("floor_change_7d_pct") is not None:
                     l_parts.append(f"7д {liq['floor_change_7d_pct']:+.1f}%")
+                if liq.get("recent_sales_count"):
+                    rs_min = liq.get("recent_sale_min_gram")
+                    rs_max = liq.get("recent_sale_max_gram")
+                    rs_med = liq.get("recent_sale_median_gram")
+                    l_parts.append(f"реальные продажи: от {rs_min} до {rs_max} GRAM (медиана {rs_med}, {liq['recent_sales_count']} шт.)")
+                for trs in liq.get("trait_recent_sales") or []:
+                    t_ru = {"model": "модель", "backdrop": "фон"}.get(trs["trait"], trs["trait"])
+                    l_parts.append(f"продажи {t_ru} {trs['value']}: медиана {trs['median_gram']} GRAM ({trs['count']} шт.)")
                 if liq.get("floor_volatility_7d_pct") is not None:
                     l_parts.append(f"волатильность 7д {liq['floor_volatility_7d_pct']}%")
                 if l_parts:

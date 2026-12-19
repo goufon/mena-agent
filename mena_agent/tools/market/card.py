@@ -57,10 +57,12 @@ def card(result: dict, labels: Labels) -> list[str]:
             age_txt = f"; индекс до {age} мин назад" if age is not None else ""
             ar = ss.get("auto_refresh")
             ar_txt = f"; автообновлено {ar['updated']}/{ar['stale_before']} за {ar['elapsed_s']} с" if ar and ar.get("updated") else ""
+            fi = ss.get("filtered_illiquid_collections") or 0
+            fi_txt = f"; отсеяно неликвидных коллекций {fi}" if fi else ""
             lines.append(
                 f"  Скан индекса: коллекций {ss['indexed_collections']}, "
                 f"прайсовых листингов {ss['scanned_listings']}, "
-                f"кандидатов найдено {ss['candidates_total']}{age_txt}{ar_txt}"
+                f"кандидатов найдено {ss['candidates_total']}{fi_txt}{age_txt}{ar_txt}"
             )
         else:
             srv = ss.get("skipped_service_wallets") or 0
@@ -98,6 +100,15 @@ def card(result: dict, labels: Labels) -> list[str]:
             ]
             if it.get("contract"):
                 parts.append(f"контракт {labels.tag(it['contract'])}")
+            if it.get("collection_liquidity"):
+                cl = it["collection_liquidity"]
+                tier_u = (cl.get("liquidity_tier") or "").upper()
+                l_txt = f"ликв. {tier_u}"
+                if cl.get("sales_per_day") is not None:
+                    l_txt += f" ~{cl['sales_per_day']}/дн"
+                if cl.get("recent_sale_median_gram"):
+                    l_txt += f" (мед. прод. {cl['recent_sale_median_gram']} GRAM)"
+                parts.append(l_txt)
             if it.get("auction_end_time"):
                 hrs = it.get("auction_ends_in_hours")
                 h_txt = f" (~{hrs}ч)" if hrs is not None else ""
