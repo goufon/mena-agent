@@ -225,3 +225,70 @@ def test_sell_offer_and_recent_skipped_dedup_in_report(tmp_path):
         assert to_friendly(nft2) in summary
 
 
+def test_bid_won_converts_to_open_buy_releases_unused_ceiling_and_blocks_fake_loss(tmp_path):
+    from mena_agent.journal import build_journal_tools
+
+    with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=100) as j:
+        tools = build_journal_tools(j)
+        close_fn = tools["paper_close_position"].handler
+
+        # Open bid with max_bid 16.8 + 0.8 est fee = 17.6 reserved -> 82.4 free
+        b = j.record_decision(
+            action="bid",
+            entry_gram="16.8",
+            est_fee_gram="0.8",
+            target_exit_gram="19",
+            asset_address=to_friendly(NFT1),
+            collection="Lush Bouquets",
+            marketplace="Fragment",
+            offer_checked=True,
+            thesis="Auction ceiling 16.8 GRAM vs backdrop floor 19 GRAM",
+            now_ts=NOW,
+        )
+        assert b["available_cash_gram"] == "82.4"
+
+        # Guard: passing winning bid (11 <= max_bid 16.8) as exit_gram without actual_entry_gram is rejected!
+        with pytest.raises(ValueError, match="ложный убыток"):
+            j.close_position(b["id"], outcome="bid_won", exit_gram="11", actual_fee_gram=0)
+
+        # Guard: actual_entry_gram > max_bid tells caller to use outcome='outbid'
+        with pytest.raises(ValueError, match="outbid"):
+            j.close_position(b["id"], outcome="bid_won", actual_entry_gram="18")
+
+        # Proper auction win without resale yet: converts bid -> open buy at 12 GRAM, releases 4.8 GRAM to cash, 0 PnL!
+        summary, settled = close_fn({
+            "decision_id": b["id"],
+            "outcome": "bid_won",
+            "actual_entry_gram": 12,
+            "actual_fee_gram": 0.6,
+            "notes": "Won at 12 GRAM on Fragment",
+        })
+        assert settled["status"] == "open" and settled["action"] == "buy"
+        assert settled["entry_gram"] == "12" and settled["released_gram"] == "4.8"
+        assert settled["available_cash_gram"] == "87.4"  # 100 - (12 + 0.6)
+        assert "переведён в открытую покупку" in summary
+        assert j.portfolio_report()["realized_pnl_gram"] == "0"
+
+        # Later resold for 19 GRAM with 1 GRAM fee -> real PnL = 19 - 12 - 1 = +6 GRAM
+        closed = j.close_position(b["id"], outcome="sold", exit_gram="19", actual_fee_gram="1", now_ts=NOW + 86400)
+        assert closed["status"] == "closed" and closed["pnl_gram"] == "6"
+        assert closed["available_cash_gram"] == "106"
+
+
+def test_low_free_cash_reserve_emits_warning(tmp_path):
+    with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=100) as j:
+        d = j.record_decision(
+            action="buy",
+            entry_gram=80,
+            est_fee_gram=1,
+            collection="Plush Pepes",
+            marketplace="Fragment",
+            offer_checked=True,
+            thesis="Large buy leaving 19% free cash below 25% target",
+            now_ts=NOW,
+        )
+        assert d["available_cash_gram"] == "19"
+        assert any("ниже 25%" in w for w in d.get("warnings") or [])
+
+
+

@@ -50,6 +50,13 @@ def _summary_decision(d: dict) -> str:
 
 
 def _summary_close(d: dict) -> str:
+    if d.get("settled_auction"):
+        return (
+            f"Аукцион #{d['id']} выигран → переведён в открытую покупку (buy): "
+            f"факт. вход {d['entry_gram']} GRAM (возвращено в кэш {d.get('released_gram') or '0'} GRAM), "
+            f"цель выхода {d.get('target_exit_gram') or '—'} GRAM; "
+            f"свободно виртуально: {d.get('available_cash_gram')} GRAM"
+        )
     lines = [
         f"Бумажная позиция #{d['id']} закрыта ({d['outcome']}): "
         f"вход {d['entry_gram']} GRAM, выход {d.get('exit_gram') or '—'} GRAM, "
@@ -153,6 +160,7 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
             int(args["decision_id"]),
             outcome=args["outcome"],
             exit_gram=args.get("exit_gram"),
+            actual_entry_gram=args.get("actual_entry_gram"),
             actual_fee_gram=args.get("actual_fee_gram"),
             notes=args.get("notes"),
         )
@@ -216,16 +224,20 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
         JournalToolSpec(
             name="paper_close_position",
             description=(
-                "Закрыть открытую бумажную позицию L1 по её ID, зафиксировать реальный рыночный исход "
-                "(sold / bid_won / outbid / offer_accepted / offer_rejected / expired / cancelled / mark_to_market) "
-                "и точно посчитать бумажный PnL в GRAM кодом."
+                "Закрыть открытую бумажную позицию L1 по её ID (или перевести выигранный аукцион в открытую покупку buy), "
+                "зафиксировать реальный рыночный исход (sold / bid_won / outbid / offer_accepted / offer_rejected / expired / "
+                "cancelled / mark_to_market) и точно посчитать бумажный PnL в GRAM кодом. "
+                "ВАЖНО для bid_won: если аукцион выигран дешевле max_bid и NFT ещё НЕ перепродан — передай "
+                "actual_entry_gram=<факт. цена выигрыша> и exit_gram=null (позиция станет open buy, а остаток max_bid вернётся в кэш; "
+                "НИКОГДА не передавай цену выигрыша в exit_gram!)."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
                     "decision_id": {"type": "integer", "description": "ID открытой записи из paper_record_decision."},
                     "outcome": {"type": "string", "enum": list(OUTCOMES)},
-                    "exit_gram": {"type": ["number", "null"], "description": "Фактическая или рыночная цена выхода в GRAM."},
+                    "exit_gram": {"type": ["number", "null"], "description": "Фактическая цена перепродажи/выхода в GRAM (для bid_won без перепродажи — null)."},
+                    "actual_entry_gram": {"type": ["number", "null"], "description": "Для bid_won: фактическая цена выигрыша аукциона в GRAM (<= max_bid)."},
                     "actual_fee_gram": {"type": ["number", "null"], "description": "Фактические комиссии/роялти в GRAM (если null — берутся est_fee)."},
                     "notes": {"type": ["string", "null"], "description": "Комментарий к исходу сделки."},
                 },

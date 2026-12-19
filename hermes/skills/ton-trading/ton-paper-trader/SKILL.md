@@ -32,7 +32,10 @@ For each open position in `paper_portfolio_report`:
      - Was the listing bought by someone else right after our entry, or later resold? Record real observed resale price as `outcome="sold"` if resold, or `outcome="cancelled"` if bought before our simulated entry / delisted without sale.
      - If still sitting unsold, compare current live trait floor & `supply_pressure_pct`: note whether it stays open, needs repricing (exit target trimmed slightly below 2nd peer), or hits a time-stop (`mark_to_market`).
    - **Auction `bid` position:**
-     - If `end_time` has passed: check `ton_nft_history` for the final on-chain winning price! If `winning_price > our max_bid` → close as `outcome="outbid"` (`actual_fee_gram=0`, releasing reserved cash). If `winning_price <= our max_bid` → note simulated win (`bid_won` or keep open with exit target).
+     - If `end_time` has passed: check `ton_nft_history` for the final on-chain winning price!
+     - If `winning_price > our max_bid` → close as `outcome="outbid"` (`actual_fee_gram=0`, releasing reserved cash).
+     - If `winning_price <= our max_bid` AND the NFT has **not** been resold yet → call `paper_close_position(decision_id=..., outcome="bid_won", actual_entry_gram=<winning_price>, exit_gram=null)` — this converts the open `bid` into an open held `buy` at actual winning price and returns unused `max_bid - actual_entry_gram` to free cash (NEVER pass `winning_price` into `exit_gram`, or it would book a fake loss!).
+     - If already won AND resold on-chain → pass both `actual_entry_gram=<winning_price>` and `exit_gram=<resale_price>`.
    - **Unlisted `make_offer` / `swap` position:**
      - Check whether the holder sold/moved the NFT or whether the offer would have expired (`expired` / `offer_rejected`).
 
