@@ -649,4 +649,133 @@ def test_holders_excludes_tg_wallet_and_highload_and_profile_flags_service_walle
     assert "сервисный/кастодиальный кошелёк" in "\n".join(profile_card(prof, Labels()))
 
 
+def test_underpriced_liquidity_aware_ranking_and_asking_vs_recent_sales_warning(reg, tmp_path):
+    from mena_agent.tools.offer.analyze import analyze as analyze_offer
+    from mena_agent.tools.offer.card import card as offer_card
+
+    gift_colls = [c for c in reg.collections.values() if c.gift][:3]
+    c_high, c_med, c_low = gift_colls[0].address, gift_colls[1].address, gift_colls[2].address
+    store = GiftStore(tmp_path / "gifts.sqlite")
+    try:
+        ts = float(NOW)
+        # Seed 3 indexed collections, each with 16 priced gifts where item #1 has a discount:
+        # - c_low: 70% discount -> MUST be excluded by exclude_illiquid=True
+        # - c_med: 55% discount, medium liquidity + illusory asking wall (p1=40 vs max_sale=12 -> 0.85 * 0.75 = 0.6375)
+        # - c_high: 45% discount, high liquidity + realistic sales (p1=20 vs max_sale=18 -> 1.0 * 1.0 = 1.0) -> ranks #1!
+        specs = [
+            (c_low, 0x1000, 10, 35),   # 71.4% disc, LOW liquidity -> filtered out
+            (c_med, 0x2000, 18, 40),   # 55.0% disc, MEDIUM + illusory wall -> rank ~35.1
+            (c_high, 0x3000, 11, 20),  # 45.0% disc, HIGH + realistic sales -> rank 45.0 -> #1!
+        ]
+        for caddr, base, p0, p1 in specs:
+            cid = store._collection_id(caddr)
+            mid_rare = store._trait_id("model", "RareModel")
+            mid_base = store._trait_id("model", "CommonModel")
+            with store._db:
+                store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 30 WHERE id = ?", (ts, ts, cid))
+                store._db.execute(
+                    "INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 20, 20, ?)",
+                    (cid, ts, ts, 8 * 10**9),
+                )
+                # 5 cheap base gifts at 8 GRAM so collection floor is 8 GRAM
+                for i in range(5):
+                    g = f"0:{base + i:064x}"
+                    gb = bytes.fromhex(g.split(":")[1])
+                    store._db.execute("INSERT INTO gift(address, collection, number, model) VALUES (?, ?, ?, ?)", (gb, cid, 500 + i, mid_base))
+                    store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at) VALUES (?, ?, ?, ?, 'priced', ?)", (gb, cid, f"0:{base + 500 + i:064x}", 8 * 10**9, ts))
+                # 12 RareModel gifts: cheapest at p0, peers starting at p1 with distinct prices
+                for i in range(12):
+                    g = f"0:{base + 100 + i:064x}"
+                    gb = bytes.fromhex(g.split(":")[1])
+                    price = p0 if i == 0 else (p1 + (i - 1) * 2)
+                    store._db.execute("INSERT INTO gift(address, collection, number, model) VALUES (?, ?, ?, ?)", (gb, cid, 1000 + i, mid_rare))
+                    store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at) VALUES (?, ?, ?, ?, 'priced', ?)", (gb, cid, f"0:{base + 600 + i:064x}", price * 10**9, ts))
+
+        store.save_collection_liquidity(c_low, {"sales_per_day": 0.5, "transfers_per_day": 5.0, "confirmed_sales": 1, "liquidity_tier": "low"}, now=lambda: ts)
+        store.save_collection_liquidity(c_med, {"sales_per_day": 6.0, "transfers_per_day": 60.0, "confirmed_sales": 8, "liquidity_tier": "medium", "recent_sale_min_nano": 8 * 10**9, "recent_sale_median_nano": 10 * 10**9, "recent_sale_max_nano": 12 * 10**9}, now=lambda: ts)
+        store.save_collection_liquidity(c_high, {"sales_per_day": 45.0, "transfers_per_day": 300.0, "confirmed_sales": 25, "liquidity_tier": "high", "recent_sale_min_nano": 8 * 10**9, "recent_sale_median_nano": 14 * 10**9, "recent_sale_max_nano": 18 * 10**9}, now=lambda: ts)
+
+        res = get_market_search(scope="underpriced", deal_kind="sale", driver="auto", max_price_gram=50, store=store, now=NOW)
+        assert res["scan_summary"]["filtered_illiquid_collections"] == 1
+        assert [it["collection_address"] for it in res["items"]] == [c_high, c_med]
+        assert res["items"][0]["collection_liquidity"]["liquidity_tier"] == "high"
+        assert res["items"][0]["collection_liquidity"]["recent_sale_median_gram"] == "14"
+
+        text = "\n".join(card(res, Labels()))
+        assert "отсеяно неликвидных коллекций 1" in text
+        assert "ликв. HIGH ~45.0/дн (мед. прод. 14 GRAM)" in text
+    finally:
+        store.close()
+
+    # Offer analyzer: asking_above_recent_sales fires when driver asking floor >> real recent sales
+    offer_bundle = {
+        "fetched_at": NOW,
+        "offer": {
+            "platform": "getgems",
+            "kind": "sale",
+            "offer_id": None,
+            "status": "ACTIVE",
+            "viewer": None,
+            "escrow_variant": None,
+            "expires_at": None,
+            "untrusted": {},
+            "contract": None,
+            "sides": {
+                "side1": {"wallet": W1, "nfts": [NFT1], "gram_nano": 0, "jettons": []},
+                "side2": {"wallet": None, "nfts": [], "gram_nano": 15 * 10**9, "jettons": []},
+            },
+        },
+        "wallets": {"wallets": [], "links": [], "paid_cycles": [], "round_trips": {}, "errors": []},
+        "nft_order": [NFT1],
+        "nft_batch": {NFT1: {"address": NFT1, "owner": W1, "real_owner": W1, "collection_address": c_high, "name": "Test #1", "burned": False}},
+        "sbt_flags": {NFT1: False},
+        "deep_nfts": {},
+        "jetton_order": [],
+        "jettons": {},
+        "jetton_balances": {},
+        "contract_state": None,
+        "gift_floors": {
+            NFT1: {
+                "nft": NFT1,
+                "collection": "Lush Bouquets",
+                "traits": {"backdrop": "French Blue"},
+                "checked": 100,
+                "total": 100,
+                "sampled": False,
+                "on_sale_priced": 12,
+                "min_nano": 30 * 10**9,
+                "median_nano": 50 * 10**9,
+                "backdrop_floor": {"backdrop": "French Blue", "checked": 100, "total": 100, "sampled": False, "on_sale_priced": 12, "min_nano": 30 * 10**9, "median_nano": 50 * 10**9},
+                "collection_floor": {"checked": 1000, "total": 1000, "sampled": False, "on_sale_priced": 100, "min_nano": 10 * 10**9, "source": "listing_index"},
+                "collection_liquidity": {
+                    "liquidity_tier": "high",
+                    "sales_per_day": 25.0,
+                    "transfers_per_day": 150.0,
+                    "confirmed_sales": 10,
+                    "cancellations": 2,
+                    "new_listings": 20,
+                    "buy_to_list_ratio": 0.5,
+                    "span_hours": 10.0,
+                    "recent_sales_count": 10,
+                    "recent_sale_min_nano": 9 * 10**9,
+                    "recent_sale_median_nano": 10 * 10**9,
+                    "recent_sale_max_nano": 14 * 10**9,
+                    "sold_traits": [{"price_nano": 11 * 10**9, "model": "X", "backdrop": "French Blue", "symbol": "Y"}],
+                },
+            }
+        },
+        "limits": {"max_deep_nfts": 5, "max_deep_jettons": 5, "gift_floor_sample": 30},
+        "errors": [],
+    }
+    ores = analyze_offer(offer_bundle, reg)
+    sig_codes = {s["code"] for s in ores["signals"]}
+    assert "asking_above_recent_sales" in sig_codes
+    cliq = ores["nfts"][0]["gift_price_guide"]["collection_liquidity"]
+    assert cliq["recent_sale_median_gram"] == "10" and cliq["trait_recent_sales"][0]["median_gram"] == "11"
+    ocard = "\n".join(offer_card(ores, Labels()))
+    assert "реальные продажи: от 9 до 14 GRAM (медиана 10, 10 шт.)" in ocard
+    assert "продажи фон French Blue: медиана 11 GRAM (1 шт.)" in ocard
+
+
+
 

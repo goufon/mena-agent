@@ -62,6 +62,18 @@ CREATE TABLE IF NOT EXISTS floor_snapshot(
     on_sale_count INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS floor_snap_coll_ts ON floor_snapshot(collection, model, ts);
+CREATE TABLE IF NOT EXISTS collection_liquidity(
+    collection INTEGER PRIMARY KEY,
+    sales_per_day REAL,
+    transfers_per_day REAL,
+    buy_to_list_ratio REAL,
+    liquidity_tier TEXT,
+    confirmed_sales INTEGER,
+    recent_sale_min_nano INTEGER,
+    recent_sale_median_nano INTEGER,
+    recent_sale_max_nano INTEGER,
+    updated_at REAL NOT NULL
+);
 """
 
 
@@ -810,6 +822,75 @@ class GiftStore:
             "elapsed_s": round(float(now()) - started, 1),
         }
 
+    def save_collection_liquidity(
+        self,
+        collection: str,
+        liq: dict,
+        *,
+        now: Callable[[], float] = time.time,
+    ) -> None:
+        """Persist measured collection liquidity and recent real sale prices for local scanner ranking."""
+        row = self._db.execute("SELECT id FROM collection WHERE address = ?", (collection,)).fetchone()
+        if row is None:
+            return
+        cid = int(row[0])
+        spd = float(liq.get("sales_per_day") or 0.0)
+        tpd = float(liq.get("transfers_per_day") or 0.0)
+        tier = liq.get("liquidity_tier")
+        if tier is None:
+            tier = "low" if (spd < 2.0 and tpd < 25.0) else ("medium" if (spd < 8.0 or tpd < 100.0) else "high")
+        with self._db:
+            self._db.execute(
+                """INSERT INTO collection_liquidity(
+                       collection, sales_per_day, transfers_per_day, buy_to_list_ratio, liquidity_tier,
+                       confirmed_sales, recent_sale_min_nano, recent_sale_median_nano, recent_sale_max_nano, updated_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(collection) DO UPDATE SET
+                       sales_per_day = excluded.sales_per_day,
+                       transfers_per_day = excluded.transfers_per_day,
+                       buy_to_list_ratio = excluded.buy_to_list_ratio,
+                       liquidity_tier = excluded.liquidity_tier,
+                       confirmed_sales = excluded.confirmed_sales,
+                       recent_sale_min_nano = excluded.recent_sale_min_nano,
+                       recent_sale_median_nano = excluded.recent_sale_median_nano,
+                       recent_sale_max_nano = excluded.recent_sale_max_nano,
+                       updated_at = excluded.updated_at""",
+                (
+                    cid,
+                    spd,
+                    tpd,
+                    liq.get("buy_to_list_ratio"),
+                    tier,
+                    int(liq.get("confirmed_sales") or 0),
+                    liq.get("recent_sale_min_nano"),
+                    liq.get("recent_sale_median_nano"),
+                    liq.get("recent_sale_max_nano"),
+                    float(now()),
+                ),
+            )
+
+    def collection_liquidity_map(self) -> dict[int, dict]:
+        """Return cached liquidity metrics keyed by internal collection id."""
+        rows = self._db.execute(
+            "SELECT collection, sales_per_day, transfers_per_day, buy_to_list_ratio, liquidity_tier, "
+            "confirmed_sales, recent_sale_min_nano, recent_sale_median_nano, recent_sale_max_nano, updated_at "
+            "FROM collection_liquidity"
+        ).fetchall()
+        return {
+            int(r[0]): {
+                "sales_per_day": float(r[1]) if r[1] is not None else None,
+                "transfers_per_day": float(r[2]) if r[2] is not None else None,
+                "buy_to_list_ratio": float(r[3]) if r[3] is not None else None,
+                "liquidity_tier": r[4],
+                "confirmed_sales": int(r[5] or 0),
+                "recent_sale_min_nano": int(r[6]) if r[6] is not None else None,
+                "recent_sale_median_nano": int(r[7]) if r[7] is not None else None,
+                "recent_sale_max_nano": int(r[8]) if r[8] is not None else None,
+                "updated_at": float(r[9]),
+            }
+            for r in rows
+        }
+
     def scan_underpriced(
         self,
         *,
@@ -823,6 +904,7 @@ class GiftStore:
         min_peers: int = 10,
         min_distinct_prices: int = 4,
         include_auctions: bool | None = None,
+        exclude_illiquid: bool = True,
         limit: int = 10,
         now: Callable[[], float] = time.time,
     ) -> dict:
@@ -902,6 +984,12 @@ class GiftStore:
 
         coll_addr = dict(self._db.execute("SELECT id, address FROM collection").fetchall())
         traits = {tid: val for tid, val in self._db.execute("SELECT id, value FROM trait").fetchall()}
+        liq_map = self.collection_liquidity_map()
+        filtered_illiquid_colls: set[int] = set()
+        if exclude_illiquid and cid_filter is None:
+            filtered_illiquid_colls = {
+                cid for cid, lq in liq_map.items() if lq.get("liquidity_tier") == "low"
+            }
 
         by_coll: dict[int, list[tuple[int, int]]] = defaultdict(list)
         by_trait: dict[tuple[int, str, int], list[tuple[int, int]]] = defaultdict(list)
@@ -962,6 +1050,8 @@ class GiftStore:
         ) -> None:
             if len(items) < req_peers + 1:
                 return
+            if cid in filtered_illiquid_colls:
+                return
             items.sort()
             # Find the cheapest listing matching effective_kind + auction window; compare against ALL other priced peers
             cand_pos: int | None = None
@@ -995,6 +1085,14 @@ class GiftStore:
             gift_blob, _, sale_contract, _, updated_at, number, mid, bid, sid, auction_end_ts = r
             disc_med = float(Fraction(med - p0, med) * 100) if med > 0 else 0.0
             age_s = max(0, int(now_ts - float(updated_at or now_ts)))
+            lq = liq_map.get(cid)
+            tier = lq.get("liquidity_tier") if lq else None
+            tier_w = {"high": 1.0, "medium": 0.85, "low": 0.35}.get(tier, 0.75)
+            reality_w = 1.0
+            if lq and (lq.get("confirmed_sales") or 0) >= 3 and lq.get("recent_sale_max_nano"):
+                if p1 > int(lq["recent_sale_max_nano"]) * 2:
+                    reality_w = 0.75
+            rank_score = round(disc_next * tier_w * reality_w, 1)
             cand = {
                 "nft": "0:" + gift_blob.hex(),
                 "contract": sale_contract,
@@ -1021,10 +1119,19 @@ class GiftStore:
                     "discount_vs_median_pct": round(disc_med, 1),
                     "next_vs_collection": round(float(Fraction(p1, cfloor)), 2) if cfloor > 0 else None,
                 },
+                "rank_score": rank_score,
                 "index_age_s": age_s,
             }
+            if lq:
+                cand["collection_liquidity"] = {
+                    "liquidity_tier": tier,
+                    "sales_per_day": lq.get("sales_per_day"),
+                    "confirmed_sales": lq.get("confirmed_sales"),
+                    "recent_sale_median_nano": lq.get("recent_sale_median_nano"),
+                    "recent_sale_max_nano": lq.get("recent_sale_max_nano"),
+                }
             prev = best_per_gift.get(gift_blob)
-            if prev is None or cand["driver"]["discount_vs_next_pct"] > prev["driver"]["discount_vs_next_pct"]:
+            if prev is None or cand["rank_score"] > prev["rank_score"]:
                 best_per_gift[gift_blob] = cand
 
         for (cid, kind, tid), items in by_trait.items():
@@ -1043,7 +1150,12 @@ class GiftStore:
 
         cands = sorted(
             best_per_gift.values(),
-            key=lambda x: (-x["driver"]["discount_vs_next_pct"], x["price_nano"], x["nft"]),
+            key=lambda x: (
+                -x["rank_score"],
+                -(float((x.get("collection_liquidity") or {}).get("sales_per_day") or 0.0)),
+                x["price_nano"],
+                x["nft"],
+            ),
         )
         oldest_age_s = max(0, int(now_ts - float(oldest_sync))) if oldest_sync is not None else None
         return {
@@ -1051,6 +1163,7 @@ class GiftStore:
             "scanned_listings": len(rows),
             "deal_kind": effective_kind,
             "candidates_total": len(cands),
+            "filtered_illiquid_collections": len(filtered_illiquid_colls),
             "oldest_sync_age_s": oldest_age_s,
             "items": cands[:limit],
             "not_indexed": False,

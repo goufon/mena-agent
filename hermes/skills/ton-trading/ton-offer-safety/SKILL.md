@@ -53,6 +53,7 @@ Both tools emit structured `signals` with `code`, `severity` (critical/warning),
 
 ### Warning — Investigate Root Cause
 - `low_collection_liquidity` — Collection has weak on-chain purchase dynamics (`< 2` confirmed sales/day and `< 25` transfers/day). Do not buy into stagnant/non-volatile collections where exit liquidity is missing.
+- `asking_above_recent_sales` — Driver's asking floor is disconnected from real recent on-chain collection sales (`> 2.5×` median and max recent sale `< 70%` of driver floor). Trim target exit price down toward real clearing prices (`recent_sale_max_gram` / `trait_recent_sales`) or skip if net ROI disappears.
 - `circular_ownership` — NFT previously returned to the same wallet (self-trade, wash, or multi-wallet cycling). Evidence shows `nft` address. Check `ton_nft_history` holding_summary: median hold < 1h, many short holds = flipper ring.
 - `round_trips` — Wallet shows buy-back cycles (NFT → other wallet → back with payment). Evidence lists wallet addresses. Indicates coordinated volume / price painting.
 - `wash_trade_warning` (in `sales_stats`) — Sales show same buyer/seller clusters, near-zero intervals, or circular flows. Treat `last_sale_gram` and `avg_sale_gram` as compromised.

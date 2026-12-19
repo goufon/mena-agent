@@ -685,6 +685,17 @@ def analyze_underpriced(
         auc_end_ts = raw_item.get("auction_end_ts")
         auc_end_iso = iso_time(int(auc_end_ts)) if auc_end_ts else None
         auc_hours_left = round((int(auc_end_ts) - ts) / 3600.0, 1) if auc_end_ts else None
+        liq_raw = raw_item.get("collection_liquidity")
+        liq_out = None
+        if liq_raw:
+            liq_out = {
+                "liquidity_tier": liq_raw.get("liquidity_tier"),
+                "sales_per_day": liq_raw.get("sales_per_day"),
+            }
+            if liq_raw.get("recent_sale_median_nano") is not None:
+                liq_out["recent_sale_median_gram"] = _gram(int(liq_raw["recent_sale_median_nano"]))
+            if liq_raw.get("recent_sale_max_nano") is not None:
+                liq_out["recent_sale_max_gram"] = _gram(int(liq_raw["recent_sale_max_nano"]))
         items_out.append({
             "nft": nft_addr,
             "contract": contract_addr,
@@ -709,6 +720,8 @@ def analyze_underpriced(
                 "discount_vs_median_pct": drv["discount_vs_median_pct"],
                 "next_vs_collection": drv.get("next_vs_collection"),
             },
+            **({"rank_score": raw_item["rank_score"]} if raw_item.get("rank_score") is not None else {}),
+            **({"collection_liquidity": liq_out} if liq_out else {}),
             "index_age_min": round(raw_item.get("index_age_s", 0) / 60.0, 1),
         })
 
@@ -748,6 +761,7 @@ def analyze_underpriced(
             "indexed_collections": scan.get("indexed_collections", 0),
             "scanned_listings": scan.get("scanned_listings", 0),
             "candidates_total": scan.get("candidates_total", len(items_out)),
+            **({"filtered_illiquid_collections": scan["filtered_illiquid_collections"]} if scan.get("filtered_illiquid_collections") else {}),
             "oldest_sync_age_min": round(oldest_s / 60.0, 1) if oldest_s is not None else None,
             **({"auto_refresh": scan["auto_refresh"]} if scan.get("auto_refresh") else {}),
         },
