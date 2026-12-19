@@ -251,7 +251,15 @@ class PaperJournal:
             )
             row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (cur.lastrowid,)).fetchone()
         out = _row_to_decision(row)
-        out["available_cash_gram"] = _gram(self.available_cash_nano())
+        starting, reserved, realized = self._cash_state()
+        avail_after = starting + realized - reserved
+        equity = starting + realized
+        out["available_cash_gram"] = _gram(avail_after)
+        if action in CAPITAL_RESERVE_ACTIONS and equity > 0 and avail_after * 100 < equity * 25:
+            warnings.append(
+                f"свободный кэш упал ниже 25% капитала ({_gram(avail_after)} из {_gram(equity)} GRAM) "
+                "— притормози новые входы до закрытия позиций"
+            )
         if warnings:
             out["warnings"] = warnings
         return out
@@ -262,6 +270,7 @@ class PaperJournal:
         *,
         outcome: str,
         exit_gram: float | int | str | None = None,
+        actual_entry_gram: float | int | str | None = None,
         actual_fee_gram: float | int | str | None = None,
         notes: str | None = None,
         now_ts: int | None = None,
@@ -274,6 +283,45 @@ class PaperJournal:
         if row["status"] != "open":
             raise ValueError(f"запись #{decision_id} уже имеет статус '{row['status']}'")
 
+        ts = iso_time(now_ts if now_ts is not None else int(time.time()))
+        actual_entry_nano = _to_nano(actual_entry_gram, allow_none=True)
+
+        # Winning an auction without a resale yet converts open `bid` (max_bid ceiling) into
+        # an open held `buy` at actual clearing price, releasing (max_bid - actual_entry) back to cash.
+        if outcome == "bid_won" and exit_gram is None:
+            if row["action"] != "bid":
+                raise ValueError("перевод bid_won без exit_gram допустим только для открытой ставки action='bid'")
+            if actual_entry_nano is None:
+                raise ValueError(
+                    "для исхода 'bid_won' без перепродажи укажи actual_entry_gram (фактическая цена выигрыша) "
+                    "или передай exit_gram, если актив уже перепродан"
+                )
+            if actual_entry_nano > int(row["entry_nano"]):
+                raise ValueError(
+                    f"actual_entry_gram ({_gram(actual_entry_nano)}) выше потолка max_bid ({_gram(row['entry_nano'])}) — "
+                    "в таком случае используй outcome='outbid'"
+                )
+            new_fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
+            note_clean = (notes or "").strip()
+            updated_thesis = row["thesis"]
+            if note_clean:
+                updated_thesis = f"{updated_thesis} | Аукцион выигран за {_gram(actual_entry_nano)} GRAM ({ts[:10]}): {note_clean}"
+            else:
+                updated_thesis = f"{updated_thesis} | Аукцион выигран за {_gram(actual_entry_nano)} GRAM ({ts[:10]}, потолок был {_gram(row['entry_nano'])} GRAM)"
+            with self._db:
+                self._db.execute(
+                    """UPDATE decisions
+                       SET action = 'buy', entry_nano = ?, est_fee_nano = ?, thesis = ?
+                       WHERE id = ?""",
+                    (actual_entry_nano, new_fee_nano, updated_thesis, decision_id),
+                )
+                updated = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+            out = _row_to_decision(updated)
+            out["settled_auction"] = True
+            out["released_gram"] = _gram(max(0, int(row["entry_nano"]) - actual_entry_nano))
+            out["available_cash_gram"] = _gram(self.available_cash_nano())
+            return out
+
         fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
         if outcome in ("outbid", "offer_rejected", "expired", "cancelled"):
             exit_nano = _to_nano(exit_gram, allow_none=True)
@@ -285,11 +333,19 @@ class PaperJournal:
             if exit_gram is None:
                 raise ValueError(f"для исхода '{outcome}' нужно указать exit_gram")
             exit_nano = _to_nano(exit_gram)
-            entry_nano = int(row["entry_nano"])
+            entry_nano = actual_entry_nano if actual_entry_nano is not None else int(row["entry_nano"])
+            if outcome == "bid_won" and actual_entry_nano is None and row["action"] == "bid" and exit_nano <= entry_nano:
+                raise ValueError(
+                    "похоже, ты передал цену выигрыша аукциона в exit_gram (<= max_bid) — это создаст ложный убыток! "
+                    "Если актив выигран и ещё не перепродан, передай actual_entry_gram=<цена выигрыша> и exit_gram=null "
+                    "(позиция станет открытой покупкой buy с возвратом остатка max_bid в кэш). "
+                    "Если актив уже перепродан дешевле max_bid, явно передай оба поля: actual_entry_gram и exit_gram."
+                )
             pnl_nano = exit_nano - entry_nano - fee_nano
 
-        ts = iso_time(now_ts if now_ts is not None else int(time.time()))
         with self._db:
+            if actual_entry_nano is not None:
+                self._db.execute("UPDATE decisions SET entry_nano = ? WHERE id = ?", (actual_entry_nano, decision_id))
             self._db.execute(
                 """UPDATE decisions
                    SET status = 'closed', closed_at = ?, outcome = ?,
