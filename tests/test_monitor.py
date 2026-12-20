@@ -66,12 +66,20 @@ def _teleitem_boc(
     return base64.b64encode(begin_cell().store_ref(cfg).store_maybe_ref(st).end_cell().to_boc()).decode()
 
 
-def _v3r3_sale_boc(price_nano: int, nft: str, seller: str, fee_wallet: str, *, complete: bool) -> str:
+def _v3r3_sale_boc(
+    price_nano: int,
+    nft: str,
+    seller: str,
+    fee_wallet: str,
+    *,
+    complete: bool,
+    created_at: int = NOW - 3600,
+) -> str:
     fees = begin_cell().store_address(Address(fee_wallet)).store_coins(price_nano // 20).store_address(Address(OTHER)).store_coins(0).end_cell()
     c = (
         begin_cell()
         .store_bit(1 if complete else 0)
-        .store_uint(NOW - 3600, 32)
+        .store_uint(created_at, 32)
         .store_address(Address(seller))
         .store_address(Address(nft))
         .store_address(Address(seller))
@@ -282,4 +290,165 @@ def test_telegram_notify_formatting_chunking_and_opt_in(monkeypatch):
     assert ok is True and err is None and len(posted) == 1
     assert "/botFAKE_TOK/sendMessage" in posted[0]["url"]
     assert '"parse_mode": "HTML"' in posted[0]["json"] or '"parse_mode":"HTML"' in posted[0]["json"]
+
+
+def test_monitor_rejects_stale_listing_illusory_wall_and_plain_backdrop(reg, tmp_path):
+    from mena_agent.chain import sale_data
+    from mena_agent.monitor import format_telegram_messages
+
+    v3r3_code = next(h for h, cc in reg.contract_codes.items() if cc.type == "fixprice_sale" and cc.version == "v3r3")
+    gift_colls = [c for c in reg.collections.values() if c.gift][:3]
+    c_age, c_wall, c_bg = gift_colls[0].address, gift_colls[1].address, gift_colls[2].address
+    ts = float(NOW)
+    store = GiftStore(tmp_path / "gifts.sqlite")
+    try:
+        # 1. c_age: two candidates (one stale 334d old, one fresh 2d old) -> only fresh passes!
+        cid_age = store._collection_id(c_age)
+        m_old = store._trait_id("model", "OldModel")
+        m_fresh = store._trait_id("model", "FreshModel")
+        m_base = store._trait_id("model", "Base")
+        stale_sale = f"0:{0x7100:064x}"
+        fresh_sale = f"0:{0x7200:064x}"
+        stale_nft = f"0:{0x2100:064x}"
+        fresh_nft = f"0:{0x2200:064x}"
+        with store._db:
+            store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 40 WHERE id = ?", (ts, ts, cid_age))
+            store._db.execute("INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 30, 30, ?)", (cid_age, ts, ts, 8 * 10**9))
+            for i in range(5):
+                gb = bytes.fromhex(f"{0x2000 + i:064x}")
+                store._db.execute("INSERT INTO gift(address, collection, number, model) VALUES (?, ?, ?, ?)", (gb, cid_age, 10 + i, m_base))
+                store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at) VALUES (?, ?, ?, ?, 'priced', ?)", (gb, cid_age, f"0:{0x7000 + i:064x}", 8 * 10**9, ts))
+            for i in range(12):
+                gb = bytes.fromhex(f"{0x2100 + i:064x}")
+                price = 10 if i == 0 else (30 + (i - 1) * 2)  # 66.7% discount but 334d stale!
+                sc = stale_sale if i == 0 else f"0:{0x7100 + i:064x}"
+                store._db.execute("INSERT INTO gift(address, collection, number, model) VALUES (?, ?, ?, ?)", (gb, cid_age, 10100 + i, m_old))
+                store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at) VALUES (?, ?, ?, ?, 'priced', ?)", (gb, cid_age, sc, price * 10**9, ts))
+            for i in range(12):
+                gb = bytes.fromhex(f"{0x2200 + i:064x}")
+                price = 12 if i == 0 else (26 + (i - 1) * 2)  # 53.8% discount and 2d fresh!
+                sc = fresh_sale if i == 0 else f"0:{0x7200 + i:064x}"
+                store._db.execute("INSERT INTO gift(address, collection, number, model) VALUES (?, ?, ?, ?)", (gb, cid_age, 10200 + i, m_fresh))
+                store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at) VALUES (?, ?, ?, ?, 'priced', ?)", (gb, cid_age, sc, price * 10**9, ts))
+        store.save_collection_liquidity(c_age, {"sales_per_day": 40.0, "transfers_per_day": 300.0, "confirmed_sales": 15, "liquidity_tier": "high", "recent_sale_median_nano": 15 * 10**9, "recent_sale_max_nano": 35 * 10**9}, now=lambda: ts)
+
+        # 2. c_wall: illusory asking wall (p0=10, p1=30 vs real sales med=9, max=16) -> blocked!
+        cid_wall = store._collection_id(c_wall)
+        m_wall = store._trait_id("model", "Squid")
+        with store._db:
+            store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 30 WHERE id = ?", (ts, ts, cid_wall))
+            store._db.execute("INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 17, 17, ?)", (cid_wall, ts, ts, 8 * 10**9))
+            for i in range(5):
+                gb = bytes.fromhex(f"{0x3000 + i:064x}")
+                store._db.execute("INSERT INTO gift(address, collection, number, model) VALUES (?, ?, ?, ?)", (gb, cid_wall, 10 + i, m_base))
+                store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at) VALUES (?, ?, ?, ?, 'priced', ?)", (gb, cid_wall, f"0:{0x8000 + i:064x}", 8 * 10**9, ts))
+            for i in range(12):
+                gb = bytes.fromhex(f"{0x3100 + i:064x}")
+                price = 10 if i == 0 else (30 + (i - 1) * 2)
+                store._db.execute("INSERT INTO gift(address, collection, number, model) VALUES (?, ?, ?, ?)", (gb, cid_wall, 10300 + i, m_wall))
+                store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at) VALUES (?, ?, ?, ?, 'priced', ?)", (gb, cid_wall, f"0:{0x8100 + i:064x}", price * 10**9, ts))
+        store.save_collection_liquidity(c_wall, {"sales_per_day": 30.0, "transfers_per_day": 500.0, "confirmed_sales": 5, "liquidity_tier": "high", "recent_sale_median_nano": 9 * 10**9, "recent_sale_max_nano": 16 * 10**9}, now=lambda: ts)
+
+        # 3. c_bg: plain backdrop=Light Olive priced ABOVE its own model floor (10 >= 8.5) -> blocked!
+        cid_bg = store._collection_id(c_bg)
+        b_olive = store._trait_id("backdrop", "Light Olive")
+        b_other = store._trait_id("backdrop", "Mint")
+        m_acdc = store._trait_id("model", "AC/DC")
+        with store._db:
+            store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 30 WHERE id = ?", (ts, ts, cid_bg))
+            store._db.execute("INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 17, 17, ?)", (cid_bg, ts, ts, 8 * 10**9))
+            for i in range(5):
+                gb = bytes.fromhex(f"{0x4000 + i:064x}")
+                store._db.execute("INSERT INTO gift(address, collection, number, model, backdrop) VALUES (?, ?, ?, ?, ?)", (gb, cid_bg, 10 + i, m_acdc, b_other))
+                store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at) VALUES (?, ?, ?, ?, 'priced', ?)", (gb, cid_bg, f"0:{0x9000 + i:064x}", 8_500_000_000, ts))
+            for i in range(12):
+                gb = bytes.fromhex(f"{0x4100 + i:064x}")
+                price = 10 if i == 0 else (20 + (i - 1) * 2)
+                store._db.execute("INSERT INTO gift(address, collection, number, model, backdrop) VALUES (?, ?, ?, ?, ?)", (gb, cid_bg, 10400 + i, m_acdc, b_olive))
+                store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at) VALUES (?, ?, ?, ?, 'priced', ?)", (gb, cid_bg, f"0:{0x9100 + i:064x}", price * 10**9, ts))
+        store.save_collection_liquidity(c_bg, {"sales_per_day": 25.0, "transfers_per_day": 400.0, "confirmed_sales": 5, "liquidity_tier": "high", "recent_sale_median_nano": 12 * 10**9, "recent_sale_max_nano": 25 * 10**9}, now=lambda: ts)
+
+        stale_boc = _v3r3_sale_boc(10 * 10**9, stale_nft, W1, OTHER, complete=False, created_at=NOW - 334 * 86400)
+        fresh_boc = _v3r3_sale_boc(12 * 10**9, fresh_nft, W1, OTHER, complete=False, created_at=NOW - 2 * 86400)
+        assert sale_data.details(stale_boc, "v3r3").created_at == NOW - 334 * 86400
+        fake = _FakeToncenter(
+            {
+                stale_sale: {"code_hash": v3r3_code, "data_boc": stale_boc},
+                fresh_sale: {"code_hash": v3r3_code, "data_boc": fresh_boc},
+            },
+            {},
+        )
+        with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=200) as j:
+            state_file = tmp_path / "state.json"
+            cfg = MonitorConfig(scan_market=True, refresh_stale=False, max_price_gram=45, min_sale_score=40.0, max_listing_age_days=14)
+            res = run_watch_cycle(client=fake, journal=j, store=store, registry=reg, config=cfg, state_path=state_file, now=lambda: ts)
+            assert res["snipes_found"] == 1
+            ev = res["events"][0]
+            assert ev.kind == "NEW_SNIPE_SALE" and ev.nft == to_friendly(fresh_nft)
+            assert ev.data["listing_age_days"] == 2
+            msgs = format_telegram_messages(res)
+            assert len(msgs) == 1 and "🆕 2д" in msgs[0]
+    finally:
+        store.close()
+
+
+def test_monitor_tracks_fixed_sale_floor_drops_ignoring_auctions(reg, tmp_path):
+    from mena_agent.monitor import format_telegram_messages
+
+    gift_colls = [c for c in reg.collections.values() if c.gift][:3]
+    c_port, c_mkt, c_auc = gift_colls[0], gift_colls[1], gift_colls[2]
+    ts = float(NOW)
+    store = GiftStore(tmp_path / "gifts.sqlite")
+    try:
+        for idx, (ce, base_price) in enumerate([(c_port, 20), (c_mkt, 25), (c_auc, 20)]):
+            cid = store._collection_id(ce.address)
+            mid = store._trait_id("model", f"M{idx}")
+            with store._db:
+                store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 15 WHERE id = ?", (ts, ts, cid))
+                store._db.execute("INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 12, 12, ?)", (cid, ts, ts, base_price * 10**9))
+                for i in range(12):
+                    gb = bytes.fromhex(f"{(idx + 1) * 0x1000 + i:064x}")
+                    store._db.execute("INSERT INTO gift(address, collection, number, model) VALUES (?, ?, ?, ?)", (gb, cid, 100 + i, mid))
+                    store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, 'priced', ?, NULL)", (gb, cid, f"0:{(idx + 1) * 0x5000 + i:064x}", (base_price + i) * 10**9, ts))
+            store.save_collection_liquidity(ce.address, {"sales_per_day": 30.0, "transfers_per_day": 200.0, "confirmed_sales": 10, "liquidity_tier": "high"}, now=lambda: ts)
+
+        with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=200) as j:
+            j.record_decision(
+                action="buy", asset_address=NFT_BUY, collection=c_port.name, marketplace="Getgems",
+                entry_gram=20, target_exit_gram=28, thesis="hold", now_ts=NOW,
+            )
+            state_file = tmp_path / "state.json"
+            fake = _FakeToncenter({}, {})
+            cfg = MonitorConfig(scan_market=True, refresh_stale=False, min_sale_score=99.0, min_auction_score=99.0)
+
+            # Pass 1 initializes baselines -> 0 floor-drop alerts
+            r1 = run_watch_cycle(client=fake, journal=j, store=store, registry=reg, config=cfg, state_path=state_file, now=lambda: ts)
+            assert not [e for e in r1["events"] if "FLOOR_DROP" in e.kind]
+
+            # Drop c_port fixed floor 20 -> 17 (-15% >= 10%), c_mkt 25 -> 19 (-24% >= 18%),
+            # and add a cheap timed auction on c_auc (20 -> 8 auction ONLY, fixed floor still 20!)
+            with store._db:
+                store._db.execute("UPDATE listing SET price_nano = ? WHERE address = ?", (17 * 10**9, bytes.fromhex(f"{0x1000:064x}")))
+                store._db.execute("UPDATE listing SET price_nano = ? WHERE address = ?", (19 * 10**9, bytes.fromhex(f"{0x2000:064x}")))
+                gb_auc = bytes.fromhex(f"{0x3999:064x}")
+                cid_auc = store._collection_id(c_auc.address)
+                store._db.execute("INSERT INTO gift(address, collection, number) VALUES (?, ?, ?)", (gb_auc, cid_auc, 999))
+                store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, NULL, ?, 'priced', ?, ?)", (gb_auc, cid_auc, 8 * 10**9, ts + 900, NOW + 86400))
+
+            r2 = run_watch_cycle(client=fake, journal=j, store=store, registry=reg, config=cfg, state_path=state_file, now=lambda: ts + 900)
+            by_kind = {e.kind: e for e in r2["events"]}
+            assert "PORTFOLIO_FLOOR_DROP" in by_kind and by_kind["PORTFOLIO_FLOOR_DROP"].collection == c_port.name
+            assert "MARKET_FLOOR_DROP" in by_kind and by_kind["MARKET_FLOOR_DROP"].collection == c_mkt.name
+            assert all(e.collection != c_auc.name for e in r2["events"])  # auction did NOT fake a floor drop!
+
+            msgs = format_telegram_messages(r2)
+            assert len(msgs) == 2
+            assert "МОЙ ПОРТФЕЛЬ" in msgs[0] and "Просел флор коллекции в портфеле" in msgs[0]
+            assert "ПРОСАДКА ФЛОРА" in msgs[1] and c_mkt.name in msgs[1]
+
+            # Pass 3 within cooldown -> 0 duplicate floor-drop alerts
+            r3 = run_watch_cycle(client=fake, journal=j, store=store, registry=reg, config=cfg, state_path=state_file, now=lambda: ts + 1800)
+            assert not [e for e in r3["events"] if "FLOOR_DROP" in e.kind]
+    finally:
+        store.close()
 

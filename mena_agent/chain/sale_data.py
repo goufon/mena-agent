@@ -61,6 +61,7 @@ class SaleDetails(NamedTuple):
     fee_percent: Fraction | None = None
     royalty_address: str | None = None
     royalty_percent: Fraction | None = None
+    created_at: int | None = None
 
 
 def has_invalid_workchain(sd: SaleDetails) -> tuple[str, str, int] | None:
@@ -135,7 +136,7 @@ def details(data_boc: str, version: str) -> SaleDetails | None:
         s = Cell.one_from_boc(data_boc).begin_parse()
         complete = bool(s.load_bit())
         if version == "v3r3":
-            s.load_uint(32)  # created_at
+            created_at = s.load_uint(32) or None
             marketplace = _raw(s.load_address())
             nft = _raw(s.load_address())
             owner = _raw(s.load_address())
@@ -155,7 +156,7 @@ def details(data_boc: str, version: str) -> SaleDetails | None:
                 if nano > 0:
                     fee_pct = Fraction(fee_val * 100, nano)
                     royalty_pct = Fraction(roy_val * 100, nano)
-            return SaleDetails(nano, complete, marketplace, nft, owner, fee_wallet, {}, fee_pct, royalty_addr, royalty_pct)
+            return SaleDetails(nano, complete, marketplace, nft, owner, fee_wallet, {}, fee_pct, royalty_addr, royalty_pct, created_at)
         marketplace = _raw(s.load_address())
         owner = _raw(s.load_address())
         nano = s.load_coins()
@@ -167,14 +168,14 @@ def details(data_boc: str, version: str) -> SaleDetails | None:
         mp_fee_u17 = st.load_uint(17)
         roy_u17 = st.load_uint(17)
         nft = _raw(st.load_address())
-        st.load_uint(32)  # created_at
+        created_at = st.load_uint(32) or None
         if st.remaining_bits or not marketplace or not nft or not owner:
             return None
         table = s.load_dict(256, value_deserializer=lambda v: v.load_coins())
         jettons = {"0:" + format(k, "064x"): v for k, v in (table or {}).items()}
         fee_pct = Fraction(mp_fee_u17 * 100, V4R1_FEE_BASE)
         royalty_pct = Fraction(roy_u17 * 100, V4R1_FEE_BASE)
-        return SaleDetails(nano, complete, marketplace, nft, owner, fee_wallet, jettons, fee_pct, royalty_addr, royalty_pct)
+        return SaleDetails(nano, complete, marketplace, nft, owner, fee_wallet, jettons, fee_pct, royalty_addr, royalty_pct, created_at)
     except Exception:
         return None
 

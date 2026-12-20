@@ -32,6 +32,7 @@ PORTFOLIO_EVENT_KINDS = frozenset({
     "BUY_LISTING_DELISTED",
     "P2P_OWNER_CHANGED",
     "P2P_NFT_LISTED",
+    "PORTFOLIO_FLOOR_DROP",
 })
 
 
@@ -134,6 +135,16 @@ def _render_portfolio_card(ev) -> str:
         body = [
             f"📄 Контракт: <code>{_esc(d.get('sale_contract') or '—')}</code>",
         ]
+    elif ev.kind == "PORTFOLIO_FLOOR_DROP":
+        head = f"📉 <b>Просел флор коллекции в портфеле · {coll}</b>"
+        body = [
+            f"💰 Фикс-флор: <b>{_short_price(d.get('prev_floor_gram'))} → {_short_price(d.get('floor_gram'))} GRAM</b> (<b>−{_esc(d.get('drop_pct'))}%</b> за ≤24ч)",
+            f"🏷 На продаже: <b>{_esc(d.get('priced_count', '—'))}</b> шт.",
+        ]
+        if caddr := d.get("collection_address"):
+            ec = _esc(caddr)
+            body.append(f'🔗 <a href="https://getgems.io/collection/{ec}">Getgems</a> · <a href="https://tonviewer.com/{ec}">Tonviewer</a>')
+            body.append(f"<code>{ec}</code>")
     else:
         head = f"ℹ️ <b>{_esc(ev.kind)} · {did} {coll}</b>"
         body = [_esc(ev.message)]
@@ -181,6 +192,9 @@ def _render_snipe_cards(events: list, *, is_auction: bool) -> str:
         extra = [f"📊 <code>{_esc(tier)}</code>{_esc(spd_txt)}"]
         if is_auction and d.get("auction_ends_in_hours") is not None:
             extra.append(f"⏳ ~{_esc(d['auction_ends_in_hours'])}ч")
+        elif not is_auction and d.get("listing_age_days") is not None:
+            age_d = int(d["listing_age_days"])
+            extra.append("🆕 &lt;24ч" if age_d == 0 else f"🆕 {age_d}д")
         if d.get("driver"):
             extra.append(f"<i>{_esc(d['driver'])}</i>")
         lines = [title, line2, " · ".join(extra)]
@@ -193,8 +207,34 @@ def _render_snipe_cards(events: list, *, is_auction: bool) -> str:
     return f"<{tag}>" + "\n\n".join(blocks) + "</blockquote>"
 
 
+def _render_floor_drop_block(events: list) -> str:
+    rows = [f"{'Коллекция':<16} {'Было':>5} {'Стало':>5} {'Пад':>5}"]
+    rows.append("─" * 35)
+    cards: list[str] = []
+    for ev in events:
+        d = ev.data or {}
+        cname = _short_lot(ev.collection, None, max_len=16)
+        prev_p = _short_price(d.get("prev_floor_gram"))
+        cur_p = _short_price(d.get("floor_gram"))
+        drop = f"-{round(float(d.get('drop_pct') or 0)):d}%"
+        rows.append(f"{cname:<16} {prev_p:>5} {cur_p:>5} {drop:>5}")
+        caddr = d.get("collection_address")
+        line = f"<b>{_esc(ev.collection or '—')}</b>: {prev_p} → <b>{cur_p} GRAM</b> (<b>−{_esc(d.get('drop_pct'))}%</b>)"
+        if caddr:
+            ec = _esc(caddr)
+            line += f'\n🔗 <a href="https://getgems.io/collection/{ec}">Getgems</a> · <code>{ec}</code>'
+        cards.append(line)
+    table = "<pre>" + _esc("\n".join(rows)) + "</pre>"
+    tag = "blockquote expandable" if len(events) >= 2 else "blockquote"
+    return "\n".join([
+        f"📉 <b>Просадка флора за ≤24ч ({len(events)})</b>",
+        table,
+        f"<{tag}>" + "\n\n".join(cards) + "</blockquote>",
+    ])
+
+
 def format_telegram_messages(res: dict, *, only_actionable: bool = True) -> list[str]:
-    """Build 0, 1, or 2 clean HTML Telegram messages separating MY PORTFOLIO from NEW CANDIDATES."""
+    """Build clean HTML Telegram messages separating MY PORTFOLIO from NEW CANDIDATES / MARKET DROPS."""
     events = res.get("events") or []
     if only_actionable:
         events = [ev for ev in events if ev.severity in ("action", "critical")]
@@ -205,9 +245,11 @@ def format_telegram_messages(res: dict, *, only_actionable: bool = True) -> list
     portfolio_evs = [ev for ev in events if ev.kind in PORTFOLIO_EVENT_KINDS]
     sale_snipes = [ev for ev in events if ev.kind == "NEW_SNIPE_SALE"]
     auc_snipes = [ev for ev in events if ev.kind == "NEW_SNIPE_AUCTION"]
+    floor_drops = [ev for ev in events if ev.kind == "MARKET_FLOOR_DROP"]
     other_evs = [
         ev for ev in events
-        if ev.kind not in PORTFOLIO_EVENT_KINDS and ev.kind not in ("NEW_SNIPE_SALE", "NEW_SNIPE_AUCTION")
+        if ev.kind not in PORTFOLIO_EVENT_KINDS
+        and ev.kind not in ("NEW_SNIPE_SALE", "NEW_SNIPE_AUCTION", "MARKET_FLOOR_DROP")
     ]
 
     messages: list[str] = []
@@ -257,6 +299,14 @@ def format_telegram_messages(res: dict, *, only_actionable: bool = True) -> list
             messages.append(_snipe_msg(f"фикс-продажи: {len(sale_snipes)}", sale_block))
         elif auc_block:
             messages.append(_snipe_msg(f"аукционы ≤ 72ч: {len(auc_snipes)}", auc_block))
+
+    if floor_drops:
+        messages.append("\n".join([
+            "📉 <b>ПРОСАДКА ФЛОРА · Рынок 122 коллекций</b>",
+            f"<i>{_esc(ts_msk)} · коллекций: {len(floor_drops)}</i>",
+            "",
+            _render_floor_drop_block(floor_drops),
+        ]))
 
     return messages
 

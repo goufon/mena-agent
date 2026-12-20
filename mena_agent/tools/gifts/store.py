@@ -573,6 +573,28 @@ class GiftStore:
             "source": "listing_index",
         }
 
+    def fixed_collection_floors(self) -> dict[str, dict]:
+        """Current fixed-price / Buy-Now floor per indexed collection (excludes active timed auctions)."""
+        rows = self._db.execute(
+            "SELECT c.address, MIN(l.price_nano), COUNT(*), COALESCE(ls.quick_at, ls.full_at) "
+            "FROM listing l "
+            "JOIN collection c ON c.id = l.collection "
+            "JOIN listing_sync ls ON ls.collection = c.id "
+            "WHERE ls.full_at IS NOT NULL "
+            "  AND l.price_kind = 'priced' AND l.price_nano IS NOT NULL AND l.price_nano >= 1000000000 "
+            "  AND l.auction_end_ts IS NULL "
+            "GROUP BY c.id"
+        ).fetchall()
+        return {
+            str(r[0]): {
+                "floor_nano": int(r[1]),
+                "priced_count": int(r[2]),
+                "synced_at": float(r[3]) if r[3] is not None else None,
+            }
+            for r in rows
+            if r[1] is not None
+        }
+
     def pattern_floor(
         self,
         collection: str,
@@ -993,17 +1015,21 @@ class GiftStore:
 
         by_coll: dict[int, list[tuple[int, int]]] = defaultdict(list)
         by_trait: dict[tuple[int, str, int], list[tuple[int, int]]] = defaultdict(list)
+        by_model_all: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
         by_pattern: dict[tuple[int, str], list[tuple[int, int]]] = defaultdict(list)
         want_model = "model" in active_drivers
         want_backdrop = "backdrop" in active_drivers
         want_symbol = "symbol" in active_drivers
         want_pattern = "pattern" in active_drivers
+        rare_premium_backdrops = frozenset({"Black", "Onyx Black", "Midnight Blue"})
 
         for idx, r in enumerate(rows):
             _, cid, _, nano, _, number, mid, bid, sid, _ = r
             by_coll[cid].append((nano, idx))
-            if want_model and mid is not None:
-                by_trait[(cid, "model", mid)].append((nano, idx))
+            if mid is not None:
+                by_model_all[(cid, mid)].append((nano, idx))
+                if want_model:
+                    by_trait[(cid, "model", mid)].append((nano, idx))
             if want_backdrop and bid is not None:
                 by_trait[(cid, "backdrop", bid)].append((nano, idx))
             if want_symbol and sid is not None:
@@ -1013,6 +1039,9 @@ class GiftStore:
                 b_val = traits.get(bid) if bid is not None else None
                 for pat in valuation_patterns(number, m_val, b_val):
                     by_pattern[(cid, pat)].append((nano, idx))
+
+        for items in by_model_all.values():
+            items.sort()
 
         coll_floor: dict[int, int] = {}
         for cid, items in by_coll.items():
@@ -1088,11 +1117,56 @@ class GiftStore:
             lq = liq_map.get(cid)
             tier = lq.get("liquidity_tier") if lq else None
             tier_w = {"high": 1.0, "medium": 0.85, "low": 0.35}.get(tier, 0.75)
+
+            asking_above_recent_sales = False
             reality_w = 1.0
-            if lq and (lq.get("confirmed_sales") or 0) >= 3 and lq.get("recent_sale_max_nano"):
-                if p1 > int(lq["recent_sale_max_nano"]) * 2:
-                    reality_w = 0.75
-            rank_score = round(disc_next * tier_w * reality_w, 1)
+            if lq:
+                cs = int(lq.get("confirmed_sales") or 0)
+                rmed = int(lq.get("recent_sale_median_nano") or 0)
+                rmax = int(lq.get("recent_sale_max_nano") or 0)
+                if cs >= 2 and rmed > 0 and rmax > 0 and p1 * 10 >= rmed * 25 and rmax * 10 <= p1 * 7:
+                    asking_above_recent_sales = True
+                    reality_w = 0.45
+                elif cs >= 1 and rmax > 0 and p1 * 10 >= rmax * 18 and (rmed <= 0 or p0 >= rmed):
+                    asking_above_recent_sales = True
+                    reality_w = 0.45
+                elif cs >= 3 and rmax > 0 and p1 > rmax * 2:
+                    reality_w = 0.70
+
+            driver_w = 1.0
+            backdrop_above_model_floor = False
+            model_floor_nano: int | None = None
+            if driver_kind == "backdrop":
+                if mid is not None:
+                    for mp, midx in by_model_all.get((cid, mid), ()):
+                        if midx != idx0:
+                            model_floor_nano = mp
+                            break
+                if driver_val not in rare_premium_backdrops:
+                    if model_floor_nano is not None and p0 >= model_floor_nano:
+                        backdrop_above_model_floor = True
+                        driver_w = 0.45
+                    else:
+                        driver_w = 0.85
+
+            rank_score = round(disc_next * tier_w * reality_w * driver_w, 1)
+            drv_info = {
+                "kind": driver_kind,
+                "value": driver_val,
+                "peers_count": len(other_peers),
+                "distinct_top15": distinct_top15,
+                "next_lowest_nano": p1,
+                "third_lowest_nano": p2,
+                "median_nano": med,
+                "discount_vs_next_pct": round(disc_next, 1),
+                "discount_vs_median_pct": round(disc_med, 1),
+                "next_vs_collection": round(float(Fraction(p1, cfloor)), 2) if cfloor > 0 else None,
+                "asking_above_recent_sales": asking_above_recent_sales,
+            }
+            if backdrop_above_model_floor:
+                drv_info["backdrop_above_model_floor"] = True
+            if model_floor_nano is not None:
+                drv_info["model_floor_nano"] = model_floor_nano
             cand = {
                 "nft": "0:" + gift_blob.hex(),
                 "contract": sale_contract,
@@ -1107,18 +1181,7 @@ class GiftStore:
                 "auction_end_ts": int(auction_end_ts) if auction_end_ts is not None else None,
                 "price_nano": p0,
                 "collection_floor_nano": cfloor,
-                "driver": {
-                    "kind": driver_kind,
-                    "value": driver_val,
-                    "peers_count": len(other_peers),
-                    "distinct_top15": distinct_top15,
-                    "next_lowest_nano": p1,
-                    "third_lowest_nano": p2,
-                    "median_nano": med,
-                    "discount_vs_next_pct": round(disc_next, 1),
-                    "discount_vs_median_pct": round(disc_med, 1),
-                    "next_vs_collection": round(float(Fraction(p1, cfloor)), 2) if cfloor > 0 else None,
-                },
+                "driver": drv_info,
                 "rank_score": rank_score,
                 "index_age_s": age_s,
             }
