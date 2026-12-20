@@ -227,23 +227,48 @@ def test_monitor_market_snipe_deduplicates_open_skipped_and_cooldown(reg, tmp_pa
 
 def test_telegram_notify_formatting_chunking_and_opt_in(monkeypatch):
     import httpx
-    from mena_agent.monitor import MonitorEvent, format_telegram_message, send_telegram_alert, telegram_configured
+    from mena_agent.monitor import (
+        MonitorEvent,
+        format_telegram_messages,
+        send_telegram_alert,
+        telegram_configured,
+    )
 
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
     assert telegram_configured() is False
     assert send_telegram_alert("hello") == (False, None)
 
+    nft_eq = to_friendly(NFT_BUY)
     res = {
-        "as_of": "2026-12-20T01:00:00Z",
+        "as_of": "2026-12-20T14:41:11Z",
         "settled_count": 1,
         "events": [
             MonitorEvent("INFO_ONLY", "info", "ignored"),
-            MonitorEvent("AUCTION_OUTBID", "action", "Аукцион #35 перебит"),
+            MonitorEvent(
+                "BUY_LISTING_SOLD", "action", "Продан #26",
+                decision_id=26, nft=nft_eq, collection="Jolly Chimps",
+                data={"entry_gram": "15", "last_sale_gram": "14.5", "marketplace": "Getgems", "sale_time": "2026-12-20T14:34:05Z"},
+            ),
+            MonitorEvent(
+                "NEW_SNIPE_SALE", "action", "Снайп 1",
+                nft=to_friendly(NFT_SOON), collection="Skull Flowers",
+                data={"number": 11812, "price_gram": "20", "next_lowest_gram": "45", "discount_pct": 55.6, "liquidity_tier": "high", "sales_per_day": 48.8, "driver": "backdrop=Electric Purple"},
+            ),
+            MonitorEvent(
+                "NEW_SNIPE_AUCTION", "action", "Аукцион 1",
+                nft=to_friendly(NFT_WON), collection="Voodoo Dolls",
+                data={"number": 1341, "price_gram": "31.500000009", "next_lowest_gram": "85", "discount_pct": 62.9, "liquidity_tier": "high", "sales_per_day": 17.1, "driver": "model=Rare", "auction_ends_in_hours": 64.2},
+            ),
         ],
     }
-    msg = format_telegram_message(res, only_actionable=True)
-    assert msg is not None and "AUCTION_OUTBID" in msg and "INFO_ONLY" not in msg
+    msgs = format_telegram_messages(res, only_actionable=True)
+    # Portfolio and new market candidates MUST be separated into distinct HTML messages!
+    assert len(msgs) == 2
+    assert "МОЙ ПОРТФЕЛЬ" in msgs[0] and "Купили лот из портфеля" in msgs[0] and "<blockquote>" in msgs[0]
+    assert "INFO_ONLY" not in msgs[0] and f"https://tonviewer.com/{nft_eq}" in msgs[0]
+    assert "НОВЫЕ КАНДИДАТЫ" in msgs[1] and "<pre>" in msgs[1] and "Фикс-продажи" in msgs[1] and "Аукционы" in msgs[1]
+    assert "31.5" in msgs[1] and "31.500000009" not in msgs[1]
 
     posted: list[dict] = []
 
@@ -253,8 +278,8 @@ def test_telegram_notify_formatting_chunking_and_opt_in(monkeypatch):
 
     transport = httpx.MockTransport(handler)
     with httpx.Client(transport=transport) as hc:
-        ok, err = send_telegram_alert(msg, bot_token="FAKE_TOK", chat_id="12345", client=hc)
+        ok, err = send_telegram_alert(msgs[0], parse_mode="HTML", bot_token="FAKE_TOK", chat_id="12345", client=hc)
     assert ok is True and err is None and len(posted) == 1
     assert "/botFAKE_TOK/sendMessage" in posted[0]["url"]
-    assert "12345" in posted[0]["json"]
+    assert '"parse_mode": "HTML"' in posted[0]["json"] or '"parse_mode":"HTML"' in posted[0]["json"]
 

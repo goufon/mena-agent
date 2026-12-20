@@ -22,7 +22,7 @@ from mena_agent.monitor import (
     MonitorConfig,
     append_events,
     format_report,
-    format_telegram_message,
+    format_telegram_messages,
     run_watch_cycle,
     send_telegram_alert,
     telegram_configured,
@@ -95,13 +95,13 @@ def main() -> None:
 
         actionable = [ev for ev in res["events"] if ev.severity in ("action", "critical")]
         if not a.no_telegram and actionable:
-            tg_msg = format_telegram_message(res, only_actionable=True)
-            if tg_msg:
-                sent, tg_err = send_telegram_alert(tg_msg)
+            tg_msgs = format_telegram_messages(res, only_actionable=True)
+            for idx, tg_msg in enumerate(tg_msgs, 1):
+                sent, tg_err = send_telegram_alert(tg_msg, parse_mode="HTML")
                 if sent:
-                    print("→ Уведомление отправлено в Telegram.", flush=True)
+                    print(f"→ Уведомление {idx}/{len(tg_msgs)} отправлено в Telegram.", flush=True)
                 elif tg_err:
-                    print(f"⚠ Telegram не доставил: {tg_err}", flush=True)
+                    print(f"⚠ Telegram не доставил ({idx}/{len(tg_msgs)}): {tg_err}", flush=True)
         if a.wake_hermes and actionable:
             print(f"→ Бужу Hermes по {len(actionable)} событиям...", flush=True)
             _wake_hermes(report, a.hermes_model)

@@ -1,55 +1,270 @@
-"""Optional Telegram Bot API notifications for the Shadow Mode monitor.
+"""Optional Telegram Bot API rich HTML notifications for the Shadow Mode monitor.
 
-Opt-in via environment variables `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`.
-Never logs or echoes the bot token in errors, and never blocks or crashes the monitor loop.
+Uses Telegram Bot API HTML formatting (`parse_mode="HTML"`):
+- Separate messages for **MY PORTFOLIO** events vs **NEW MARKET CANDIDATES** (never mixed!).
+- Compact mobile-friendly `<pre>` summary tables (~42 chars wide) for instant scanning.
+- Native `<blockquote>` cards for portfolio items and `<blockquote expandable>` collapsible
+  cards for detailed market candidates with clickable Tonviewer/Getgems links and tap-to-copy
+  full `<code>EQ…</code>` TON addresses.
+
+Opt-in via `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`.
+Never logs or echoes the bot token in errors, and never crashes the monitor loop.
 """
 
 from __future__ import annotations
 
+import html
 import os
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
 TELEGRAM_MAX_LEN = 3900
+_MSK = timezone(timedelta(hours=3))
+
+PORTFOLIO_EVENT_KINDS = frozenset({
+    "AUCTION_ENDING_SOON",
+    "AUCTION_WON",
+    "AUCTION_OUTBID",
+    "AUCTION_CANCELED",
+    "AUCTION_ENDED_NO_SALE",
+    "BUY_LISTING_SOLD",
+    "BUY_LISTING_DELISTED",
+    "P2P_OWNER_CHANGED",
+    "P2P_NFT_LISTED",
+})
 
 
-def _split_chunks(text: str, limit: int = TELEGRAM_MAX_LEN) -> list[str]:
-    if len(text) <= limit:
-        return [text]
-    chunks: list[str] = []
-    cur: list[str] = []
-    cur_len = 0
-    for line in text.splitlines():
-        add = len(line) + (1 if cur else 0)
-        if cur and cur_len + add > limit:
-            chunks.append("\n".join(cur))
-            cur = [line]
-            cur_len = len(line)
+def _esc(val: object) -> str:
+    return html.escape(str(val) if val is not None else "", quote=False)
+
+
+def _fmt_msk(ts_iso: str | None) -> str:
+    if not ts_iso:
+        return "—"
+    try:
+        dt = datetime.fromisoformat(ts_iso.replace("Z", "+00:00")).astimezone(_MSK)
+        return dt.strftime("%d.%m %H:%M MSK")
+    except ValueError:
+        return ts_iso[:16].replace("T", " ")
+
+
+def _short_price(val: object) -> str:
+    """Format GRAM numbers cleanly for compact mobile tables (avoid 31.500000009)."""
+    if val is None:
+        return "—"
+    try:
+        f = float(str(val))
+    except ValueError:
+        return str(val)[:6]
+    if f >= 100:
+        return f"{f:.0f}"
+    if abs(f - round(f)) < 0.05:
+        return f"{round(f):.0f}"
+    return f"{f:.1f}"
+
+
+def _short_lot(collection: str | None, number: object, max_len: int = 16) -> str:
+    num_txt = f" #{number}" if number is not None else ""
+    base = (collection or "NFT").strip()
+    avail = max(4, max_len - len(num_txt))
+    if len(base) > avail:
+        base = base[: avail - 1].rstrip() + "…"
+    return f"{base}{num_txt}"
+
+
+def _links_line(nft: str | None) -> str:
+    if not nft or nft == "—":
+        return ""
+    e = _esc(nft)
+    return (
+        f'🔗 <a href="https://tonviewer.com/{e}">Tonviewer</a> · '
+        f'<a href="https://getgems.io/nft/{e}">Getgems</a>'
+    )
+
+
+def _render_portfolio_card(ev) -> str:
+    d = ev.data or {}
+    did = f"#{ev.decision_id}" if ev.decision_id is not None else ""
+    coll = _esc(ev.collection or "—")
+    nft = ev.nft
+    links = _links_line(nft)
+    addr_line = f"<code>{_esc(nft)}</code>" if nft else ""
+
+    if ev.kind == "AUCTION_ENDING_SOON":
+        head = f"⏰ <b>Скоро финал аукциона · {did} {coll}</b>"
+        body = [
+            f"⏳ Осталось: <b>~{_esc(d.get('minutes_left', '?'))} мин</b>",
+            f"💰 Текущая: <b>{_short_price(d.get('last_bid_gram'))}</b> · мин. след.: <b>{_short_price(d.get('min_next_gram'))} GRAM</b>",
+            f"🎯 Наш потолок: <b>{_short_price(d.get('max_bid_gram'))} GRAM</b>",
+        ]
+    elif ev.kind == "AUCTION_WON":
+        head = f"🏆 <b>Выигран аукцион · {did} {coll}</b>"
+        settled = (
+            f" · переведён в покупку (в кэш +{_short_price(d.get('released_gram'))})"
+            if d.get("auto_settled") else ""
+        )
+        body = [
+            f"✅ Цена победы: <b>{_short_price(d.get('win_gram'))} GRAM</b> (потолок {_short_price(d.get('max_bid_gram'))}){_esc(settled)}",
+        ]
+        if d.get("time"):
+            body.append(f"🕒 {_fmt_msk(d.get('time'))}")
+    elif ev.kind == "AUCTION_OUTBID":
+        head = f"⚠️ <b>Перебили ставку (outbid) · {did} {coll}</b>"
+        cur = d.get("final_gram") or d.get("min_next_gram")
+        settled = " · кэш возвращён" if d.get("auto_settled") else ""
+        body = [
+            f"📈 Ставка: <b>{_short_price(cur)} GRAM</b> &gt; наш потолок <b>{_short_price(d.get('max_bid_gram'))} GRAM</b>{_esc(settled)}",
+        ]
+    elif ev.kind == "BUY_LISTING_SOLD":
+        head = f"💸 <b>Купили лот из портфеля · {did} {coll}</b>"
+        mp = _esc(d.get("marketplace") or "—")
+        body = [
+            f"📥 Наш вход: <b>{_short_price(d.get('entry_gram'))} GRAM</b> → продан за <b>{_short_price(d.get('last_sale_gram'))} GRAM</b> ({mp})",
+        ]
+        if d.get("sale_time"):
+            body.append(f"🕒 {_fmt_msk(d.get('sale_time'))}")
+    elif ev.kind == "P2P_OWNER_CHANGED":
+        head = f"🤝 <b>Сменился владелец (P2P) · {did} {coll}</b>"
+        body = [
+            f"👤 Новый владелец: <code>{_esc(d.get('new_owner') or '—')}</code>",
+        ]
+    elif ev.kind == "P2P_NFT_LISTED":
+        head = f"🏷 <b>P2P-подарок выставлен на продажу · {did} {coll}</b>"
+        body = [
+            f"📄 Контракт: <code>{_esc(d.get('sale_contract') or '—')}</code>",
+        ]
+    else:
+        head = f"ℹ️ <b>{_esc(ev.kind)} · {did} {coll}</b>"
+        body = [_esc(ev.message)]
+
+    if links:
+        body.append(links)
+    if addr_line:
+        body.append(addr_line)
+    return f"{head}\n<blockquote>" + "\n".join(body) + "</blockquote>"
+
+
+def _render_snipe_table(events: list, *, is_auction: bool) -> str:
+    last_col = "До  " if is_auction else "Ликв"
+    rows = [f"{'Лот':<16} {'Цена':>5} {'2-й':>5} {'Скид':>4} {last_col}"]
+    rows.append("─" * 38)
+    for ev in events:
+        d = ev.data or {}
+        lot = _short_lot(ev.collection, d.get("number"), max_len=16)
+        p0 = _short_price(d.get("price_gram"))
+        p1 = _short_price(d.get("next_lowest_gram"))
+        disc = f"-{round(float(d.get('discount_pct') or 0)):d}%"
+        if is_auction:
+            hrs = d.get("auction_ends_in_hours")
+            tail = f"{round(float(hrs)):d}ч" if hrs is not None else "—"
         else:
-            cur.append(line)
-            cur_len += add
-    if cur:
-        chunks.append("\n".join(cur))
-    return chunks
+            tier = (d.get("liquidity_tier") or "—").upper()[:4]
+            tail = tier
+        rows.append(f"{lot:<16} {p0:>5} {p1:>5} {disc:>4} {tail:<4}")
+    return "<pre>" + _esc("\n".join(rows)) + "</pre>"
 
 
-def format_telegram_message(res: dict, *, only_actionable: bool = True) -> str | None:
-    """Format watch cycle events into a compact plain-text Telegram message, or None if nothing to send."""
+def _render_snipe_cards(events: list, *, is_auction: bool) -> str:
+    blocks: list[str] = []
+    for idx, ev in enumerate(events, 1):
+        d = ev.data or {}
+        num = f" #{d['number']}" if d.get("number") is not None else ""
+        title = f"<b>{idx}. {_esc(ev.collection or 'NFT')}{_esc(num)}</b>"
+        p0 = _short_price(d.get("price_gram"))
+        p1 = _short_price(d.get("next_lowest_gram"))
+        disc = d.get("discount_pct")
+        tier = (d.get("liquidity_tier") or "—").upper()
+        spd = d.get("sales_per_day")
+        spd_txt = f" ~{spd}/дн" if spd is not None else ""
+        line2 = f"💵 <b>{p0} GRAM</b> → 2-й: <b>{p1}</b> (<b>−{_esc(disc)}%</b>)"
+        extra = [f"📊 <code>{_esc(tier)}</code>{_esc(spd_txt)}"]
+        if is_auction and d.get("auction_ends_in_hours") is not None:
+            extra.append(f"⏳ ~{_esc(d['auction_ends_in_hours'])}ч")
+        if d.get("driver"):
+            extra.append(f"<i>{_esc(d['driver'])}</i>")
+        lines = [title, line2, " · ".join(extra)]
+        if links := _links_line(ev.nft):
+            lines.append(links)
+        if ev.nft:
+            lines.append(f"<code>{_esc(ev.nft)}</code>")
+        blocks.append("\n".join(lines))
+    tag = "blockquote expandable" if len(events) >= 2 else "blockquote"
+    return f"<{tag}>" + "\n\n".join(blocks) + "</blockquote>"
+
+
+def format_telegram_messages(res: dict, *, only_actionable: bool = True) -> list[str]:
+    """Build 0, 1, or 2 clean HTML Telegram messages separating MY PORTFOLIO from NEW CANDIDATES."""
     events = res.get("events") or []
     if only_actionable:
         events = [ev for ev in events if ev.severity in ("action", "critical")]
     if not events:
-        return None
-    header = (
-        f"📡 Shadow Mode ({res['as_of'][:16].replace('T', ' ')} UTC) · "
-        f"событий: {len(events)}"
-        + (f", авто-закрытий: {res['settled_count']}" if res.get("settled_count") else "")
-    )
-    lines = [header]
-    for ev in events:
-        icon = {"critical": "🔴", "action": "🟡", "info": "ℹ️"}.get(ev.severity, "•")
-        lines.append(f"{icon} [{ev.kind}] {ev.message}")
-    return "\n".join(lines)
+        return []
+
+    ts_msk = _fmt_msk(res.get("as_of"))
+    portfolio_evs = [ev for ev in events if ev.kind in PORTFOLIO_EVENT_KINDS]
+    sale_snipes = [ev for ev in events if ev.kind == "NEW_SNIPE_SALE"]
+    auc_snipes = [ev for ev in events if ev.kind == "NEW_SNIPE_AUCTION"]
+    other_evs = [
+        ev for ev in events
+        if ev.kind not in PORTFOLIO_EVENT_KINDS and ev.kind not in ("NEW_SNIPE_SALE", "NEW_SNIPE_AUCTION")
+    ]
+
+    messages: list[str] = []
+
+    if portfolio_evs or other_evs:
+        parts = [
+            "💼 <b>МОЙ ПОРТФЕЛЬ · Shadow Mode</b>",
+            f"<i>{_esc(ts_msk)} · событий: {len(portfolio_evs) + len(other_evs)}</i>",
+            "",
+        ]
+        for ev in portfolio_evs + other_evs:
+            parts.append(_render_portfolio_card(ev))
+        messages.append("\n".join(parts))
+
+    if sale_snipes or auc_snipes:
+        sale_block = ""
+        if sale_snipes:
+            sale_block = "\n".join([
+                f"🏷 <b>Фикс-продажи ({len(sale_snipes)})</b> — <i>кандидаты на покупку</i>",
+                _render_snipe_table(sale_snipes, is_auction=False),
+                _render_snipe_cards(sale_snipes, is_auction=False),
+            ])
+        auc_block = ""
+        if auc_snipes:
+            auc_block = "\n".join([
+                f"🔨 <b>Аукционы ≤ 72ч ({len(auc_snipes)})</b> — <i>кандидаты на ставку</i>",
+                _render_snipe_table(auc_snipes, is_auction=True),
+                _render_snipe_cards(auc_snipes, is_auction=True),
+            ])
+
+        def _snipe_msg(subtitle: str, *blocks: str) -> str:
+            return "\n".join([
+                "🎯 <b>НОВЫЕ КАНДИДАТЫ · Рынок 122 коллекций</b>",
+                f"<i>{_esc(ts_msk)} · {subtitle}</i>",
+                "",
+                "\n\n".join(b for b in blocks if b),
+            ])
+
+        if sale_block and auc_block:
+            combined = _snipe_msg(f"фикс: {len(sale_snipes)} · аукционы: {len(auc_snipes)}", sale_block, auc_block)
+            if len(combined) <= TELEGRAM_MAX_LEN:
+                messages.append(combined)
+            else:
+                messages.append(_snipe_msg(f"фикс-продажи: {len(sale_snipes)}", sale_block))
+                messages.append(_snipe_msg(f"аукционы ≤ 72ч: {len(auc_snipes)}", auc_block))
+        elif sale_block:
+            messages.append(_snipe_msg(f"фикс-продажи: {len(sale_snipes)}", sale_block))
+        elif auc_block:
+            messages.append(_snipe_msg(f"аукционы ≤ 72ч: {len(auc_snipes)}", auc_block))
+
+    return messages
+
+
+def format_telegram_message(res: dict, *, only_actionable: bool = True) -> str | None:
+    """Single combined HTML message (backwards-compatible wrapper over `format_telegram_messages`)."""
+    msgs = format_telegram_messages(res, only_actionable=only_actionable)
+    return "\n\n".join(msgs) if msgs else None
 
 
 def telegram_configured(*, bot_token: str | None = None, chat_id: str | None = None) -> bool:
@@ -61,12 +276,13 @@ def telegram_configured(*, bot_token: str | None = None, chat_id: str | None = N
 def send_telegram_alert(
     text: str,
     *,
+    parse_mode: str | None = "HTML",
     bot_token: str | None = None,
     chat_id: str | None = None,
     client: httpx.Client | None = None,
     timeout: float = 10.0,
 ) -> tuple[bool, str | None]:
-    """Send a plain-text message via Telegram Bot API.
+    """Send an HTML (or plain-text) message via Telegram Bot API.
 
     Returns `(sent, error_message)`. When credentials are unset, returns `(False, None)` silently.
     """
@@ -76,15 +292,20 @@ def send_telegram_alert(
         return False, None
 
     url = f"https://api.telegram.org/bot{tok}/sendMessage"
-    chunks = _split_chunks(text)
+    # Keep a single HTML payload intact if under Telegram's 4096-char limit; otherwise fall back safely
+    payloads = [text] if len(text) <= TELEGRAM_MAX_LEN else [text[:TELEGRAM_MAX_LEN]]
     own_client = client is None
     hc = client or httpx.Client(timeout=timeout)
     try:
-        for chunk in chunks:
-            resp = hc.post(
-                url,
-                json={"chat_id": cid, "text": chunk, "disable_web_page_preview": True},
-            )
+        for chunk in payloads:
+            body_json: dict = {
+                "chat_id": cid,
+                "text": chunk,
+                "disable_web_page_preview": True,
+            }
+            if parse_mode:
+                body_json["parse_mode"] = parse_mode
+            resp = hc.post(url, json=body_json)
             if resp.status_code != 200:
                 return False, f"Telegram HTTP {resp.status_code}"
             try:
