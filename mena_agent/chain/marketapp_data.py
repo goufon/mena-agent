@@ -48,6 +48,7 @@ from pytoniq_core import Cell, HashMap
 SWAP_LAYOUTS = ("marketapp_v1", "marketapp_v2")
 SWAP_STATUSES = {0: "ACTIVE", 1: "DONE", 2: "CANCELLED"}
 BUNDLE_STATES = {0: "NOT_ACTIVATED", 1: "ACTIVE", 2: "CANCELLED", 3: "COMPLETE"}
+COLLECTION_OFFER_STATES = {0: "NOT_ACTIVATED", 1: "ACTIVE", 2: "CANCELLED", 3: "DONE"}
 
 
 class MarketappSwapSide(NamedTuple):
@@ -90,6 +91,29 @@ class MarketappBundleDetails(NamedTuple):
     royalty_address: str | None
     fee_percent: Fraction | None
     royalty_percent: Fraction | None
+
+
+class MarketappCollectionOfferDetails(NamedTuple):
+    state: int
+    state_name: str
+    complete: bool
+    created_at: int
+    finish_at: int
+    marketplace: str | None
+    buyer: str | None
+    collection: str | None
+    price_per_item_nano: int
+    total_budget_nano: int
+    filled_count: int
+    total_count: int | None
+    fee_wallet: str | None
+    fee_per_item_nano: int
+    fee_percent: Fraction | None
+    royalty_address: str | None
+    royalty_per_item_nano: int
+    royalty_percent: Fraction | None
+    merkle_root_hex: str | None = None
+    whitelist_url: str | None = None
 
 
 def _raw(address) -> str | None:
@@ -224,6 +248,83 @@ def bundle_details(data_boc: str | None) -> MarketappBundleDetails | None:
             royalty_address=royalty_address,
             fee_percent=_pct(fee_num, fee_den),
             royalty_percent=_pct(roy_num, roy_den),
+        )
+    except Exception:
+        return None
+
+
+def collection_offer_details(data_boc: str | None) -> MarketappCollectionOfferDetails | None:
+    """Parse Marketapp Collection/Whitelist Instant Sell Offer (`1A1uzNc+…`) c4 data BoC.
+
+    Verified bit-for-bit with zero remaining bits against 5 live mainnet contracts (2026-12-20):
+    - root: buyer:MsgAddress, marketplace:MsgAddress, merkle_root:uint256, ^state_cell, ^fees_cell, ^target_cell
+    - state_cell: state:uint3 (1=ACTIVE, 2=CANCELLED, 3=DONE), created_at:uint32, finish_at:uint32,
+                  price_per_item:Coins, accumulated_fee:Coins, accumulated_royalty:Coins
+    - fees_cell: fee_wallet:MsgAddress, fee_per_item:Coins, royalty_address:MsgAddress, royalty_per_item:Coins
+    - target_cell: collection:MsgAddress, optional ^whitelist_url_cell (0x01 + UTF-8 URL)
+    """
+    if not data_boc:
+        return None
+    try:
+        root = Cell.one_from_boc(data_boc)
+        s = root.begin_parse()
+        buyer = _raw(s.load_address())
+        marketplace = _raw(s.load_address())
+        merkle_root = s.load_uint(256)
+        if s.remaining_bits or len(root.refs) < 3:
+            return None
+
+        r0 = root.refs[0].begin_parse()
+        state = r0.load_uint(3)
+        created_at = r0.load_uint(32)
+        finish_at = r0.load_uint(32)
+        price_per_item = r0.load_coins()
+        accumulated_fee = r0.load_coins()
+        _accumulated_roy = r0.load_coins()
+        if r0.remaining_bits:
+            return None
+
+        r1 = root.refs[1].begin_parse()
+        fee_wallet = _raw(r1.load_address())
+        fee_per_item = r1.load_coins()
+        royalty_addr = _raw(r1.load_address())
+        royalty_per_item = r1.load_coins()
+        if r1.remaining_bits:
+            return None
+
+        r2_cell = root.refs[2]
+        r2 = r2_cell.begin_parse()
+        collection = _raw(r2.load_address())
+        whitelist_url: str | None = None
+        if r2_cell.refs:
+            raw_bytes = r2_cell.refs[0].bits.tobytes()
+            if raw_bytes[:1] == b"\x01":
+                whitelist_url = raw_bytes[1:].decode("utf-8", errors="ignore").strip() or None
+
+        filled = (accumulated_fee // fee_per_item) if fee_per_item > 0 else 0
+        fee_pct = _pct(fee_per_item, price_per_item) if price_per_item > 0 else None
+        roy_pct = _pct(royalty_per_item, price_per_item) if price_per_item > 0 else None
+        return MarketappCollectionOfferDetails(
+            state=state,
+            state_name=COLLECTION_OFFER_STATES.get(state, f"UNKNOWN_{state}"),
+            complete=(state != 1),
+            created_at=created_at,
+            finish_at=finish_at,
+            marketplace=marketplace,
+            buyer=buyer,
+            collection=collection,
+            price_per_item_nano=price_per_item,
+            total_budget_nano=0,
+            filled_count=int(filled),
+            total_count=None,
+            fee_wallet=fee_wallet,
+            fee_per_item_nano=fee_per_item,
+            fee_percent=fee_pct,
+            royalty_address=royalty_addr,
+            royalty_per_item_nano=royalty_per_item,
+            royalty_percent=roy_pct,
+            merkle_root_hex=f"{merkle_root:064x}" if merkle_root else None,
+            whitelist_url=whitelist_url,
         )
     except Exception:
         return None

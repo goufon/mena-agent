@@ -270,6 +270,16 @@
       "published_as": "Telegram Gifts fixed-price sale (op 0x474d0001 / 0x474d0002)",
       "source": "проверено без остатка бит на 22 живых контрактах Telegram Gifts в сети 2026-12-14 (напр. EQANq3NstYbMvqWNKhGNGat-2mtWQunGlqaejUZSEfWsXoQH и EQDc_B5HDKl6yFYpIDvNpLZy0hQocO66kZy5SrjZbfcfU6I9); комиссия 2% (200 bps) уходит на казну Telegram Gifts / Fragment EQBo86B200UaGP1B4FxxtMAgVF1GsnVwZOZYJd7QxJvwLHL0, созданную Fragment Gift Minter; подтверждено владельцем 2026-12-14",
       "confirmed": true
+    },
+    {
+      "code_hash": "1A1uzNc+JX4/tU6wJgPyiEWCQBM7rELqXvpfCc0QDmQ=",
+      "type": "collection_offer",
+      "family": "Marketapp",
+      "name": "CollectionOffer",
+      "version": "marketapp_v1",
+      "published_as": "Marketapp Collection/Whitelist Instant Sell Offer (op 0x47b1b5c9 / 0x839c4841)",
+      "source": "проверено без остатка бит на 5 живых контрактах Marketapp в сети 2026-12-20 (напр. EQCIFrgzywfLSbPavS5MIq8JclzRDSvvMtcRVF7PIfb0aylp и 0:eefd8f99…); комиссия 1% уходит на подтверждённый кошелёк комиссий Marketapp UQA3GHBImNjE4p9glCaGRib0OgfwFKKyWpG4cyyvbAFlsKX2; поддерживает Merkle-фильтр трейтов; подтверждено владельцем 2026-12-20",
+      "confirmed": true
     }
   ]
 }

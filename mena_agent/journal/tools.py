@@ -57,6 +57,13 @@ def _summary_close(d: dict) -> str:
             f"цель выхода {d.get('target_exit_gram') or '—'} GRAM; "
             f"свободно виртуально: {d.get('available_cash_gram')} GRAM"
         )
+    if d.get("settled_collection_bid"):
+        return (
+            f"Instant Sell бид #{d['id']} исполнен → переведён в открытую покупку (buy): "
+            f"вход {d['entry_gram']} GRAM (возвращено в кэш {d.get('released_gram') or '0'} GRAM), "
+            f"цель выхода {d.get('target_exit_gram') or '—'} GRAM; "
+            f"свободно виртуально: {d.get('available_cash_gram')} GRAM"
+        )
     lines = [
         f"Бумажная позиция #{d['id']} закрыта ({d['outcome']}): "
         f"вход {d['entry_gram']} GRAM, выход {d.get('exit_gram') or '—'} GRAM, "
@@ -84,12 +91,13 @@ def _summary_report(rep: dict) -> str:
             addr_disp = to_friendly(addr, bounceable=True) if addr else ""
         except AddressError:
             addr_disp = addr
+        addr_kind = "коллекция" if pos["action"] == "collection_bid" else "NFT"
         lines.append(
             f"  - [OPEN #{pos['id']}] {pos['action']} {pos['entry_gram']} GRAM"
             + (f" ({pos['collection']})" if pos.get("collection") else "")
             + (f" @ {pos['marketplace']}" if pos.get("marketplace") else "")
             + (f" цель {pos['target_exit_gram']} GRAM" if pos.get("target_exit_gram") else "")
-            + (f" · NFT {addr_disp}" if addr_disp else "")
+            + (f" · {addr_kind} {addr_disp}" if addr_disp else "")
         )
     if skipped := rep.get("recent_skipped"):
         lines.append("  Недавно пропущенные (не перепроверять, если цена/статус не менялись):")
@@ -197,13 +205,14 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
                 "Записать бумажное торговое решение (Shadow Mode, L1) в локальный SQLite-журнал БЕЗ отправки "
                 "транзакций в блокчейн. Используй после анализа рынка и проверки ton_check_offer, чтобы "
                 "эмулировать покупку (buy), ставку на аукционе с жёстким потолком max_bid (bid, entry_gram=max_bid), "
-                "оффер на покупку (make_offer), P2P-обмен (swap), выставление (list_for_sale), "
+                "оффер на покупку одного NFT (make_offer), коллекционный Instant Sell бид на коллекцию (collection_bid, "
+                "asset_address=адрес коллекции, entry_gram=цена бида не выше max_safe_bid), P2P-обмен (swap), выставление (list_for_sale), "
                 "проактивное предложение продажи/обмена целевому покупателю (sell_offer) или отказ (skip) с точной ценой в GRAM и тезисом."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | bid | make_offer | swap | list_for_sale | sell_offer | skip"},
+                    "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | bid | make_offer | collection_bid | swap | list_for_sale | sell_offer | skip"},
                     "entry_gram": {"type": "number", "description": "Сумма входа (для bid — жёсткий потолок max_bid) или оценки в GRAM (>= 0)."},
                     "thesis": {"type": "string", "description": "Короткое обоснование решения на основе данных TON-тулзов."},
                     "asset_address": {"type": ["string", "null"], "description": "Адрес NFT/подарка или null."},
@@ -225,11 +234,11 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
             name="paper_close_position",
             description=(
                 "Закрыть открытую бумажную позицию L1 по её ID (или перевести выигранный аукцион в открытую покупку buy), "
-                "зафиксировать реальный рыночный исход (sold / bid_won / outbid / offer_accepted / offer_rejected / expired / "
+                "зафиксировать реальный рыночный исход (sold / bid_won / filled / outbid / offer_accepted / offer_rejected / expired / "
                 "cancelled / mark_to_market) и точно посчитать бумажный PnL в GRAM кодом. "
-                "ВАЖНО для bid_won: если аукцион выигран дешевле max_bid и NFT ещё НЕ перепродан — передай "
-                "actual_entry_gram=<факт. цена выигрыша> и exit_gram=null (позиция станет open buy, а остаток max_bid вернётся в кэш; "
-                "НИКОГДА не передавай цену выигрыша в exit_gram!)."
+                "ВАЖНО для bid_won и filled: если аукцион выигран или collection_bid исполнен и NFT ещё НЕ перепродан — передай "
+                "actual_entry_gram=<факт. цена входа> и exit_gram=null (позиция станет open buy, а остаток кэша вернётся; "
+                "НИКОГДА не передавай цену входа в exit_gram!)."
             ),
             input_schema={
                 "type": "object",

@@ -728,7 +728,10 @@ def _check_contract(
             return out
 
         if cc.type == "collection_offer" and state.get("data_boc"):
-            co = getgems_swap_data.collection_offer_details(state["data_boc"])
+            if cc.version == "marketapp_v1":
+                co = marketapp_data.collection_offer_details(state["data_boc"])
+            else:
+                co = getgems_swap_data.collection_offer_details(state["data_boc"])
             if co is None:
                 found.append(_signal(
                     "contract_data_unreadable", "critical",
@@ -749,6 +752,8 @@ def _check_contract(
                 "collection_in_registry": coll_entry is not None,
                 "collection_registry_name": coll_entry.name if coll_entry else None,
             }
+            if getattr(co, "whitelist_url", None):
+                out["collection_offer"]["trait_filtered"] = True
             _check_market_fees(co.fee_percent, co.royalty_percent, co.fee_wallet, co.marketplace, registry, out, found, addr)
             if co.complete:
                 found.append(_signal(

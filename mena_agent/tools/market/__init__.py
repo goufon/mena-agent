@@ -22,12 +22,13 @@ from .analyze import (
     SCOPES,
     analyze_deals,
     analyze_holders,
+    analyze_instant_sell,
     analyze_listings,
     analyze_underpriced,
     decode_bundle_deals,
 )
 from .card import card
-from .fetch import collect_deals, collect_holders, collect_listings, enrich_deal_nfts
+from .fetch import collect_deals, collect_holders, collect_instant_sell, collect_listings, enrich_deal_nfts
 from .present import concise
 
 FORMATS = ("concise", "detailed")
@@ -78,6 +79,7 @@ def get_market_search(
     store: GiftStore | None = None,
     mena_listings: list[dict] | None = None,
     mena_api_url: str | None = None,
+    getgems_api=None,
     now: int | None = None,
 ) -> dict:
     """Scan active TON listings/auctions, live marketplace deals/swaps, unlisted active holders, or underpriced gifts."""
@@ -216,6 +218,17 @@ def get_market_search(
                 collection_address=coll_addr, marketplace=mp_norm, deal_kind=deal_kind,
                 min_price_nano=min_nano, max_price_nano=max_nano, limit=limit,
             )
+        elif scope == "instant_sell":
+            bundle = collect_instant_sell(
+                client, registry,
+                collection_address=coll_addr, marketplace=mp_norm,
+                store=store, getgems_api=getgems_api, now=now,
+            )
+            result = analyze_instant_sell(
+                bundle, registry,
+                collection_address=coll_addr, marketplace=mp_norm,
+                min_price_nano=min_nano, max_price_nano=max_nano, limit=limit,
+            )
         else:  # holders
             days = owner_active_days if owner_active_days is not None else 30
             bundle = collect_holders(
@@ -244,11 +257,13 @@ __all__ = [
     "SCOPES",
     "analyze_deals",
     "analyze_holders",
+    "analyze_instant_sell",
     "analyze_listings",
     "analyze_underpriced",
     "card",
     "collect_deals",
     "collect_holders",
+    "collect_instant_sell",
     "collect_listings",
     "concise",
     "get_market_search",

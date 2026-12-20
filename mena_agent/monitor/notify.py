@@ -33,6 +33,8 @@ PORTFOLIO_EVENT_KINDS = frozenset({
     "P2P_OWNER_CHANGED",
     "P2P_NFT_LISTED",
     "PORTFOLIO_FLOOR_DROP",
+    "COLLECTION_BID_KILL_SWITCH",
+    "COLLECTION_BID_FILLED",
 })
 
 
@@ -144,6 +146,28 @@ def _render_portfolio_card(ev) -> str:
         if caddr := d.get("collection_address"):
             ec = _esc(caddr)
             body.append(f'🔗 <a href="https://getgems.io/collection/{ec}">Getgems</a> · <a href="https://tonviewer.com/{ec}">Tonviewer</a>')
+            body.append(f"<code>{ec}</code>")
+    elif ev.kind == "COLLECTION_BID_KILL_SWITCH":
+        head = f"🚨 <b>Kill-Switch Instant Sell · {did} {coll}</b>"
+        settled = " · авто-отмена, кэш спасён" if d.get("auto_settled") else ""
+        body = [
+            f"📉 Фикс-флор упал до <b>{_short_price(d.get('floor_gram'))} GRAM</b> (порог {_short_price(d.get('kill_floor_gram'))}){_esc(settled)}",
+            f"🛡 Наш бид был: <b>{_short_price(d.get('bid_gram'))} GRAM</b>",
+        ]
+        if caddr := d.get("collection_address"):
+            ec = _esc(caddr)
+            body.append(f'🔗 <a href="https://getgems.io/collection/{ec}">Getgems</a>')
+            body.append(f"<code>{ec}</code>")
+    elif ev.kind == "COLLECTION_BID_FILLED":
+        head = f"⚡ <b>Исполнен Instant Sell бид · {did} {coll}</b>"
+        settled = " · переведён в покупку (buy)" if d.get("auto_settled") else ""
+        mp = _esc(d.get("marketplace") or "—")
+        body = [
+            f"✅ Наш бид <b>{_short_price(d.get('bid_gram'))} GRAM</b> (мейннет {mp}: {_short_price(d.get('matched_offer_gram'))} GRAM){_esc(settled)}",
+        ]
+        if caddr := d.get("collection_address"):
+            ec = _esc(caddr)
+            body.append(f'🔗 <a href="https://getgems.io/collection/{ec}">Getgems</a>')
             body.append(f"<code>{ec}</code>")
     else:
         head = f"ℹ️ <b>{_esc(ev.kind)} · {did} {coll}</b>"

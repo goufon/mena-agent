@@ -51,6 +51,7 @@ class MonitorConfig:
     portfolio_floor_drop_pct: float = 10.0
     market_floor_drop_pct: float = 18.0
     floor_alert_cooldown_s: float = 6 * 3600.0
+    collection_bid_kill_margin_pct: float = 8.0
 
 
 @dataclass
@@ -414,6 +415,161 @@ def _check_floor_drops(
     return events
 
 
+def _parse_iso_ts(val: str | None) -> int | None:
+    if not val:
+        return None
+    from datetime import datetime
+    try:
+        return int(datetime.fromisoformat(val.replace("Z", "+00:00")).timestamp())
+    except ValueError:
+        return None
+
+
+def _check_collection_bids(
+    client: ToncenterClient,
+    journal: PaperJournal,
+    store: GiftStore | None,
+    registry: Registry,
+    col_bids: list[dict],
+    cfg: MonitorConfig,
+    *,
+    ts: int,
+    errors: list[str],
+) -> tuple[list[MonitorEvent], int]:
+    """Monitor open paper `collection_bid` (Instant Sell) positions:
+    1. Kill-switch when live fixed-sale floor drops within `collection_bid_kill_margin_pct` of bid.
+    2. Detect real mainnet Instant Sell fills at `<= our_bid` created after our paper bid.
+    """
+    from mena_agent.chain import getgems_swap_data, marketapp_data
+    from mena_agent.tools.market.fetch import collect_instant_sell
+
+    if not col_bids:
+        return [], 0
+
+    events: list[MonitorEvent] = []
+    settled = 0
+    floors = store.fixed_collection_floors() if store is not None else {}
+    surviving: list[tuple[dict, int, int]] = []
+
+    for pos in col_bids:
+        did = pos["id"]
+        coll_addr = pos["asset_address"]
+        coll_eq = _friendly(coll_addr)
+        ce = registry.collection(coll_addr)
+        cname = pos.get("collection") or (ce.name if ce else coll_eq)
+        bid_nano = int(round(Fraction(str(pos["entry_gram"])) * _UNIT))
+        kill_nano = int(round(bid_nano * (100.0 + cfg.collection_bid_kill_margin_pct) / 100.0))
+
+        fl_info = floors.get(coll_addr)
+        fl_nano = int(fl_info["floor_nano"]) if fl_info and fl_info.get("floor_nano") else None
+        if fl_nano is not None and fl_nano <= kill_nano:
+            msg = (
+                f"Kill-Switch Instant Sell #{did} ({cname}): фикс-флор упал до {_gram(fl_nano)} GRAM "
+                f"(≤ порог {_gram(kill_nano)} при нашем биде {_gram(bid_nano)} GRAM) — авто-отмена!"
+            )
+            if cfg.auto_settle:
+                journal.close_position(
+                    did,
+                    outcome="cancelled",
+                    actual_fee_gram=Fraction(1, 10),  # ~0.1 GRAM simulated TON cancel gas
+                    notes=f"Монитор: kill-switch — фикс-флор {_gram(fl_nano)} <= порог {_gram(kill_nano)} GRAM",
+                    now_ts=ts,
+                )
+                settled += 1
+                msg += " [отменён, кэш возвращён]"
+            events.append(MonitorEvent(
+                "COLLECTION_BID_KILL_SWITCH", "critical", msg,
+                decision_id=did, collection=cname,
+                data={
+                    "collection_address": coll_eq,
+                    "bid_gram": _gram(bid_nano),
+                    "floor_gram": _gram(fl_nano),
+                    "kill_floor_gram": _gram(kill_nano),
+                    "auto_settled": cfg.auto_settle,
+                },
+            ))
+            continue
+
+        created_ts = _parse_iso_ts(pos.get("created_at")) or 0
+        surviving.append((pos, bid_nano, created_ts))
+
+    if not surviving:
+        return events, settled
+
+    # Check live mainnet CollectionOffer fills only when at least one paper collection_bid is active
+    bundle = collect_instant_sell(
+        client, registry, store=store, getgems_pages=1, marketapp_pages=1, now=ts,
+    )
+    errors.extend(bundle.get("errors") or [])
+
+    filled_offers: list[dict] = []
+    for caddr, st in (bundle.get("account_states") or {}).items():
+        if not st or not st.get("data_boc"):
+            continue
+        cc = registry.contract_codes.get(st.get("code_hash"))
+        if cc is None or cc.type != "collection_offer":
+            continue
+        co = (
+            marketapp_data.collection_offer_details(st["data_boc"])
+            if cc.version == "marketapp_v1"
+            else getgems_swap_data.collection_offer_details(st["data_boc"])
+        )
+        if co is None or not co.collection or int(co.filled_count or 0) <= 0:
+            continue
+        filled_offers.append({
+            "contract": caddr,
+            "collection": co.collection,
+            "price_nano": int(co.price_per_item_nano),
+            "created_at": int(co.created_at or 0),
+            "marketplace": "Marketapp" if cc.version == "marketapp_v1" else "Getgems",
+        })
+
+    for pos, bid_nano, created_ts in surviving:
+        did = pos["id"]
+        coll_addr = pos["asset_address"]
+        coll_eq = _friendly(coll_addr)
+        ce = registry.collection(coll_addr)
+        cname = pos.get("collection") or (ce.name if ce else coll_eq)
+        hit = next(
+            (
+                o for o in filled_offers
+                if o["collection"] == coll_addr
+                and o["created_at"] >= created_ts
+                and o["price_nano"] <= bid_nano
+            ),
+            None,
+        )
+        if hit is None:
+            continue
+        msg = (
+            f"Instant Sell бид #{did} ({cname}) сработал бы на мейннете: реальный оффер {hit['marketplace']} "
+            f"исполнился по {_gram(hit['price_nano'])} GRAM ≤ наш бид {_gram(bid_nano)} GRAM"
+        )
+        if cfg.auto_settle:
+            journal.close_position(
+                did,
+                outcome="filled",
+                actual_entry_gram=Fraction(bid_nano, _UNIT),
+                notes=f"Монитор: реальный Instant Sell на {hit['marketplace']} по {_gram(hit['price_nano'])} GRAM (контракт {_friendly(hit['contract'])})",
+                now_ts=ts,
+            )
+            settled += 1
+            msg += " [переведён в buy]"
+        events.append(MonitorEvent(
+            "COLLECTION_BID_FILLED", "action", msg,
+            decision_id=did, collection=cname,
+            data={
+                "collection_address": coll_eq,
+                "bid_gram": _gram(bid_nano),
+                "matched_offer_gram": _gram(hit["price_nano"]),
+                "matched_contract": _friendly(hit["contract"]),
+                "marketplace": hit["marketplace"],
+                "auto_settled": cfg.auto_settle,
+            },
+        ))
+    return events, settled
+
+
 def run_watch_cycle(
     *,
     client: ToncenterClient | None = None,
@@ -458,6 +614,13 @@ def run_watch_cycle(
         bids = [p for p in open_positions if p["action"] == "bid" and (p.get("contract_address") or p.get("asset_address"))]
         buys = [p for p in open_positions if p["action"] == "buy" and p.get("contract_address")]
         p2ps = [p for p in open_positions if p["action"] in ("make_offer", "swap", "sell_offer") and p.get("asset_address")]
+        col_bids = [p for p in open_positions if p["action"] == "collection_bid" and p.get("asset_address")]
+        if col_bids and s is None:
+            try:
+                s = GiftStore()
+                own_store = True
+            except Exception:
+                s = None
 
         # 1. Single batched /accountStates for ALL open bids + open fixed buys
         contracts_needed = [p.get("contract_address") or p.get("asset_address") for p in bids] + [
@@ -774,6 +937,13 @@ def run_watch_cycle(
             floor_evs = _check_floor_drops(s, reg, open_positions, state, cfg, ts=ts)
             if floor_evs:
                 events.extend(floor_evs)
+
+        # --- Check 6: Open Instant Sell (collection_bid) Kill-Switch & Live Fill Check ---
+        if col_bids:
+            cb_evs, cb_settled = _check_collection_bids(c, j, s, reg, col_bids, cfg, ts=ts, errors=errors)
+            if cb_evs:
+                events.extend(cb_evs)
+            summary["settled_count"] += cb_settled
 
         _save_state(state_path, state)
     finally:
