@@ -834,7 +834,7 @@ def analyze_instant_sell(
             "attributes": api_o.get("attributes") or [],
         })
 
-    # 2. Pure on-chain CollectionOffer contracts (Getgems v1 + Marketapp marketapp_v1)
+    # 2. Pure on-chain CollectionOffer contracts (Getgems v1/v2 + Marketapp marketapp_v1)
     for caddr, st in states.items():
         if caddr in seen_contracts or not st or not st.get("data_boc"):
             continue
@@ -845,12 +845,13 @@ def analyze_instant_sell(
             co = marketapp_data.collection_offer_details(st["data_boc"])
             mp_fallback = "Marketapp"
         else:
-            co = getgems_swap_data.collection_offer_details(st["data_boc"])
+            co = getgems_swap_data.collection_offer_details(st["data_boc"], cc.version or "v1")
             mp_fallback = "Getgems"
         if co is None or not co.collection or co.price_per_item_nano <= 0:
             continue
         mp = _confirmed_marketplace(registry, co.fee_wallet, co.marketplace) or mp_fallback
         active = (not co.complete) and (not co.finish_at or co.finish_at > ts)
+        attrs = list(getattr(co, "attributes", ()) or ())
         seen_contracts.add(caddr)
         raw_offers.append({
             "marketplace": mp,
@@ -864,8 +865,8 @@ def analyze_instant_sell(
             "finish_at": co.finish_at or None,
             "active": active,
             "is_offchain": False,
-            "trait_filtered": bool(getattr(co, "whitelist_url", None)),
-            "attributes": [],
+            "trait_filtered": bool(getattr(co, "whitelist_url", None) or attrs),
+            "attributes": attrs,
         })
 
     matched: list[dict] = []
@@ -925,20 +926,38 @@ def analyze_instant_sell(
             "kill_switch_floor_gram": _gram(kill_switch_nano),
             "outbid_viable": outbid_viable,
             "expires_at": iso_time(o["finish_at"]) if o.get("finish_at") else None,
+            "_max_safe_nano": max_safe_nano,
             "_sort_spread": spread_pct if spread_pct is not None else -999.0,
         })
 
-    matched.sort(
-        key=lambda x: (
-            not x["active"],
-            not x["outbid_viable"],
-            -x["_sort_spread"],
-            -(x.get("sales_per_day") or 0.0),
-            x["price_nano"],
+    # An offer is only outbid-viable if the TOP active bid on that collection stays <= max_safe_bid!
+    top_active_by_coll: dict[str, int] = {}
+    for x in matched:
+        if x["active"] and not x["trait_filtered"] and not x["is_offchain"]:
+            ca = x["collection_address"]
+            if ca not in top_active_by_coll or x["price_nano"] > top_active_by_coll[ca]:
+                top_active_by_coll[ca] = x["price_nano"]
+    for x in matched:
+        if x["outbid_viable"] and not x["trait_filtered"] and not x["is_offchain"]:
+            top_b = top_active_by_coll.get(x["collection_address"])
+            ms = x.get("_max_safe_nano")
+            if top_b is not None and ms is not None and (top_b + 50_000_000) > ms:
+                x["outbid_viable"] = False
+
+    if collection_address:
+        matched.sort(key=lambda x: (not x["active"], -x["price_nano"]))
+    else:
+        matched.sort(
+            key=lambda x: (
+                not x["active"],
+                not x["outbid_viable"],
+                -x["_sort_spread"],
+                -(x.get("sales_per_day") or 0.0),
+                x["price_nano"],
+            )
         )
-    )
     shown = matched[:limit]
-    items_out = [{k: v for k, v in it.items() if k not in ("price_nano", "_sort_spread")} for it in shown]
+    items_out = [{k: v for k, v in it.items() if k not in ("price_nano", "_sort_spread", "_max_safe_nano")} for it in shown]
 
     active_n = sum(1 for x in matched if x["active"])
     contract_addrs = [x["contract"] for x in items_out if x.get("contract")]
@@ -982,21 +1001,36 @@ def analyze_instant_sell(
 
     signals_out: list[dict] = []
     if not bundle.get("api_used"):
-        signals_out.append({
-            "kind": "onchain_filled_only",
-            "severity": "info",
-            "text": (
-                "без GETGEMS_API_KEY ончейн видны только коллекционные офферы с ≥1 исполнением "
-                "(пустые 0/N биды и оффчейн Trait Offers доступны после подключения бесплатного ключа Getgems Public API)"
-            ),
-        })
+        if collection_address:
+            signals_out.append({
+                "kind": "onchain_only_no_offchain",
+                "severity": "info",
+                "text": (
+                    "все ончейн-биды Getgems (v1/v2) и Marketapp, включая пустые 0/N, собраны бесплатно через Toncenter /messages; "
+                    "оффчейн-подарки Getgems вне блокчейна не видны"
+                ),
+            })
+        else:
+            signals_out.append({
+                "kind": "specify_collection_for_getgems_unfilled",
+                "severity": "info",
+                "text": (
+                    "в режиме всего рынка видны свежие 0/N биды Marketapp и исполненные пулы Getgems; "
+                    "передай конкретную collection, чтобы бесплатно подтянуть полный стакан 0/N бидов Getgems через /messages"
+                ),
+            })
 
+    src_name = (
+        "onchain_and_getgems_api"
+        if bundle.get("api_used")
+        else ("onchain_messages_and_fees" if bundle.get("unfilled_scanned") else "onchain_fee_stream")
+    )
     out: dict = {
         "scope": "instant_sell",
         "as_of": iso_time(ts),
         "complete": not errors,
         "errors": errors,
-        "source": "onchain_and_getgems_api" if bundle.get("api_used") else "onchain_fee_stream",
+        "source": src_name,
         "scan_summary": {
             "scanned_contracts": int(bundle.get("scanned_contracts") or 0),
             "offers_found": len(matched),

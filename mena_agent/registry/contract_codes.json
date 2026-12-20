@@ -262,6 +262,16 @@
       "confirmed": true
     },
     {
+      "code_hash": "BdJ0avGMnYqo3x3X99RwPoyQ0jzWkguGAGGUrgRkLLo=",
+      "type": "collection_offer",
+      "family": "Getgems (открытый код)",
+      "name": "CollectionOffer",
+      "version": "v2",
+      "published_as": "Getgems Collection Offer v2 (2026, signed trait/collection offer)",
+      "source": "проверено без остатка бит на 10+ живых контрактах Getgems в сети 2026-12-20/21 (активные 0/1 EQCiKs9G6_YJWxmoBmGv52oHR5-X1ptL8jsdZBURVWI8w7kT, 0/3 Snoop Doggs, отменённые и исполненные 1/1; комиссия 2% на EQC-56PXuMBvlVIDLDiApWp0twKtiyJPQr-xrBwzvXGQgPYM); подтверждено владельцем 2026-12-21",
+      "confirmed": true
+    },
+    {
       "code_hash": "8k0Y8Bj2bsonmo84WeXCgQ2xUkCsKnQpJf/2jWVCtJA=",
       "type": "fixprice_sale",
       "family": "Fragment (Telegram Gifts)",

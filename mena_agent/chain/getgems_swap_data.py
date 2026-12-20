@@ -32,10 +32,12 @@ Pure functions, no network. Any parse error returns None.
 
 from __future__ import annotations
 
+import base64
+import json
 from fractions import Fraction
 from typing import NamedTuple
 
-from pytoniq_core import Cell, HashMap
+from pytoniq_core import Cell, HashMap, begin_cell
 
 SWAP_STATES = {1: "ACTIVE", 2: "CANCELLED", 3: "DONE"}
 
@@ -81,6 +83,16 @@ class CollectionOfferDetails(NamedTuple):
     fee_percent: Fraction | None
     royalty_address: str | None
     royalty_percent: Fraction | None
+    attributes: tuple[dict, ...] = ()
+
+
+def collection_offer_body_hash(collection_name: str) -> str:
+    """Deterministic base64 cell hash of Getgems's `CollectionOffer` deploy comment
+    (`Offer for <collection_name> for any NFT on getgems.io`), usable with Toncenter v3
+    `/messages?body_hash=...` to discover active 0/N unfilled offers for free."""
+    comment = f"Offer for {collection_name} for any NFT on getgems.io"
+    cell = begin_cell().store_uint(0, 32).store_string(comment).end_cell()
+    return base64.b64encode(cell.hash).decode("ascii")
 
 
 def _raw(address) -> str | None:
@@ -148,10 +160,99 @@ def swap_details(data_boc: str | None) -> GetgemsSwapDetails | None:
         return None
 
 
-def collection_offer_details(data_boc: str | None) -> CollectionOfferDetails | None:
-    """Parse Getgems `CollectionOffer` (`ppHyVW0b…`) storage BoC."""
+def _parse_v2_attributes(cell: Cell | None) -> tuple[dict, ...]:
+    if cell is None:
+        return ()
+    try:
+        raw = cell.bits.tobytes().decode("utf-8", errors="ignore").strip()
+        if not raw or raw == "[]":
+            return ()
+        parsed = json.loads(raw)
+        if not isinstance(parsed, list):
+            return ()
+        out: list[dict] = []
+        for item in parsed:
+            if isinstance(item, dict) and item.get("trait") and item.get("values"):
+                vals = item["values"] if isinstance(item["values"], list) else [item["values"]]
+                out.append({"trait": str(item["trait"]), "values": [str(v) for v in vals]})
+        return tuple(out)
+    except Exception:
+        return ()
+
+
+def collection_offer_v2_details(data_boc: str | None) -> CollectionOfferDetails | None:
+    """Parse Getgems `CollectionOffer v2` (`BdJ0avGM…`, 2026) storage BoC.
+
+    Verified bit-for-bit on active 0/1, 0/3, cancelled 0/2, and filled 1/1 mainnet contracts:
+    - root: public_key:uint256, buyer:MsgAddress, complete:uint1, price_per_item:Coins,
+            total_count:uint20, filled_count:uint20, finish_at:uint32, tail:uint64 + 2 flags,
+            ^fees_cell, ^meta_cell
+    - fees_cell: marketplace, fee_wallet, royalty_address, mp_factor:uint16, mp_base:uint16,
+                 roy_factor:uint16, roy_base:uint16
+    - meta_cell: created_at:uint32, flags:uint16, collection:MsgAddress, optional ^attrs_json_cell
+    """
     if not data_boc:
         return None
+    try:
+        root = Cell.one_from_boc(data_boc)
+        if len(root.refs) < 2:
+            return None
+        s = root.begin_parse()
+        _pubkey = s.load_uint(256)
+        buyer = _raw(s.load_address())
+        complete = bool(s.load_uint(1))
+        price_per_item = s.load_coins()
+        total_count = s.load_uint(20)
+        filled_count = s.load_uint(20)
+        finish_at = s.load_uint(32)
+        if s.remaining_bits < 64:
+            return None
+
+        fees = root.refs[0].begin_parse()
+        marketplace = _raw(fees.load_address())
+        fee_wallet = _raw(fees.load_address())
+        royalty_addr = _raw(fees.load_address())
+        mp_factor, mp_base = fees.load_uint(16), fees.load_uint(16)
+        roy_factor, roy_base = fees.load_uint(16), fees.load_uint(16)
+        if fees.remaining_bits:
+            return None
+
+        meta_cell = root.refs[1]
+        meta = meta_cell.begin_parse()
+        created_at = meta.load_uint(32)
+        _flags = meta.load_uint(16)
+        collection = _raw(meta.load_address())
+        if meta.remaining_bits or not collection:
+            return None
+        attrs = _parse_v2_attributes(meta_cell.refs[0] if meta_cell.refs else None)
+
+        return CollectionOfferDetails(
+            complete=complete,
+            created_at=created_at,
+            finish_at=finish_at,
+            marketplace=marketplace,
+            buyer=buyer,
+            collection=collection,
+            price_per_item_nano=price_per_item,
+            total_budget_nano=price_per_item * total_count,
+            filled_count=filled_count,
+            total_count=total_count,
+            fee_wallet=fee_wallet,
+            fee_percent=_pct(mp_factor, mp_base),
+            royalty_address=royalty_addr,
+            royalty_percent=_pct(roy_factor, roy_base),
+            attributes=attrs,
+        )
+    except Exception:
+        return None
+
+
+def collection_offer_details(data_boc: str | None, version: str = "v1") -> CollectionOfferDetails | None:
+    """Parse Getgems `CollectionOffer` (`v1` `ppHyVW0b…` or `v2` `BdJ0avGM…`) storage BoC."""
+    if not data_boc:
+        return None
+    if version == "v2":
+        return collection_offer_v2_details(data_boc)
     try:
         s = Cell.one_from_boc(data_boc).begin_parse()
         complete = bool(s.load_uint(1))

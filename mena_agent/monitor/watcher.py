@@ -498,7 +498,7 @@ def _check_collection_bids(
 
     # Check live mainnet CollectionOffer fills only when at least one paper collection_bid is active
     bundle = collect_instant_sell(
-        client, registry, store=store, getgems_pages=1, marketapp_pages=1, now=ts,
+        client, registry, store=store, getgems_pages=1, marketapp_pages=1, include_unfilled=False, now=ts,
     )
     errors.extend(bundle.get("errors") or [])
 
@@ -512,7 +512,7 @@ def _check_collection_bids(
         co = (
             marketapp_data.collection_offer_details(st["data_boc"])
             if cc.version == "marketapp_v1"
-            else getgems_swap_data.collection_offer_details(st["data_boc"])
+            else getgems_swap_data.collection_offer_details(st["data_boc"], cc.version or "v1")
         )
         if co is None or not co.collection or int(co.filled_count or 0) <= 0:
             continue
