@@ -77,7 +77,11 @@ def number_tags(number: int | None) -> list[str]:
         desc = all(digits[i] - digits[i + 1] == 1 for i in range(len(digits) - 1))
         if asc or desc:
             tags.append("sequential")
-    if (number >= 1000 and number % 1000 == 0) or number in (100, 200, 500):
+    if (
+        number in (100, 200, 500)
+        or (1000 <= number < 10_000 and number % 1000 == 0)
+        or (number >= 10_000 and number % 10_000 == 0)
+    ):
         tags.append("round_number")
     if number in ICONIC_NUMBERS:
         tags.append("iconic_number")
@@ -104,8 +108,13 @@ def valuation_patterns(number: int | None, model: str | None, backdrop: str | No
     if tier is not None:
         tags.append(tier)
     for t in number_tags(number):
-        if t != "low_number":
-            tags.append(t)
+        if t == "low_number":
+            continue
+        # 5-6 digit random palindromes (e.g. #27972) occur hundreds of times and trade near floor;
+        # keep short palindromes (#101..#9999) and all repdigits (#11111, #77777) for pricing.
+        if t == "palindrome" and number is not None and number > 9999:
+            continue
+        tags.append(t)
     if is_monochrome(model, backdrop):
         tags.append("monochrome")
     return tags
