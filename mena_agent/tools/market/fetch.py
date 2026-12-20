@@ -51,7 +51,9 @@ FACTORY_MARKETAPP_DEPLOYER = "0:53191a57801de242aef8a4735c9cacc553f4b88f85869ee6
 # Confirmed fee wallets receiving CollectionOffer Instant Sell fees on-chain
 FEE_GETGEMS_COLLECTION_OFFERS = "0:bee7a3d7b8c06f9552032c3880a56a74b702ad8b224f42bfb1ac1c33bd719080"
 FEE_MARKETAPP_COLLECTION_OFFERS = "0:3718704898d8c4e29f609426864626f43a07f014a2b25a91b8732caf6c0165b0"
+OPCODE_MARKETAPP_COLLECTION_OFFER_DEPLOY = "0x47b1b5c9"
 INSTANT_SELL_TX_PAGE = 100
+INSTANT_SELL_MSG_LIMIT = 50
 
 
 def _normalize_nft_item(item: dict, metadata: dict) -> dict | None:
@@ -401,25 +403,72 @@ def collect_instant_sell(
     getgems_api=None,
     getgems_pages: int = 2,
     marketapp_pages: int = 1,
+    include_unfilled: bool = True,
     now: int | None = None,
 ) -> dict:
     """Collect active & recent on-chain Instant Sell (`CollectionOffer`) contracts across Getgems
-    and Marketapp, plus optional read-only Getgems Public API orderbook & off-chain floor when
-    `GETGEMS_API_KEY` is configured.
+    (`v1` & `v2`) and Marketapp (`marketapp_v1`) — including free 0/N unfilled bids via Toncenter v3
+    `/messages` (`body_hash` for Getgems per-collection deploy comment + `opcode=0x47b1b5c9` for Marketapp).
     """
+    from mena_agent.chain import getgems_swap_data
     from mena_agent.chain.getgems_api import GetgemsReadClient
 
     errors: list[str] = []
     ts = now or int(time.time())
 
+    senders: list[str] = []
+    seen: set[str] = set()
+    unfilled_scanned = False
+
+    # 1. Free 0/N unfilled on-chain discovery via Toncenter v3 /messages (zero paid APIs!)
+    if include_unfilled:
+        if collection_address and marketplace in (None, "getgems"):
+            ce = registry.collection(collection_address)
+            if ce and ce.name:
+                bh = getgems_swap_data.collection_offer_body_hash(ce.name)
+                try:
+                    ans = client.get(
+                        "/messages",
+                        [
+                            ("body_hash", bh),
+                            ("direction", "in"),
+                            ("limit", INSTANT_SELL_MSG_LIMIT),
+                        ],
+                    )
+                    unfilled_scanned = True
+                    for m in ans.get("messages") or []:
+                        dst = tc.raw(m.get("destination"))
+                        if dst and dst not in seen:
+                            seen.add(dst)
+                            senders.append(dst)
+                except ToncenterError as exc:
+                    errors.append(f"messages (getgems_unfilled): {exc}")
+        if marketplace in (None, "marketapp"):
+            try:
+                ans = client.get(
+                    "/messages",
+                    [
+                        ("opcode", OPCODE_MARKETAPP_COLLECTION_OFFER_DEPLOY),
+                        ("direction", "in"),
+                        ("limit", INSTANT_SELL_MSG_LIMIT),
+                    ],
+                )
+                unfilled_scanned = True
+                for m in ans.get("messages") or []:
+                    dst = tc.raw(m.get("destination"))
+                    if dst and dst not in seen:
+                        seen.add(dst)
+                        senders.append(dst)
+            except ToncenterError as exc:
+                errors.append(f"messages (marketapp_unfilled): {exc}")
+
+    # 2. Fee-wallet inflow stream (catches long-lived partially filled offers & whole-market gift offers)
     fee_sources: list[tuple[str, str, int]] = []
     if marketplace in (None, "getgems"):
         fee_sources.append(("getgems_offers", FEE_GETGEMS_COLLECTION_OFFERS, max(1, getgems_pages)))
     if marketplace in (None, "marketapp"):
         fee_sources.append(("marketapp_offers", FEE_MARKETAPP_COLLECTION_OFFERS, max(1, marketapp_pages)))
 
-    senders: list[str] = []
-    seen: set[str] = set()
     for label, faddr, pages in fee_sources:
         for p in range(pages):
             try:
@@ -457,7 +506,7 @@ def collect_instant_sell(
             if rk:
                 account_states[rk] = v
 
-    # Optional read-only Getgems Public API enrichment (full 0/N orderbook + Trait Offers + off-chain floor)
+    # Optional read-only Getgems Public API enrichment (only if user explicitly sets paid GETGEMS_API_KEY)
     api_offers: list[dict] = []
     offchain_floor: dict | None = None
     api_used = False
@@ -497,6 +546,7 @@ def collect_instant_sell(
         "fetched_at": ts,
         "collection_address": collection_address,
         "scanned_contracts": len(senders),
+        "unfilled_scanned": unfilled_scanned,
         "account_states": account_states,
         "api_used": api_used,
         "api_offers": api_offers,

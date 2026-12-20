@@ -347,3 +347,123 @@ def test_paper_collection_bid_kill_switch_and_live_fill(reg, tmp_path):
             assert "МОЙ ПОРТФЕЛЬ" in msgs[0] and "Kill-Switch Instant Sell" in msgs[0] and "Исполнен Instant Sell бид" in msgs[0]
     finally:
         store.close()
+
+
+def _make_getgems_co_v2_boc(
+    *,
+    collection: str,
+    price_nano: int = 6_270_000_000,
+    total_count: int = 1,
+    filled_count: int = 0,
+    complete: bool = False,
+    created_at: int = NOW - 600,
+    finish_at: int = NOW + 14 * 86_400,
+    attrs_json: str = "[]",
+) -> str:
+    fees = (
+        begin_cell()
+        .store_address(Address(GG_MP))
+        .store_address(Address(FEE_GG))
+        .store_address(Address(OTHER))
+        .store_uint(2, 16)
+        .store_uint(100, 16)
+        .store_uint(0, 16)
+        .store_uint(100, 16)
+        .end_cell()
+    )
+    meta_b = begin_cell().store_uint(created_at, 32).store_uint(0, 16).store_address(Address(collection))
+    if attrs_json is not None:
+        meta_b = meta_b.store_ref(begin_cell().store_bytes(attrs_json.encode("utf-8")).end_cell())
+    meta = meta_b.end_cell()
+    root = (
+        begin_cell()
+        .store_uint(0x89B3BC41, 256)
+        .store_address(Address(BUYER))
+        .store_uint(1 if complete else 0, 1)
+        .store_coins(price_nano)
+        .store_uint(total_count, 20)
+        .store_uint(filled_count, 20)
+        .store_uint(finish_at, 32)
+        .store_uint(1, 64)
+        .store_uint(0, 2)
+        .store_ref(fees)
+        .store_ref(meta)
+        .end_cell()
+    )
+    return base64.b64encode(root.to_boc()).decode()
+
+
+def test_getgems_collection_offer_v2_decoder_body_hash_and_free_unfilled_discovery(reg, monkeypatch, tmp_path):
+    from mena_agent.tools.market import collect_instant_sell
+
+    monkeypatch.delenv("GETGEMS_API_KEY", raising=False)
+    v2_code = reg.contract_codes.get("BdJ0avGMnYqo3x3X99RwPoyQ0jzWkguGAGGUrgRkLLo=")
+    assert v2_code is not None and v2_code.type == "collection_offer" and v2_code.version == "v2" and v2_code.confirmed
+
+    # Exact deterministic Getgems deploy body hashes verified against live Toncenter /messages
+    assert getgems_swap_data.collection_offer_body_hash("Timeless Books") == "wAhmOrnxisw4/InMNUxY8LjH6p6lQQWOXR5ItOraB7s="
+    assert getgems_swap_data.collection_offer_body_hash("Xmas Stockings") == "M29PcVJDvjxJhUfl+aYJDkRO5iTl25tu36L+XACnMQw="
+
+    gift_coll = next(c for c in reg.collections.values() if c.gift and c.name == "Xmas Stockings")
+    boc_v2_plain = _make_getgems_co_v2_boc(collection=gift_coll.address, price_nano=6_270_000_000, total_count=3, filled_count=0)
+    co = getgems_swap_data.collection_offer_details(boc_v2_plain, "v2")
+    assert co is not None and co.complete is False and co.price_per_item_nano == 6_270_000_000
+    assert co.total_count == 3 and co.filled_count == 0 and co.fee_percent == 2 and co.attributes == ()
+
+    boc_v2_trait = _make_getgems_co_v2_boc(
+        collection=gift_coll.address, price_nano=12 * 10**9, total_count=1, filled_count=1, complete=True,
+        attrs_json='[{"trait":"Backdrop","values":["Black"]}]',
+    )
+    co_tr = getgems_swap_data.collection_offer_details(boc_v2_trait, "v2")
+    assert co_tr is not None and co_tr.complete is True and co_tr.filled_count == 1
+    assert co_tr.attributes == ({"trait": "Backdrop", "values": ["Black"]},)
+
+    # Free 0/N discovery via Toncenter /messages (body_hash for Getgems + opcode 0x47b1b5c9 for Marketapp)
+    c_gg_v2 = "0:" + "7" * 64
+    c_ma_0n = "0:" + "8" * 64
+    ma_code = "1A1uzNc+JX4/tU6wJgPyiEWCQBM7rELqXvpfCc0QDmQ="
+    boc_ma = _make_marketapp_co_boc(collection=gift_coll.address, price_nano=6_000_000_000, filled_count=0, state=1)
+
+    class _FakeMessagesTC:
+        def get(self, path: str, params=None):
+            p = dict(params or [])
+            if path == "/messages":
+                if p.get("body_hash") == "M29PcVJDvjxJhUfl+aYJDkRO5iTl25tu36L+XACnMQw=":
+                    return {"messages": [{"destination": c_gg_v2.upper()}]}
+                if p.get("opcode") == "0x47b1b5c9":
+                    return {"messages": [{"destination": c_ma_0n.upper()}]}
+                return {"messages": []}
+            if path == "/transactions":
+                return {"transactions": []}
+            if path == "/accountStates":
+                return {
+                    "accounts": [
+                        {"address": c_gg_v2.upper(), "code_hash": "BdJ0avGMnYqo3x3X99RwPoyQ0jzWkguGAGGUrgRkLLo=", "data_boc": boc_v2_plain},
+                        {"address": c_ma_0n.upper(), "code_hash": ma_code, "data_boc": boc_ma},
+                    ]
+                }
+            return {}
+
+    store = GiftStore(tmp_path / "gifts.sqlite")
+    try:
+        cid = store._collection_id(gift_coll.address)
+        ts = float(NOW)
+        with store._db:
+            store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 10 WHERE id = ?", (ts, ts, cid))
+            store._db.execute("INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 10, 10, ?)", (cid, ts, ts, 8 * 10**9))
+            gb = bytes.fromhex(f"{0x8888:064x}")
+            store._db.execute("INSERT INTO gift(address, collection, number) VALUES (?, ?, ?)", (gb, cid, 101))
+            store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, 'priced', ?, NULL)", (gb, cid, f"0:{0x9999:064x}", 8 * 10**9, ts))
+        store.save_collection_liquidity(gift_coll.address, {"sales_per_day": 30.0, "transfers_per_day": 200.0, "confirmed_sales": 10, "liquidity_tier": "high", "recent_sale_median_nano": 8 * 10**9}, now=lambda: ts)
+
+        bundle = collect_instant_sell(_FakeMessagesTC(), reg, collection_address=gift_coll.address, store=store, now=NOW)
+        assert bundle["unfilled_scanned"] is True and bundle["api_used"] is False
+        res = analyze_instant_sell(bundle, reg, collection_address=gift_coll.address, limit=10)
+        assert res["complete"] is True and res["source"] == "onchain_messages_and_fees"
+        assert len(res["items"]) == 2
+        assert all(it["active"] is True and it["filled_count"] == 0 for it in res["items"])
+        assert res["collection_summary"]["top_active_bid_gram"] == "6.27"
+        assert res["collection_summary"]["max_safe_bid_gram"] == "6.8"
+        assert res["collection_summary"]["recommended_bid_gram"] == "6.32"
+    finally:
+        store.close()
