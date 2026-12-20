@@ -298,18 +298,21 @@ TOOLS = {
     MARKET: Tool(
         MARKET,
         _function(MARKET, (
-            "Сканер рынка NFT и держателей в блокчейне TON (Getgems, Marketapp, Fragment, Mena). Четыре режима (scope): "
+            "Сканер рынка NFT и держателей в блокчейне TON (Getgems, Marketapp, Fragment, Mena). Пять режимов (scope): "
             "underpriced (быстрый локальный скан недооценённых подарков Telegram по ВСЕМ 122 индексированным коллекциям "
             "или по одной коллекции с автообновлением устаревшего индекса — ищет лоты ниже 2-го конкурента среди всех "
             "прайсовых листингов; поддерживается deal_kind: sale — фикс. продажи, auction — аукционы для расчёта max_bid, "
             "all — оба; кандидатов обязательно перепроверять вживую через ton_check_offer), "
+            "instant_sell (сканер коллекционных офферов Instant Sell на Getgems и Marketapp: реальные биды, спред к чистому "
+            "фикс-флору, безопасный потолок бида max_safe_bid и порог авто-отмены; при заданном GETGEMS_API_KEY также читает "
+            "полный стакан 0/N, Trait Offers и оффчейн-флор Getgems), "
             "listings (активные продажи и аукционы КОНКРЕТНОЙ коллекции — обязательно передай collection: название из "
             "реестра или адрес), deals (живая лента свежих активных продаж, аукционов и P2P-обменов по всему рынку "
             "без указания коллекции), holders (активные кошельки-держатели невыставленных NFT конкретной коллекции с "
             "живым балансом GRAM и датой активности — подходит и для офферов/обменов по невыставленным подаркам, "
             "и для поиска платёжеспособных покупателей через min_balance_gram). Для поиска подарков по признакам используй ton_gift_search. Только чтение."),
-            {"scope": {"type": ["string", "null"], "enum": [*SCOPES, None], "description": "underpriced | listings | deals | holders."},
-             "collection": {**_NULLABLE, "description": "Название коллекции из реестра или её адрес (обязательно для listings и holders; опционально для underpriced/deals) или null."},
+            {"scope": {"type": ["string", "null"], "enum": [*SCOPES, None], "description": "underpriced | instant_sell | listings | deals | holders."},
+             "collection": {**_NULLABLE, "description": "Название коллекции из реестра или её адрес (обязательно для listings и holders; опционально для underpriced/deals/instant_sell) или null."},
              "marketplace": {"type": ["string", "null"], "enum": [*MARKETPLACES, None], "description": "Фильтр площадки или null."},
              "deal_kind": {"type": ["string", "null"], "enum": [*DEAL_KINDS, None], "description": "all | sale | auction | swap."},
              "driver": {"type": ["string", "null"], "enum": [*DRIVERS, None], "description": "Для underpriced: auto (model+backdrop+pattern+collection) | model | backdrop | symbol | pattern | collection | all, или null."},

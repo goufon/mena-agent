@@ -48,6 +48,11 @@ FACTORY_MARKETAPP_SWAPS = "0:ee007f6b7bf272a50821e2558373fb1c0c64eaa62951e008eac
 FACTORY_GETGEMS_DEPLOYER = "0:39d63083e48f46452ff8a04cd0d3733a90c8be299aa5951b62741759b2c17e0e"
 FACTORY_MARKETAPP_DEPLOYER = "0:53191a57801de242aef8a4735c9cacc553f4b88f85869ee6ce89860b53924538"
 
+# Confirmed fee wallets receiving CollectionOffer Instant Sell fees on-chain
+FEE_GETGEMS_COLLECTION_OFFERS = "0:bee7a3d7b8c06f9552032c3880a56a74b702ad8b224f42bfb1ac1c33bd719080"
+FEE_MARKETAPP_COLLECTION_OFFERS = "0:3718704898d8c4e29f609426864626f43a07f014a2b25a91b8732caf6c0165b0"
+INSTANT_SELL_TX_PAGE = 100
+
 
 def _normalize_nft_item(item: dict, metadata: dict) -> dict | None:
     addr = tc.raw(item.get("address"))
@@ -382,5 +387,121 @@ def collect_holders(
         "wallet_states": wallet_states,
         "owner_activity": activity,
         "gift_traits": gift_traits,
+        "errors": errors,
+    }
+
+
+def collect_instant_sell(
+    client: ToncenterClient,
+    registry: Registry,
+    *,
+    collection_address: str | None = None,
+    marketplace: str | None = None,
+    store: GiftStore | None = None,
+    getgems_api=None,
+    getgems_pages: int = 2,
+    marketapp_pages: int = 1,
+    now: int | None = None,
+) -> dict:
+    """Collect active & recent on-chain Instant Sell (`CollectionOffer`) contracts across Getgems
+    and Marketapp, plus optional read-only Getgems Public API orderbook & off-chain floor when
+    `GETGEMS_API_KEY` is configured.
+    """
+    from mena_agent.chain.getgems_api import GetgemsReadClient
+
+    errors: list[str] = []
+    ts = now or int(time.time())
+
+    fee_sources: list[tuple[str, str, int]] = []
+    if marketplace in (None, "getgems"):
+        fee_sources.append(("getgems_offers", FEE_GETGEMS_COLLECTION_OFFERS, max(1, getgems_pages)))
+    if marketplace in (None, "marketapp"):
+        fee_sources.append(("marketapp_offers", FEE_MARKETAPP_COLLECTION_OFFERS, max(1, marketapp_pages)))
+
+    senders: list[str] = []
+    seen: set[str] = set()
+    for label, faddr, pages in fee_sources:
+        for p in range(pages):
+            try:
+                ans = client.get(
+                    "/transactions",
+                    [
+                        ("account", raw_upper(faddr)),
+                        ("sort", "desc"),
+                        ("limit", INSTANT_SELL_TX_PAGE),
+                        ("offset", p * INSTANT_SELL_TX_PAGE),
+                    ],
+                )
+            except ToncenterError as exc:
+                errors.append(f"transactions ({label}): {exc}")
+                break
+            txs = ans.get("transactions") or []
+            for tx in txs:
+                src = tc.raw((tx.get("in_msg") or {}).get("source"))
+                if src and src not in seen:
+                    seen.add(src)
+                    senders.append(src)
+            if len(txs) < INSTANT_SELL_TX_PAGE:
+                break
+
+    account_states: dict[str, dict] = {}
+    if senders:
+        b: dict = {"errors": []}
+        states_upper, _ = batched(
+            client, "/accountStates", "accounts", [raw_upper(a) for a in senders], b,
+            extra=[("include_boc", "true")],
+        )
+        errors += [f"accountStates: {e}" for e in b["errors"]]
+        for k, v in states_upper.items():
+            rk = tc.raw(k)
+            if rk:
+                account_states[rk] = v
+
+    # Optional read-only Getgems Public API enrichment (full 0/N orderbook + Trait Offers + off-chain floor)
+    api_offers: list[dict] = []
+    offchain_floor: dict | None = None
+    api_used = False
+    if collection_address and marketplace in (None, "getgems"):
+        gg = getgems_api if getgems_api is not None else GetgemsReadClient()
+        if getattr(gg, "configured", False):
+            api_used = True
+            api_offers, err1 = gg.collection_offers(collection_address, limit=50)
+            if err1:
+                errors.append(err1)
+            offchain_floor, err2 = gg.offchain_floor(collection_address, limit=50)
+            if err2:
+                errors.append(err2)
+
+    # Local fixed-sale floors & liquidity from GiftStore (zero network)
+    fixed_floors: dict[str, dict] = {}
+    liq_by_addr: dict[str, dict] = {}
+    own_store = store is None
+    active_store = store
+    if active_store is None:
+        try:
+            active_store = GiftStore()
+        except Exception:
+            active_store = None
+    try:
+        if active_store is not None:
+            fixed_floors = active_store.fixed_collection_floors()
+            liq_cid = active_store.collection_liquidity_map()
+            cid_addr = dict(active_store._db.execute("SELECT id, address FROM collection").fetchall())
+            liq_by_addr = {cid_addr[cid]: lq for cid, lq in liq_cid.items() if cid in cid_addr}
+    finally:
+        if own_store and active_store is not None:
+            active_store.close()
+
+    return {
+        "scope": "instant_sell",
+        "fetched_at": ts,
+        "collection_address": collection_address,
+        "scanned_contracts": len(senders),
+        "account_states": account_states,
+        "api_used": api_used,
+        "api_offers": api_offers,
+        "offchain_floor": offchain_floor,
+        "fixed_floors": fixed_floors,
+        "liquidity_by_collection": liq_by_addr,
         "errors": errors,
     }

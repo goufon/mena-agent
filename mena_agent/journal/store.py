@@ -20,9 +20,9 @@ DEFAULT_PATH = Path(__file__).resolve().parents[2] / ".cache" / "paper_journal.s
 DEFAULT_BANKROLL_GRAM = 500
 _UNIT = 10**GRAM_DECIMALS
 
-ACTIONS = ("buy", "bid", "make_offer", "swap", "list_for_sale", "sell_offer", "skip")
-CAPITAL_RESERVE_ACTIONS = frozenset({"buy", "bid", "make_offer"})
-OUTCOMES = ("sold", "bid_won", "outbid", "offer_accepted", "offer_rejected", "expired", "cancelled", "mark_to_market")
+ACTIONS = ("buy", "bid", "make_offer", "collection_bid", "swap", "list_for_sale", "sell_offer", "skip")
+CAPITAL_RESERVE_ACTIONS = frozenset({"buy", "bid", "make_offer", "collection_bid"})
+OUTCOMES = ("sold", "bid_won", "filled", "outbid", "offer_accepted", "offer_rejected", "expired", "cancelled", "mark_to_market")
 LESSON_CATEGORIES = ("pricing", "liquidity", "pattern", "risk", "execution", "marketplace")
 CONFIDENCES = ("hypothesis", "validated", "retired")
 
@@ -174,9 +174,12 @@ class PaperJournal:
     def _cash_state(self) -> tuple[int, int, int]:
         """Return (starting_nano, reserved_open_nano, realized_pnl_nano)."""
         starting = self.starting_bankroll_nano()
+        res_actions = tuple(sorted(CAPITAL_RESERVE_ACTIONS))
+        placeholders = ", ".join("?" for _ in res_actions)
         reserved_row = self._db.execute(
             "SELECT COALESCE(SUM(entry_nano + est_fee_nano), 0) AS s FROM decisions "
-            "WHERE status = 'open' AND action IN ('buy', 'bid', 'make_offer')"
+            f"WHERE status = 'open' AND action IN ({placeholders})",
+            res_actions,
         ).fetchone()
         pnl_row = self._db.execute(
             "SELECT COALESCE(SUM(pnl_nano), 0) AS s FROM decisions WHERE status = 'closed' AND pnl_nano IS NOT NULL"
@@ -319,6 +322,37 @@ class PaperJournal:
             out = _row_to_decision(updated)
             out["settled_auction"] = True
             out["released_gram"] = _gram(max(0, int(row["entry_nano"]) - actual_entry_nano))
+            out["available_cash_gram"] = _gram(self.available_cash_nano())
+            return out
+
+        # Filling a collection_bid (Instant Sell pool) without a resale yet converts it into an
+        # open held `buy` at actual fill price (defaults to bid price) and releases any surplus cash.
+        if outcome == "filled" and exit_gram is None:
+            if row["action"] != "collection_bid":
+                raise ValueError("исход 'filled' без exit_gram допустим только для открытого action='collection_bid'")
+            fill_nano = actual_entry_nano if actual_entry_nano is not None else int(row["entry_nano"])
+            if fill_nano > int(row["entry_nano"]):
+                raise ValueError(
+                    f"actual_entry_gram ({_gram(fill_nano)}) выше цены collection_bid ({_gram(row['entry_nano'])})"
+                )
+            new_fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
+            note_clean = (notes or "").strip()
+            updated_thesis = row["thesis"]
+            if note_clean:
+                updated_thesis = f"{updated_thesis} | Instant Sell исполнен по {_gram(fill_nano)} GRAM ({ts[:10]}): {note_clean}"
+            else:
+                updated_thesis = f"{updated_thesis} | Instant Sell исполнен по {_gram(fill_nano)} GRAM ({ts[:10]})"
+            with self._db:
+                self._db.execute(
+                    """UPDATE decisions
+                       SET action = 'buy', entry_nano = ?, est_fee_nano = ?, thesis = ?
+                       WHERE id = ?""",
+                    (fill_nano, new_fee_nano, updated_thesis, decision_id),
+                )
+                updated = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+            out = _row_to_decision(updated)
+            out["settled_collection_bid"] = True
+            out["released_gram"] = _gram(max(0, int(row["entry_nano"]) - fill_nano))
             out["available_cash_gram"] = _gram(self.available_cash_nano())
             return out
 

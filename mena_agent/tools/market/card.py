@@ -14,6 +14,7 @@ SCOPE_RU = {
     "deals": "Свежие активные сделки",
     "holders": "Активные держатели (не на продаже)",
     "underpriced": "Недооценённые подарки Telegram (локальный индекс)",
+    "instant_sell": "Instant Sell / коллекционные офферы",
 }
 KIND_RU = {"sale": "продажа", "auction": "аукцион", "swap": "обмен"}
 
@@ -64,6 +65,26 @@ def card(result: dict, labels: Labels) -> list[str]:
                 f"прайсовых листингов {ss['scanned_listings']}, "
                 f"кандидатов найдено {ss['candidates_total']}{fi_txt}{age_txt}{ar_txt}"
             )
+        elif scope == "instant_sell":
+            api_txt = " + Getgems Public API" if ss.get("getgems_api_used") else " (чистый ончейн)"
+            lines.append(
+                f"  Instant Sell скан{api_txt}: проверено контрактов {ss['scanned_contracts']}, "
+                f"найдено офферов {ss['offers_found']} (активных {ss['active_offers']})"
+            )
+            if cs := result.get("collection_summary"):
+                c_parts = []
+                if cs.get("fixed_floor_gram"):
+                    c_parts.append(f"фикс-флор {cs['fixed_floor_gram']} GRAM")
+                if cs.get("offchain_floor_gram"):
+                    c_parts.append(f"оффчейн-флор Getgems {cs['offchain_floor_gram']} GRAM")
+                if cs.get("top_active_bid_gram"):
+                    c_parts.append(f"лучший бид {cs['top_active_bid_gram']} GRAM")
+                if cs.get("max_safe_bid_gram"):
+                    c_parts.append(f"потолок безоп. бида {cs['max_safe_bid_gram']} GRAM")
+                if cs.get("recommended_bid_gram"):
+                    c_parts.append(f"реком. бид {cs['recommended_bid_gram']} GRAM")
+                if c_parts:
+                    lines.append("  Ориентиры коллекции: " + "; ".join(c_parts))
         else:
             srv = ss.get("skipped_service_wallets") or 0
             srv_txt = f", сервисных кошельков {srv}" if srv else ""
@@ -113,6 +134,33 @@ def card(result: dict, labels: Labels) -> list[str]:
                 hrs = it.get("auction_ends_in_hours")
                 h_txt = f" (~{hrs}ч)" if hrs is not None else ""
                 parts.append(f"до {it['auction_end_time'][:16]}{h_txt}")
+            lines.append("  - " + "; ".join(parts))
+    elif scope == "instant_sell":
+        for o in items:
+            cname = o.get("collection_name") or labels.tag(o["collection_address"])
+            st_txt = "АКТИВЕН" if o.get("active") else "завершён"
+            mp = o.get("marketplace") or "—"
+            fills = f"{o.get('filled_count', 0)}/{o['total_count']}" if o.get("total_count") else f"{o.get('filled_count', 0)}"
+            parts = [f"[{st_txt} · {mp}] {cname}: бид {o['price_gram']} GRAM (исполнено {fills})"]
+            if o.get("fixed_floor_gram"):
+                sp = o.get("spread_vs_floor_pct")
+                sp_txt = f" ({sp:+.1f}%)" if sp is not None else ""
+                parts.append(f"фикс-флор {o['fixed_floor_gram']} GRAM{sp_txt}")
+            if o.get("max_safe_bid_gram"):
+                parts.append(f"безоп. потолок {o['max_safe_bid_gram']} GRAM")
+            if o.get("outbid_viable"):
+                parts.append("можно перебить с запасом")
+            if o.get("trait_filtered"):
+                attrs = o.get("attributes") or []
+                if attrs:
+                    at_txt = ", ".join(f"{a['trait']}={'/'.join(a['values'][:2])}" for a in attrs[:2])
+                    parts.append(f"трейт-оффер ({at_txt})")
+                else:
+                    parts.append("фильтр по трейтам/белому списку")
+            if o.get("is_offchain"):
+                parts.append("оффчейн")
+            if o.get("contract"):
+                parts.append(f"контракт {labels.tag(o['contract'])}")
             lines.append("  - " + "; ".join(parts))
     elif scope == "holders":
         for h in items:

@@ -334,7 +334,10 @@ def _offer_from_contract_state(
         )
 
     if cc and cc.type == "collection_offer":
-        co = getgems_swap_data.collection_offer_details(data_boc) if data_boc else None
+        if cc.version == "marketapp_v1":
+            co = marketapp_data.collection_offer_details(data_boc) if data_boc else None
+        else:
+            co = getgems_swap_data.collection_offer_details(data_boc) if data_boc else None
         if co:
             platform = _detect_platform(registry, co.fee_wallet, co.marketplace)
             return build_offer(

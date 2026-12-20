@@ -19,7 +19,7 @@ from mena_agent.registry import Registry
 from mena_agent.tools.gifts.patterns import detect_patterns
 from mena_agent.tools.market.fetch import is_service_wallet_type
 
-SCOPES = ("listings", "deals", "holders", "underpriced")
+SCOPES = ("listings", "deals", "holders", "underpriced", "instant_sell")
 MARKETPLACES = ("getgems", "marketapp", "fragment", "mena")
 DEAL_KINDS = ("all", "sale", "auction", "swap")
 DRIVERS = ("auto", "model", "backdrop", "symbol", "pattern", "collection", "all")
@@ -784,4 +784,244 @@ def analyze_underpriced(
     total_matched = out["total_matched"]
     if total_matched > len(items_out):
         out["omitted"] = {"not_shown": total_matched - len(items_out)}
+    return out
+
+
+def analyze_instant_sell(
+    bundle: dict,
+    registry: Registry,
+    *,
+    collection_address: str | None = None,
+    marketplace: str | None = None,
+    min_price_nano: int | None = None,
+    max_price_nano: int | None = None,
+    only_gifts: bool = True,
+    limit: int = 10,
+) -> dict:
+    """Analyze on-chain Getgems & Marketapp CollectionOffer Instant Sell pools (+ optional Getgems API orderbook)."""
+    ts = int(bundle.get("fetched_at") or 0)
+    errors = list(bundle.get("errors") or [])
+    states = bundle.get("account_states") or {}
+    fixed_floors = bundle.get("fixed_floors") or {}
+    liq_map = bundle.get("liquidity_by_collection") or {}
+
+    raw_offers: list[dict] = []
+    seen_contracts: set[str] = set()
+
+    # 1. Optional Getgems Public API offers first (includes 0/N unfilled & Trait Offers)
+    for api_o in bundle.get("api_offers") or []:
+        caddr = api_o.get("contract")
+        if caddr:
+            seen_contracts.add(caddr)
+        coll = api_o.get("collection") or collection_address
+        if not coll:
+            continue
+        finish_at = api_o.get("finish_at")
+        active = bool(api_o.get("active", True)) and (not finish_at or finish_at > ts)
+        raw_offers.append({
+            "marketplace": "Getgems",
+            "source": "getgems_api",
+            "contract": caddr,
+            "buyer": api_o.get("buyer"),
+            "collection_address": coll,
+            "price_nano": int(api_o["price_nano"]),
+            "filled_count": int(api_o.get("filled_count") or 0),
+            "total_count": api_o.get("total_count"),
+            "finish_at": finish_at,
+            "active": active,
+            "is_offchain": bool(api_o.get("is_offchain")),
+            "trait_filtered": bool(api_o.get("attributes")),
+            "attributes": api_o.get("attributes") or [],
+        })
+
+    # 2. Pure on-chain CollectionOffer contracts (Getgems v1 + Marketapp marketapp_v1)
+    for caddr, st in states.items():
+        if caddr in seen_contracts or not st or not st.get("data_boc"):
+            continue
+        cc = registry.contract_codes.get(st.get("code_hash"))
+        if cc is None or cc.type != "collection_offer":
+            continue
+        if cc.version == "marketapp_v1":
+            co = marketapp_data.collection_offer_details(st["data_boc"])
+            mp_fallback = "Marketapp"
+        else:
+            co = getgems_swap_data.collection_offer_details(st["data_boc"])
+            mp_fallback = "Getgems"
+        if co is None or not co.collection or co.price_per_item_nano <= 0:
+            continue
+        mp = _confirmed_marketplace(registry, co.fee_wallet, co.marketplace) or mp_fallback
+        active = (not co.complete) and (not co.finish_at or co.finish_at > ts)
+        seen_contracts.add(caddr)
+        raw_offers.append({
+            "marketplace": mp,
+            "source": "onchain",
+            "contract": caddr,
+            "buyer": co.buyer,
+            "collection_address": co.collection,
+            "price_nano": int(co.price_per_item_nano),
+            "filled_count": int(co.filled_count or 0),
+            "total_count": co.total_count,
+            "finish_at": co.finish_at or None,
+            "active": active,
+            "is_offchain": False,
+            "trait_filtered": bool(getattr(co, "whitelist_url", None)),
+            "attributes": [],
+        })
+
+    matched: list[dict] = []
+    for o in raw_offers:
+        caddr = o["collection_address"]
+        if collection_address and caddr != collection_address:
+            continue
+        ce = registry.collection(caddr)
+        if only_gifts and collection_address is None and (ce is None or not ce.gift):
+            continue
+        if marketplace and (o["marketplace"] or "").lower() != marketplace.lower():
+            continue
+        p_nano = o["price_nano"]
+        if min_price_nano is not None and p_nano < min_price_nano:
+            continue
+        if max_price_nano is not None and p_nano > max_price_nano:
+            continue
+
+        fl_info = fixed_floors.get(caddr) or {}
+        fl_nano = fl_info.get("floor_nano")
+        lq = liq_map.get(caddr) or {}
+        rmed_nano = lq.get("recent_sale_median_nano")
+        tier = lq.get("liquidity_tier")
+        spd = lq.get("sales_per_day")
+
+        spread_pct: float | None = None
+        if fl_nano and fl_nano > 0:
+            spread_pct = round(float(Fraction(fl_nano - p_nano, fl_nano) * 100), 1)
+
+        # Safe market-making ceiling: 15% safety buffer below min(fixed_floor, median_real_sales)
+        ref_nano: int | None = None
+        if fl_nano and rmed_nano:
+            ref_nano = min(int(fl_nano), int(rmed_nano))
+        elif fl_nano:
+            ref_nano = int(fl_nano)
+        elif rmed_nano:
+            ref_nano = int(rmed_nano)
+        max_safe_nano = (ref_nano * 85 // 100) if ref_nano else None
+        kill_switch_nano = p_nano * 108 // 100
+        step_nano = 50_000_000  # 0.05 GRAM outbid step
+        outbid_viable = bool(
+            o["active"]
+            and max_safe_nano is not None
+            and (p_nano + step_nano) <= max_safe_nano
+            and tier != "low"
+        )
+        matched.append({
+            **o,
+            "collection_name": ce.name if ce else None,
+            "price_gram": _gram(p_nano),
+            "fixed_floor_gram": _gram(fl_nano) if fl_nano else None,
+            "spread_vs_floor_pct": spread_pct,
+            "recent_sale_median_gram": _gram(rmed_nano) if rmed_nano else None,
+            "liquidity_tier": tier,
+            "sales_per_day": round(float(spd), 1) if spd is not None else None,
+            "max_safe_bid_gram": _gram(max_safe_nano) if max_safe_nano else None,
+            "kill_switch_floor_gram": _gram(kill_switch_nano),
+            "outbid_viable": outbid_viable,
+            "expires_at": iso_time(o["finish_at"]) if o.get("finish_at") else None,
+            "_sort_spread": spread_pct if spread_pct is not None else -999.0,
+        })
+
+    matched.sort(
+        key=lambda x: (
+            not x["active"],
+            not x["outbid_viable"],
+            -x["_sort_spread"],
+            -(x.get("sales_per_day") or 0.0),
+            x["price_nano"],
+        )
+    )
+    shown = matched[:limit]
+    items_out = [{k: v for k, v in it.items() if k not in ("price_nano", "_sort_spread")} for it in shown]
+
+    active_n = sum(1 for x in matched if x["active"])
+    contract_addrs = [x["contract"] for x in items_out if x.get("contract")]
+    buyer_addrs = [x["buyer"] for x in items_out if x.get("buyer")]
+    role_map: dict[str, list[str]] = {}
+    if contract_addrs:
+        role_map["коллекционный оффер"] = list(dict.fromkeys(contract_addrs))
+    if buyer_addrs:
+        role_map["покупатель оффера"] = list(dict.fromkeys(buyer_addrs))
+
+    coll_summary: dict | None = None
+    if collection_address:
+        ce = registry.collection(collection_address)
+        fl_info = fixed_floors.get(collection_address) or {}
+        fl_nano = fl_info.get("floor_nano")
+        lq = liq_map.get(collection_address) or {}
+        rmed_nano = lq.get("recent_sale_median_nano")
+        ref_nano = min(int(fl_nano), int(rmed_nano)) if (fl_nano and rmed_nano) else (fl_nano or rmed_nano)
+        max_safe_nano = (ref_nano * 85 // 100) if ref_nano else None
+        active_bids = [x["price_nano"] for x in matched if x["active"] and not x["trait_filtered"] and not x["is_offchain"]]
+        top_bid_nano = max(active_bids) if active_bids else None
+        off_info = bundle.get("offchain_floor") or {}
+        off_min_nano = off_info.get("min_nano")
+        rec_nano: int | None = None
+        if max_safe_nano:
+            if top_bid_nano is None:
+                rec_nano = max_safe_nano
+            elif top_bid_nano + 50_000_000 <= max_safe_nano:
+                rec_nano = top_bid_nano + 50_000_000
+        coll_summary = {
+            "collection_name": ce.name if ce else None,
+            "fixed_floor_gram": _gram(fl_nano) if fl_nano else None,
+            "offchain_floor_gram": _gram(off_min_nano) if off_min_nano else None,
+            "recent_sale_median_gram": _gram(rmed_nano) if rmed_nano else None,
+            "top_active_bid_gram": _gram(top_bid_nano) if top_bid_nano else None,
+            "max_safe_bid_gram": _gram(max_safe_nano) if max_safe_nano else None,
+            "recommended_bid_gram": _gram(rec_nano) if rec_nano else None,
+            "liquidity_tier": lq.get("liquidity_tier"),
+            "sales_per_day": round(float(lq["sales_per_day"]), 1) if lq.get("sales_per_day") is not None else None,
+        }
+
+    signals_out: list[dict] = []
+    if not bundle.get("api_used"):
+        signals_out.append({
+            "kind": "onchain_filled_only",
+            "severity": "info",
+            "text": (
+                "без GETGEMS_API_KEY ончейн видны только коллекционные офферы с ≥1 исполнением "
+                "(пустые 0/N биды и оффчейн Trait Offers доступны после подключения бесплатного ключа Getgems Public API)"
+            ),
+        })
+
+    out: dict = {
+        "scope": "instant_sell",
+        "as_of": iso_time(ts),
+        "complete": not errors,
+        "errors": errors,
+        "source": "onchain_and_getgems_api" if bundle.get("api_used") else "onchain_fee_stream",
+        "scan_summary": {
+            "scanned_contracts": int(bundle.get("scanned_contracts") or 0),
+            "offers_found": len(matched),
+            "active_offers": active_n,
+            "getgems_api_used": bool(bundle.get("api_used")),
+        },
+        "total_matched": len(matched),
+        "shown_count": len(items_out),
+        "items": items_out,
+        "signals": signals_out,
+        "next_step": (
+            "если спред ≥ 15% и ликвидность HIGH — ставь бумажный collection_bid не выше max_safe_bid_gram "
+            "со сроком 6–24ч и авто-отменой при просадке фикс-флора к kill_switch_floor_gram"
+        ),
+        "roles": role_map,
+    }
+    if coll_summary:
+        out["collection_summary"] = coll_summary
+    if collection_address:
+        ce = registry.collection(collection_address)
+        out["collection"] = {
+            "address": collection_address,
+            "name": ce.name if ce else None,
+            "in_registry": ce is not None,
+        }
+    if len(matched) > len(items_out):
+        out["omitted"] = {"not_shown": len(matched) - len(items_out)}
     return out
