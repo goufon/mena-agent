@@ -22,7 +22,10 @@ from mena_agent.monitor import (
     MonitorConfig,
     append_events,
     format_report,
+    format_telegram_message,
     run_watch_cycle,
+    send_telegram_alert,
+    telegram_configured,
 )
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -56,7 +59,18 @@ def main() -> None:
     ap.add_argument("--ending-soon-min", type=int, default=30, help="Alert threshold in minutes before auction end (default 30)")
     ap.add_argument("--wake-hermes", action="store_true", help="Invoke a lean one-shot Hermes session ONLY when actionable events occur")
     ap.add_argument("--hermes-model", default=None, help="Optional Hermes model override for --wake-hermes")
+    ap.add_argument("--no-telegram", action="store_true", help="Disable Telegram notifications even if TELEGRAM_BOT_TOKEN/CHAT_ID are set")
+    ap.add_argument("--telegram-test", action="store_true", help="Send a test ping to Telegram using TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID and exit")
     a = ap.parse_args()
+
+    if a.telegram_test:
+        if not telegram_configured():
+            raise SystemExit("TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID не заданы в .env")
+        ok, err = send_telegram_alert("✅ Shadow Mode монитор подключён — уведомления в Telegram работают!")
+        if not ok:
+            raise SystemExit(f"Не удалось отправить тест в Telegram: {err}")
+        print("OK: тестовое сообщение отправлено в Telegram.", flush=True)
+        return
 
     if not a.once and not a.loop:
         a.once = True
@@ -80,6 +94,14 @@ def main() -> None:
         append_events(res["events"], ts_iso=res["as_of"], path=DEFAULT_EVENTS_PATH)
 
         actionable = [ev for ev in res["events"] if ev.severity in ("action", "critical")]
+        if not a.no_telegram and actionable:
+            tg_msg = format_telegram_message(res, only_actionable=True)
+            if tg_msg:
+                sent, tg_err = send_telegram_alert(tg_msg)
+                if sent:
+                    print("→ Уведомление отправлено в Telegram.", flush=True)
+                elif tg_err:
+                    print(f"⚠ Telegram не доставил: {tg_err}", flush=True)
         if a.wake_hermes and actionable:
             print(f"→ Бужу Hermes по {len(actionable)} событиям...", flush=True)
             _wake_hermes(report, a.hermes_model)

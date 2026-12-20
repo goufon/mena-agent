@@ -223,3 +223,38 @@ def test_monitor_market_snipe_deduplicates_open_skipped_and_cooldown(reg, tmp_pa
             assert r2["snipes_found"] == 0 and not r2["events"]
     finally:
         store.close()
+
+
+def test_telegram_notify_formatting_chunking_and_opt_in(monkeypatch):
+    import httpx
+    from mena_agent.monitor import MonitorEvent, format_telegram_message, send_telegram_alert, telegram_configured
+
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    assert telegram_configured() is False
+    assert send_telegram_alert("hello") == (False, None)
+
+    res = {
+        "as_of": "2026-12-20T01:00:00Z",
+        "settled_count": 1,
+        "events": [
+            MonitorEvent("INFO_ONLY", "info", "ignored"),
+            MonitorEvent("AUCTION_OUTBID", "action", "Аукцион #35 перебит"),
+        ],
+    }
+    msg = format_telegram_message(res, only_actionable=True)
+    assert msg is not None and "AUCTION_OUTBID" in msg and "INFO_ONLY" not in msg
+
+    posted: list[dict] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        posted.append({"url": str(req.url), "json": req.read().decode()})
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}})
+
+    transport = httpx.MockTransport(handler)
+    with httpx.Client(transport=transport) as hc:
+        ok, err = send_telegram_alert(msg, bot_token="FAKE_TOK", chat_id="12345", client=hc)
+    assert ok is True and err is None and len(posted) == 1
+    assert "/botFAKE_TOK/sendMessage" in posted[0]["url"]
+    assert "12345" in posted[0]["json"]
+

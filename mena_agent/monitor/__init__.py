@@ -1,5 +1,6 @@
 """Deterministic read-only Shadow Mode portfolio & market monitor (zero LLM tokens)."""
 
+from .notify import format_telegram_message, send_telegram_alert, telegram_configured
 from .watcher import (
     DEFAULT_EVENTS_PATH,
     DEFAULT_STATE_PATH,
@@ -17,5 +18,8 @@ __all__ = [
     "MonitorEvent",
     "append_events",
     "format_report",
+    "format_telegram_message",
     "run_watch_cycle",
+    "send_telegram_alert",
+    "telegram_configured",
 ]
