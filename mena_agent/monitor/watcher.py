@@ -342,13 +342,14 @@ def run_watch_cycle(
                     events.append(MonitorEvent(
                         "AUCTION_OUTBID", "action", msg,
                         decision_id=did, nft=nft_eq, collection=coll,
-                        data={"final_gram": _gram(win_nano), "max_bid_gram": _gram(max_bid_nano), "time": win_time},
+                        data={"final_gram": _gram(win_nano), "max_bid_gram": _gram(max_bid_nano), "time": win_time, "auto_settled": cfg.auto_settle},
                     ))
                 else:
                     msg = (
                         f"Аукцион #{did} ({coll}, {nft_eq}) выигран за {_gram(win_nano)} GRAM "
                         f"(<= потолок {_gram(max_bid_nano)} GRAM)"
                     )
+                    released = "0"
                     if cfg.auto_settle:
                         settled = j.close_position(
                             did, outcome="bid_won", actual_entry_gram=Fraction(win_nano, _UNIT),
@@ -356,11 +357,12 @@ def run_watch_cycle(
                             now_ts=ts,
                         )
                         summary["settled_count"] += 1
-                        msg += f" [переведён в buy, возвращено в кэш {settled.get('released_gram', '0')} GRAM]"
+                        released = settled.get("released_gram") or "0"
+                        msg += f" [переведён в buy, возвращено в кэш {released} GRAM]"
                     events.append(MonitorEvent(
                         "AUCTION_WON", "action", msg,
                         decision_id=did, nft=nft_eq, collection=coll,
-                        data={"win_gram": _gram(win_nano), "max_bid_gram": _gram(max_bid_nano), "time": win_time},
+                        data={"win_gram": _gram(win_nano), "max_bid_gram": _gram(max_bid_nano), "released_gram": released, "time": win_time, "auto_settled": cfg.auto_settle},
                     ))
                 continue
 
@@ -382,7 +384,7 @@ def run_watch_cycle(
                 events.append(MonitorEvent(
                     "AUCTION_OUTBID", "action", msg,
                     decision_id=did, nft=nft_eq, collection=coll,
-                    data={"min_next_gram": _gram(min_next), "max_bid_gram": _gram(max_bid_nano)},
+                    data={"min_next_gram": _gram(min_next), "max_bid_gram": _gram(max_bid_nano), "auto_settled": cfg.auto_settle},
                 ))
             elif end_ts > ts and (end_ts - ts) <= cfg.ending_soon_minutes * 60:
                 mins = max(1, (end_ts - ts) // 60)
@@ -525,9 +527,10 @@ def run_watch_cycle(
                     spd = liq.get("sales_per_day")
                     spd_txt = f" ~{spd}/дн" if spd is not None else ""
                     auc_txt = ""
+                    hrs_left = None
                     if cand.get("auction_end_ts"):
-                        hrs = round((int(cand["auction_end_ts"]) - ts) / 3600.0, 1)
-                        auc_txt = f", до финала ~{hrs}ч"
+                        hrs_left = round((int(cand["auction_end_ts"]) - ts) / 3600.0, 1)
+                        auc_txt = f", до финала ~{hrs_left}ч"
                     msg = (
                         f"Новый снайп [{kind}] {cname} #{cand.get('number') or '?'}: "
                         f"{_gram(cand['price_nano'])} GRAM (−{drv['discount_vs_next_pct']}% к 2-му {_gram(drv['next_lowest_nano'])}, "
@@ -537,6 +540,7 @@ def run_watch_cycle(
                         ev_kind, "action", msg,
                         nft=nft_eq, collection=cname,
                         data={
+                            "number": cand.get("number"),
                             "price_gram": _gram(cand["price_nano"]),
                             "next_lowest_gram": _gram(drv["next_lowest_nano"]),
                             "discount_pct": drv["discount_vs_next_pct"],
@@ -545,6 +549,7 @@ def run_watch_cycle(
                             "contract": _friendly(cand.get("contract")) if cand.get("contract") else nft_eq,
                             "liquidity_tier": liq.get("liquidity_tier"),
                             "sales_per_day": spd,
+                            **({"auction_ends_in_hours": hrs_left} if hrs_left is not None else {}),
                         },
                     ))
                     alerted[nft_raw] = ts
