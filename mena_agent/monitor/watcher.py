@@ -1025,6 +1025,9 @@ def format_report(res: dict) -> str:
     """Human-readable Russian summary of one watch cycle."""
     ar = res.get("auto_refresh")
     ar_txt = f"; автообновлено {ar['updated']}/{ar['stale_before']} за {ar['elapsed_s']} с" if ar and ar.get("updated") else ""
+    pc = (ar or {}).get("price_changes") if isinstance(ar, dict) else None
+    if pc and (pc.get("updated") or pc.get("removed")):
+        ar_txt += f" (change_price: {pc['updated']} обн., {pc['dropped']} снижений)"
     cb_n = res.get("collection_bids_checked") or 0
     cb_txt = f", Instant Sell {cb_n}" if cb_n else ""
     lines = [

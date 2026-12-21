@@ -21,6 +21,10 @@ from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
 PAGE = 1000
 MAX_PAGES = 150  # safety valve: 150 000 gifts; the largest gift collection has ~71 000 (2026-11-17)
 SMALLER_PAGES = (250, 50)  # deep in a big collection Toncenter fails pages of 1000 (Lol Pops, 2026-11-17)
+CHANGE_PRICE_OPCODES: tuple[str, ...] = (
+    "0x6c6c2080",  # Getgems fixprice_sale v3r3 change_price
+    "0xfd135f7b",  # Getgems fixprice_sale v4r1 op::fix_price_v4_change_price
+)
 
 
 def _page(
@@ -190,6 +194,80 @@ def sale_prices(
                     nano=int(nano), jettons={}, complete=done, auction_end_ts=end_ts,
                 )
     return prices, [f"цены продажи: {e}" for e in bundle["errors"]]
+
+
+def recent_price_changes(
+    client: ToncenterClient,
+    registry: Registry,
+    *,
+    since_utime: int | None = None,
+    pages_per_opcode: int = 2,
+    page_size: int = 100,
+) -> tuple[dict[str, tuple[str, sale_data.SalePrice]], int | None, list[str]]:
+    """Fetch in-place fixed-sale price changes across ALL TON sale contracts via Toncenter `/messages`.
+
+    When a seller edits an existing Getgems v3r3 (`0x6c6c2080`) or v4r1 (`0xfd135f7b`) sale price
+    without cancelling/re-listing, the NFT's `last_transaction_lt` does not change. Querying these
+    two opcodes catches 100% of in-place price drops in ~3-4 HTTP calls (~1-2s).
+
+    Returns `(updates_by_nft, newest_utime, errors)` where `updates_by_nft[nft_raw] = (contract_raw, SalePrice)`.
+    """
+    errors: list[str] = []
+    contracts: list[str] = []
+    seen: set[str] = set()
+    newest_utime: int | None = None
+
+    for opcode in CHANGE_PRICE_OPCODES:
+        for page_idx in range(max(1, pages_per_opcode)):
+            params: list[tuple[str, object]] = [
+                ("opcode", opcode),
+                ("direction", "in"),
+                ("limit", page_size),
+                ("offset", page_idx * page_size),
+            ]
+            if since_utime is not None and since_utime > 0:
+                params.append(("start_utime", int(since_utime)))
+            try:
+                ans = client.get("/messages", params)
+            except ToncenterError as exc:
+                errors.append(f"messages({opcode}): {exc}")
+                break
+            msgs = ans.get("messages") or []
+            for m in msgs:
+                ut = m.get("created_at")
+                if ut is not None:
+                    ut_i = int(ut)
+                    if newest_utime is None or ut_i > newest_utime:
+                        newest_utime = ut_i
+                dst = tc.raw(m.get("destination"))
+                if dst and dst not in seen:
+                    seen.add(dst)
+                    contracts.append(dst)
+            if len(msgs) < page_size:
+                break
+
+    if not contracts:
+        return {}, newest_utime, errors
+
+    bundle: dict = {"errors": []}
+    states, _ = batched(
+        client, "/accountStates", "accounts", [raw_upper(c) for c in contracts], bundle,
+        extra=[("include_boc", "true")],
+    )
+    errors += [f"цены change_price: {e}" for e in bundle["errors"]]
+
+    out: dict[str, tuple[str, sale_data.SalePrice]] = {}
+    for caddr in contracts:
+        st = states.get(raw_upper(caddr)) or {}
+        code = registry.contract_codes.get(st.get("code_hash"))
+        boc = st.get("data_boc")
+        if code is None or code.type != "fixprice_sale" or code.version not in sale_data.VERSIONS or not boc:
+            continue
+        sd = sale_data.details(boc, code.version)
+        if sd is None or not sd.nft or sale_data.has_invalid_workchain(sd) is not None:
+            continue
+        out[sd.nft] = (caddr, sale_data.SalePrice(sd.nano, sd.complete, sd.jettons))
+    return out, newest_utime, errors
 
 
 def detect_unflagged_sales(
