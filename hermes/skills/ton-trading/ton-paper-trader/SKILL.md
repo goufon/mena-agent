@@ -1,12 +1,12 @@
 ---
 name: ton-paper-trader
-description: Multi-channel Shadow Mode paper-trading loop on live TON mainnet (fixed sales, auctions with max_bid, unlisted P2P swaps/offers, exit/repricing, and L1/L2 SQLite journal) with zero real funds at risk.
-version: 1.2.0
+description: Multi-channel Shadow Mode paper-trading loop on live TON mainnet (fixed sales, auctions with max_bid, unlisted P2P swaps/offers, on-chain Instant Sell collection bids with kill-switch, and L1/L2 SQLite journal) with zero real funds at risk.
+version: 1.3.0
 license: MIT
 platforms: [macos, linux]
 metadata:
   hermes:
-    tags: [TON, PaperTrading, ShadowMode, Journal, Auctions]
+    tags: [TON, PaperTrading, ShadowMode, Journal, Auctions, InstantSell]
     related_skills: [ton-gift-hunter, ton-offer-safety]
 ---
 
@@ -38,10 +38,15 @@ For each open position in `paper_portfolio_report`:
      - If already won AND resold on-chain → pass both `actual_entry_gram=<winning_price>` and `exit_gram=<resale_price>`.
    - **Unlisted `make_offer` / `swap` position:**
      - Check whether the holder sold/moved the NFT or whether the offer would have expired (`expired` / `offer_rejected`).
+   - **Instant Sell `collection_bid` position:**
+     - Check the collection's current live fixed-sale floor and Instant Sell book (`ton_market_search(scope="instant_sell", collection="<Name>")`).
+     - **Kill-switch:** if the collection's fixed-sale floor dropped to `<= our bid * 1.08`, close immediately as `outcome="cancelled"` (`actual_fee_gram=0`) to avoid adverse selection!
+     - If filled on-chain (a seller dumped into our bid price) and not resold yet → call `paper_close_position(decision_id=..., outcome="filled", actual_entry_gram=<bid_price>, exit_gram=null)` to convert into an open held `buy` (NEVER pass entry price into `exit_gram`!).
+     - If the `6–24h` window elapsed without fill → close as `outcome="expired"` (`actual_fee_gram=0`).
 
-## Step 3 — Multi-Channel Discovery & Root-Cause Audit (Quota: 3 Buys + 3 Auctions + 3 P2P)
-Follow `/ton-gift-hunter` and `/ton-offer-safety` across **all channels** (as cash reserve allows).
-**Target per full hunt cycle:** aim to log **3 fixed buys (`buy`) + 3 auction bids (`bid`) + 3 P2P deals (`make_offer` / `swap` / `sell_offer`)**.
+## Step 3 — Multi-Channel Discovery & Root-Cause Audit (Quota: 3 Buys + 3 Auctions + 3 P2P + 1–2 Instant Sell Bids)
+Follow `/ton-gift-hunter` and `/ton-offer-safety` across **all 4 channels** (as cash reserve allows).
+**Target per full hunt cycle:** aim to log **3 fixed buys (`buy`) + 3 auction bids (`bid`) + 3 P2P deals (`make_offer` / `swap` / `sell_offer`) + 1–2 Instant Sell collection bids (`collection_bid`)**.
 - Whenever a candidate gets `skip`, log `action="skip"` with the concrete root-cause reason and **continue to the next candidate** in that channel (do NOT stop after 1–2 skips!).
 - Skip any `asset_address` already listed in `recent_skipped` from `paper_portfolio_report` (unless its price/status changed) so you don't waste tool calls on previously rejected dead listings.
 - **Never lower risk standards just to hit the quota:** if after auditing up to 6–8 candidates in a channel no more clean deals pass safety/liquidity checks, stop that channel and report the honest count.
@@ -52,16 +57,19 @@ Channels to cover:
 3. **P2P deals — unlisted buy offers/swaps AND proactive outbound sales (target 3 total across `make_offer` / `swap` / `sell_offer`):**
    - **Unlisted buys (`make_offer` / `swap`):** find active holders via `ton_gift_search(order="not_on_sale", owner_active_days=14)` or `ton_market_search(scope="holders", owner_active_days=14)`, check `ton_trader_profile` + `ton_nft_history`, pick the venue the holder actually uses (`Getgems` → `make_offer`, `Marketapp` → `make_offer` or `swap`, `Mena` → `swap`, `Fragment` → direct outreach comment).
    - **Proactive outbound sale (`sell_offer`):** for at least one open held position, find active collectors holding similar gifts in the same collection with sufficient balance via `ton_market_search(scope="holders", collection="<Name>", min_nfts_in_collection=2, owner_active_days=14, min_balance_gram=<target_exit>)`, verify venue preference via `ton_trader_profile`, and record `action="sell_offer"` (with buyer wallet, preferred venue, and non-spam encrypted-comment draft in `thesis`).
+4. **On-chain Instant Sell (`collection_bid`, target 1–2 bids):** call `ton_market_search(scope="instant_sell", collection="<High-Liquidity Collection>")` (or market-wide `scope="instant_sell"` first) across liquid collections (`liquidity_tier == "high"`). Place a paper `collection_bid` ONLY when `outbid_viable == true` (beating the current top active bid still stays `<= max_safe_bid_gram`) and net spread vs fixed floor & recent sales is `>= +10–15%`. Always include `kill_switch_floor = bid * 1.08` and short expiry (`6–24h`) in `thesis`.
 
 For every candidate audited:
 - Check **`collection_liquidity`** (purchase velocity `sales_per_day`, `buy_to_list_ratio`, `floor_change_24h_pct`, `floor_volatility_7d_pct`) and **`pattern_floor`** (for low/pretty numbers and monochrome). **SKIP** gifts in dead/non-volatile collections with `low_collection_liquidity` (`< 2` sales/day and `< 25` transfers/day).
-- Diagnose **why** the price looks cheap (root-cause liquidity: `listing_age_days`, `supply_pressure_pct`, real sales history, cross-marketplace gap between Getgems and Fragment). Never reject blindly on age alone, and never buy solely on a thin `symbol` floor with `< 5` peers and zero real sales.
-- Plan **exit strategy upfront**: realistic `target_exit_gram` slightly below the 2nd cheapest peer (not median), best exit marketplace (e.g., buy on Getgems → resell on Fragment), and exit fee + gas.
+- **Avoid the non-rare backdrop trap (`backdrop_above_model_floor`):** NEVER compute `target_exit_gram` or auction `max_bid` from an ordinary non-rare backdrop floor (like `Grape`, `Sky Blue`, `Tactical Pine`, `Hunter Green`) when it sits above the model floor. Only proven rare backdrops (`Black`, `Onyx Black`, `Midnight Blue`) or confirmed recent sales justify a backdrop premium.
+- Diagnose **why** the price looks cheap (root-cause liquidity: `listing_age_days`, `supply_pressure_pct`, real sales history vs asking wall `asking_above_recent_sales`, cross-marketplace gap between Getgems and Fragment). Never reject blindly on age alone, and never buy solely on a thin `symbol` floor with `< 5` peers and zero real sales.
+- Plan **exit strategy upfront**: realistic `target_exit_gram` slightly below the 2nd cheapest peer (not median) AND sanity-checked against `recent_sale_median_gram` / `recent_sale_max_gram`, best exit marketplace (e.g., buy on Getgems → resell on Fragment), and exit fee + gas.
 
 ## Step 4 — Record Structured L1 Decisions
-Call `paper_record_decision` for EVERY audited candidate (pass or reject — NEVER reject a checked candidate only in prose without calling `paper_record_decision(action="skip")`). ALWAYS pass a valid full `asset_address` (NFT address), non-empty `collection`, and a factual `thesis` (`>= 15` chars; never placeholders like `"test"` or `"skip"`):
+Call `paper_record_decision` for EVERY audited candidate (pass or reject — NEVER reject a checked candidate only in prose without calling `paper_record_decision(action="skip")`). ALWAYS pass a valid full `asset_address` (NFT address — or **collection address** for `collection_bid`), non-empty `collection`, and a factual `thesis` (`>= 15` chars; never placeholders like `"test"` or `"skip"`):
 - **Fixed purchase:** `action="buy"`, `offer_checked=true`, exact `entry_gram`, `est_fee_gram`, realistic `target_exit_gram`, full `asset_address` & `contract_address`, `collection`, exit plan in `thesis`.
 - **Auction bid plan:** `action="bid"`, `entry_gram=<hard max_bid>`, `offer_checked=true`, `target_exit_gram`, `collection`, full NFT address in `asset_address` & `contract_address`, `end_time` + current bid + `max_bid` math in `thesis`.
+- **On-chain Instant Sell bid:** `action="collection_bid"`, `asset_address` = **collection's full `EQ…` address**, `collection` = exact collection name, `marketplace` = `"Getgems"` or `"Marketapp"`, `entry_gram=<bid_gram <= max_safe_bid_gram>`, `est_fee_gram`, `target_exit_gram=<conservative fixed-floor exit>`, `contract_address=null` (until deployed), `offer_checked=true` (when competitor bid or book was verified), and include top active competing bid, `fixed_floor_gram`, `max_safe_bid_gram`, `kill_switch_floor` (`bid * 1.08`), and expiry (`6–24h`) in `thesis`.
 - **Unlisted P2P swap / offer:** `action="swap"` (Mena/Marketapp) or `"make_offer"` (Getgems/Marketapp), `collection`, realistic `entry_gram` (`>= 85–100%` collection floor; anchored to `pattern_floor` for rare numbers, never lowballed to `0` mint cost), `target_exit_gram`, `contract_address=null` until deployed (NEVER put the owner's wallet address in `contract_address`!), cost basis, and concise non-spam encrypted-comment draft in `thesis`.
 - **Proactive outbound sale/swap on a held asset:** `action="sell_offer"`, `collection`, `asset_address` copied verbatim from our `[OPEN #id] · NFT EQ…` line (NEVER a buyer's NFT!), `entry_gram=<asking_gram>`, `contract_address=null` until deployed, `marketplace` = buyer's confirmed venue (`Getgems`/`Marketapp`/`Mena`/`Fragment`, only after verifying the buyer is a real human trader in `ton_trader_profile`, NEVER `likely_service_wallet`), buyer wallet + holdings + balance + non-spam encrypted-comment draft in `thesis` (does not reserve extra GRAM cash).
 - **Rejected candidate:** `action="skip"` with full `asset_address`, `collection`, `marketplace`, concrete root-cause `signals` and `thesis`.
@@ -73,5 +81,5 @@ Only add/update an L2 lesson (`paper_add_lesson`) when evidence across L1 record
 Keep the owner update structured and factual (with full `UQ…`/`EQ…` addresses copied verbatim from tool cards):
 - Virtual bankroll, available cash, reserved cash, realized PnL.
 - Open positions re-checked / closed (with real on-chain status).
-- New decisions across channels (`buy`, `bid` with `max_bid`, `swap`/`make_offer`, `skip`).
+- New decisions across channels (`buy`, `bid` with `max_bid`, `collection_bid` with `max_safe_bid` & kill-switch, `swap`/`make_offer`/`sell_offer`, `skip`).
 - Any new or updated L2 lesson.
