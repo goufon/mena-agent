@@ -19,7 +19,7 @@ from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
 
 from .fetch import (
     all_gifts, detect_unflagged_sales, fresh_states_by_address,
-    recent_gifts, recent_listing_changes, sale_prices,
+    recent_gifts, recent_listing_changes, recent_price_changes, sale_prices,
 )
 from .patterns import valuation_patterns
 
@@ -73,6 +73,10 @@ CREATE TABLE IF NOT EXISTS collection_liquidity(
     recent_sale_median_nano INTEGER,
     recent_sale_max_nano INTEGER,
     updated_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sync_meta(
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
 );
 """
 
@@ -810,6 +814,104 @@ class GiftStore:
         out.sort(key=lambda x: (x["floor_nano"] is None, x["floor_nano"] or 0, x["model"]))
         return out[:limit]
 
+    def sync_price_changes(
+        self,
+        client: ToncenterClient,
+        registry,
+        *,
+        pages_per_opcode: int = 2,
+        now: Callable[[], float] = time.time,
+    ) -> dict:
+        """Apply live in-place Getgems v3r3/v4r1 `change_price` updates across all indexed gifts (~1-2s)."""
+        ts = float(now())
+        row = self._db.execute("SELECT value FROM sync_meta WHERE key = 'change_price_utime'").fetchone()
+        since_utime: int | None = None
+        if row and row[0]:
+            try:
+                since_utime = max(1, int(row[0]) - 60)  # 60s overlap prevents block-boundary misses
+            except ValueError:
+                since_utime = None
+
+        updates, newest_utime, errors = recent_price_changes(
+            client, registry, since_utime=since_utime, pages_per_opcode=pages_per_opcode,
+        )
+        matched = 0
+        updated = 0
+        dropped = 0
+        removed = 0
+        touched_cids: set[int] = set()
+
+        with self._db:
+            for nft_raw, (caddr, sp) in updates.items():
+                parts = nft_raw.split(":", 1)
+                if len(parts) != 2 or parts[0] != "0":
+                    continue
+                try:
+                    blob = bytes.fromhex(parts[1])
+                except ValueError:
+                    continue
+                g_row = self._db.execute("SELECT collection FROM gift WHERE address = ?", (blob,)).fetchone()
+                if g_row is None:
+                    continue
+                cid = int(g_row[0])
+                matched += 1
+                old_row = self._db.execute("SELECT price_nano FROM listing WHERE address = ?", (blob,)).fetchone()
+                old_nano = int(old_row[0]) if (old_row and old_row[0] is not None) else None
+
+                if sp.complete:
+                    if old_row is not None:
+                        self._db.execute("DELETE FROM listing WHERE address = ?", (blob,))
+                        removed += 1
+                        touched_cids.add(cid)
+                    continue
+
+                if sp.nano > 0:
+                    if old_nano != sp.nano:
+                        if old_nano is not None and sp.nano < old_nano:
+                            dropped += 1
+                        updated += 1
+                        touched_cids.add(cid)
+                    self._db.execute(
+                        """INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts)
+                           VALUES (?, ?, ?, ?, 'priced', ?, NULL)
+                           ON CONFLICT(address) DO UPDATE SET
+                               sale_contract = excluded.sale_contract,
+                               price_nano = excluded.price_nano,
+                               price_kind = 'priced',
+                               updated_at = excluded.updated_at,
+                               auction_end_ts = NULL""",
+                        (blob, cid, caddr, int(sp.nano), ts),
+                    )
+
+            for cid in touched_cids:
+                on_sale_n, priced_n, floor_n = self._db.execute(
+                    "SELECT COUNT(*), SUM(CASE WHEN price_kind='priced' AND price_nano>0 THEN 1 ELSE 0 END), "
+                    "MIN(CASE WHEN price_kind='priced' AND price_nano>0 THEN price_nano END) "
+                    "FROM listing WHERE collection = ?",
+                    (cid,),
+                ).fetchone()
+                self._db.execute(
+                    "UPDATE listing_sync SET on_sale_count = ?, priced_count = ?, floor_nano = ? WHERE collection = ?",
+                    (int(on_sale_n or 0), int(priced_n or 0), floor_n, cid),
+                )
+
+            if newest_utime is not None:
+                self._db.execute(
+                    "INSERT INTO sync_meta(key, value) VALUES ('change_price_utime', ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (str(newest_utime),),
+                )
+
+        return {
+            "contracts_seen": len(updates),
+            "gifts_matched": matched,
+            "updated": updated,
+            "dropped": dropped,
+            "removed": removed,
+            "collections_touched": len(touched_cids),
+            "errors": errors,
+        }
+
     def refresh_stale_listings(
         self,
         client: ToncenterClient,
@@ -819,8 +921,13 @@ class GiftStore:
         budget_s: float = 45.0,
         now: Callable[[], float] = time.time,
     ) -> dict:
-        """Incrementally refresh the stalest indexed gift collections older than `ttl_s` within `budget_s`."""
+        """Apply live in-place `change_price` updates, then incrementally refresh the stalest gift collections."""
         started = float(now())
+        price_changes: dict | None = None
+        try:
+            price_changes = self.sync_price_changes(client, registry, now=now)
+        except Exception:
+            price_changes = None
         rows = self._db.execute(
             "SELECT c.address, COALESCE(ls.quick_at, ls.full_at) AS synced "
             "FROM collection c JOIN listing_sync ls ON ls.collection = c.id "
@@ -837,12 +944,15 @@ class GiftStore:
                 failed += 1
             else:
                 updated += 1
-        return {
+        out: dict = {
             "stale_before": len(stale),
             "updated": updated,
             "failed": failed,
             "elapsed_s": round(float(now()) - started, 1),
         }
+        if price_changes is not None:
+            out["price_changes"] = price_changes
+        return out
 
     def save_collection_liquidity(
         self,
