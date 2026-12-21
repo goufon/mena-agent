@@ -946,8 +946,24 @@ def analyze_instant_sell(
 
     if collection_address:
         matched.sort(key=lambda x: (not x["active"], -x["price_nano"]))
+        display_pool = matched
     else:
-        matched.sort(
+        # In market-wide mode, show the highest competing active bid per (collection, trait_filtered)
+        # so one crowded collection never hides outbid-viable opportunities in other collections.
+        by_bucket: dict[tuple[str, bool], dict] = {}
+        for x in matched:
+            key = (x["collection_address"], bool(x["trait_filtered"]))
+            prev = by_bucket.get(key)
+            if prev is None:
+                by_bucket[key] = x
+                continue
+            # Prefer active over completed; within active prefer highest bid (the real bar to beat!)
+            if x["active"] and not prev["active"]:
+                by_bucket[key] = x
+            elif x["active"] == prev["active"] and x["price_nano"] > prev["price_nano"]:
+                by_bucket[key] = x
+        display_pool = list(by_bucket.values())
+        display_pool.sort(
             key=lambda x: (
                 not x["active"],
                 not x["outbid_viable"],
@@ -956,13 +972,18 @@ def analyze_instant_sell(
                 x["price_nano"],
             )
         )
-    shown = matched[:limit]
+    shown = display_pool[:limit]
     items_out = [{k: v for k, v in it.items() if k not in ("price_nano", "_sort_spread", "_max_safe_nano")} for it in shown]
 
     active_n = sum(1 for x in matched if x["active"])
     contract_addrs = [x["contract"] for x in items_out if x.get("contract")]
     buyer_addrs = [x["buyer"] for x in items_out if x.get("buyer")]
+    coll_addrs = [x["collection_address"] for x in items_out if x.get("collection_address")]
+    if collection_address and collection_address not in coll_addrs:
+        coll_addrs.insert(0, collection_address)
     role_map: dict[str, list[str]] = {}
+    if coll_addrs:
+        role_map["коллекция"] = list(dict.fromkeys(coll_addrs))
     if contract_addrs:
         role_map["коллекционный оффер"] = list(dict.fromkeys(contract_addrs))
     if buyer_addrs:
@@ -1010,6 +1031,16 @@ def analyze_instant_sell(
                     "оффчейн-подарки Getgems вне блокчейна не видны"
                 ),
             })
+        elif int(bundle.get("probed_collections") or 0) > 0:
+            n_pr = int(bundle["probed_collections"])
+            signals_out.append({
+                "kind": "onchain_only_no_offchain",
+                "severity": "info",
+                "text": (
+                    f"бесплатно проверены активные 0/N биды Getgems по {n_pr} наиболее ликвидным коллекциям и пулы Marketapp "
+                    "через Toncenter /messages (показан верхний бид на коллекцию; передай collection для полного стакана)"
+                ),
+            })
         else:
             signals_out.append({
                 "kind": "specify_collection_for_getgems_unfilled",
@@ -1035,9 +1066,10 @@ def analyze_instant_sell(
             "scanned_contracts": int(bundle.get("scanned_contracts") or 0),
             "offers_found": len(matched),
             "active_offers": active_n,
+            "probed_collections": int(bundle.get("probed_collections") or 0),
             "getgems_api_used": bool(bundle.get("api_used")),
         },
-        "total_matched": len(matched),
+        "total_matched": len(display_pool),
         "shown_count": len(items_out),
         "items": items_out,
         "signals": signals_out,
@@ -1056,6 +1088,6 @@ def analyze_instant_sell(
             "name": ce.name if ce else None,
             "in_registry": ce is not None,
         }
-    if len(matched) > len(items_out):
-        out["omitted"] = {"not_shown": len(matched) - len(items_out)}
+    if len(display_pool) > len(items_out):
+        out["omitted"] = {"not_shown": len(display_pool) - len(items_out)}
     return out

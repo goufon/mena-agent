@@ -399,16 +399,19 @@ def collect_instant_sell(
     *,
     collection_address: str | None = None,
     marketplace: str | None = None,
+    min_price_nano: int | None = None,
+    max_price_nano: int | None = None,
     store: GiftStore | None = None,
     getgems_api=None,
     getgems_pages: int = 2,
     marketapp_pages: int = 1,
     include_unfilled: bool = True,
+    market_probe_collections: int = 12,
     now: int | None = None,
 ) -> dict:
     """Collect active & recent on-chain Instant Sell (`CollectionOffer`) contracts across Getgems
     (`v1` & `v2`) and Marketapp (`marketapp_v1`) — including free 0/N unfilled bids via Toncenter v3
-    `/messages` (`body_hash` for Getgems per-collection deploy comment + `opcode=0x47b1b5c9` for Marketapp).
+    `/messages` (`body_hash` for Getgems deploy comments + `opcode=0x47b1b5c9` for Marketapp).
     """
     from mena_agent.chain import getgems_swap_data
     from mena_agent.chain.getgems_api import GetgemsReadClient
@@ -416,9 +419,30 @@ def collect_instant_sell(
     errors: list[str] = []
     ts = now or int(time.time())
 
+    # Local fixed-sale floors & liquidity from GiftStore first (zero network; guides market-wide probing)
+    fixed_floors: dict[str, dict] = {}
+    liq_by_addr: dict[str, dict] = {}
+    own_store = store is None
+    active_store = store
+    if active_store is None:
+        try:
+            active_store = GiftStore()
+        except Exception:
+            active_store = None
+    try:
+        if active_store is not None:
+            fixed_floors = active_store.fixed_collection_floors()
+            liq_cid = active_store.collection_liquidity_map()
+            cid_addr = dict(active_store._db.execute("SELECT id, address FROM collection").fetchall())
+            liq_by_addr = {cid_addr[cid]: lq for cid, lq in liq_cid.items() if cid in cid_addr}
+    finally:
+        if own_store and active_store is not None:
+            active_store.close()
+
     senders: list[str] = []
     seen: set[str] = set()
     unfilled_scanned = False
+    probed_collections = 0
 
     # 1. Free 0/N unfilled on-chain discovery via Toncenter v3 /messages (zero paid APIs!)
     if include_unfilled:
@@ -443,6 +467,46 @@ def collect_instant_sell(
                             senders.append(dst)
                 except ToncenterError as exc:
                     errors.append(f"messages (getgems_unfilled): {exc}")
+        elif collection_address is None and marketplace in (None, "getgems") and market_probe_collections > 0 and liq_by_addr:
+            # Market-wide mode: probe active 0/N Getgems books for top liquid gift collections in one pass.
+            probe_candidates: list[tuple[float, str, str]] = []
+            for caddr, lq in liq_by_addr.items():
+                if lq.get("liquidity_tier") not in ("high", "medium"):
+                    continue
+                ce = registry.collection(caddr)
+                if ce is None or not ce.gift or not ce.name:
+                    continue
+                fl_nano = (fixed_floors.get(caddr) or {}).get("floor_nano")
+                if min_price_nano is not None and fl_nano is not None and fl_nano < int(min_price_nano * 0.8):
+                    continue
+                if max_price_nano is not None and fl_nano is not None and fl_nano > int(max_price_nano * 1.25):
+                    continue
+                spd = float(lq.get("sales_per_day") or 0.0)
+                if lq.get("liquidity_tier") == "high":
+                    spd += 10_000.0  # prioritize high-liquidity collections first
+                probe_candidates.append((spd, caddr, ce.name))
+            probe_candidates.sort(key=lambda x: (-x[0], x[2]))
+            for _score, _caddr, cname in probe_candidates[:market_probe_collections]:
+                bh = getgems_swap_data.collection_offer_body_hash(cname)
+                try:
+                    ans = client.get(
+                        "/messages",
+                        [
+                            ("body_hash", bh),
+                            ("direction", "in"),
+                            ("limit", 10),
+                        ],
+                    )
+                    unfilled_scanned = True
+                    probed_collections += 1
+                    for m in ans.get("messages") or []:
+                        dst = tc.raw(m.get("destination"))
+                        if dst and dst not in seen:
+                            seen.add(dst)
+                            senders.append(dst)
+                except ToncenterError as exc:
+                    errors.append(f"messages (getgems_probe {cname}): {exc}")
+                    break
         if marketplace in (None, "marketapp"):
             try:
                 ans = client.get(
@@ -521,32 +585,13 @@ def collect_instant_sell(
             if err2:
                 errors.append(err2)
 
-    # Local fixed-sale floors & liquidity from GiftStore (zero network)
-    fixed_floors: dict[str, dict] = {}
-    liq_by_addr: dict[str, dict] = {}
-    own_store = store is None
-    active_store = store
-    if active_store is None:
-        try:
-            active_store = GiftStore()
-        except Exception:
-            active_store = None
-    try:
-        if active_store is not None:
-            fixed_floors = active_store.fixed_collection_floors()
-            liq_cid = active_store.collection_liquidity_map()
-            cid_addr = dict(active_store._db.execute("SELECT id, address FROM collection").fetchall())
-            liq_by_addr = {cid_addr[cid]: lq for cid, lq in liq_cid.items() if cid in cid_addr}
-    finally:
-        if own_store and active_store is not None:
-            active_store.close()
-
     return {
         "scope": "instant_sell",
         "fetched_at": ts,
         "collection_address": collection_address,
         "scanned_contracts": len(senders),
         "unfilled_scanned": unfilled_scanned,
+        "probed_collections": probed_collections,
         "account_states": account_states,
         "api_used": api_used,
         "api_offers": api_offers,
