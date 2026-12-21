@@ -1138,9 +1138,11 @@ def format_report(res: dict) -> str:
         ar_txt += f" (change_price: {pc['updated']} обн., {pc['dropped']} снижений)"
     cb_n = res.get("collection_bids_checked") or 0
     cb_txt = f", Instant Sell {cb_n}" if cb_n else ""
+    wa_n = res.get("watch_auctions_checked") or 0
+    wa_txt = f", Watchlist {wa_n}" if wa_n else ""
     lines = [
         f"Монитор Shadow Mode ({res['as_of']}): "
-        f"проверено аукционов {res['bids_checked']}, покупок {res['buys_checked']}, P2P {res['p2p_checked']}{cb_txt}; "
+        f"проверено аукционов {res['bids_checked']}{wa_txt}, покупок {res['buys_checked']}, P2P {res['p2p_checked']}{cb_txt}; "
         f"событий {len(res['events'])}, авто-закрытий {res['settled_count']}, снайпов {res['snipes_found']}{ar_txt}"
     ]
     if not res["events"]:

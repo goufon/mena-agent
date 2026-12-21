@@ -187,3 +187,45 @@ def test_monitor_watch_auction_window_and_timestop_alerts(reg, tmp_path):
         assert len(msgs) == 1
         assert "Окно входа (Watchlist)" in msgs[0]
         assert "Time-Stop висяка" in msgs[0]
+
+        # Console report includes Watchlist count
+        from mena_agent.monitor import format_report
+        rep_txt = format_report(res)
+        assert "Watchlist 2" in rep_txt
+
+
+def test_compact_portfolio_report_shows_all_open_and_paper_list_decisions_filters(tmp_path):
+    from mena_agent.journal import build_journal_tools
+
+    with PaperJournal(tmp_path / "j.sqlite", starting_bankroll_gram=500) as j:
+        tools = build_journal_tools(j)
+        # Create 20 open positions (> old 15 truncation cap!) with long theses
+        for i in range(1, 21):
+            j.record_decision(
+                action="watch_auction" if i <= 5 else "buy",
+                strategy="auction_late" if i <= 5 else ("fast_flip" if i <= 12 else "rare_hold"),
+                asset_address=f"0:{i:064x}",
+                collection="Pet Snakes" if i % 2 == 0 else "Witch Hats",
+                marketplace="Fragment",
+                entry_gram=5,
+                target_exit_gram=7,
+                offer_checked=True,
+                thesis=f"Decision #{i} " + ("long detailed analysis text " * 25),
+                now_ts=NOW - i * 3600,
+            )
+
+        summary, rep = tools["paper_portfolio_report"].handler({})
+        assert len(rep["open_positions"]) == 20
+        assert "[WATCH #1 · auction_late]" in summary
+        assert "[OPEN #20 · rare_hold]" in summary
+        assert all("thesis_short" in p and len(p["thesis_short"]) <= 120 and "thesis" not in p for p in rep["open_positions"])
+
+        # Filter via paper_list_decisions (compact vs full thesis)
+        lst_txt, lst_data = tools["paper_list_decisions"].handler({"strategy": "fast_flip", "limit": 50})
+        assert lst_data["count"] == 7
+        assert all(d["strategy"] == "fast_flip" for d in lst_data["decisions"])
+        assert "Записи журнала L1 (найдено 7)" in lst_txt
+
+        _, full_one = tools["paper_list_decisions"].handler({"decision_id": 1, "include_full_thesis": True})
+        assert full_one["count"] == 1
+        assert len(full_one["decisions"][0]["thesis"]) > 400

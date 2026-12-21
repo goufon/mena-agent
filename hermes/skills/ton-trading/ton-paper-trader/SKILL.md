@@ -16,12 +16,13 @@ Run realistic, multi-channel paper trading on live TON mainnet data to test stra
 
 ## Portfolio Risk Rules & Multi-Strategy A/B Lab (ADR-0091)
 - **Tag every trade with `strategy`** so `paper_portfolio_report` and `/stats` compare real `PnL`, `win-rate`, and `ROI/day`:
-  - `fast_flip` — liquid fixed-sale snipes & `change_price` drops (`+12–25%` target; markdown after **3d**, hard Time-Stop **7d**).
-  - `rare_hold` — rare combos (`Black`/`Onyx Black`/`monochrome`) & rare mint numbers (`#1–#99`, `palindrome`, `repdigit`; `+35–100%` target; markdown **7d**, Time-Stop **21d**).
-  - `auction_late` — two-phase auctions (`watch_auction` when `> 2h` left with zero cash lock → `bid` in the final anti-snipe window: `~65 min` on Fragment, `~6 min` on Getgems; Time-Stop **7d** once won).
+  - `fast_flip` — liquid fixed-sale snipes & `change_price` drops with **fast 1–3d turnover (`+15–30%` target, priced below the 2nd peer at a real discount so it sells quickly)**; markdown after **3d**, hard Time-Stop **7d**. Do NOT tag a `+50–100%` rare-model hold priced right at the 2nd peer as `fast_flip` — that belongs in `rare_hold`!
+  - `rare_hold` — rare combos (`Black`/`Onyx Black`/`monochrome`), rare models (`~0.5–2%` rarity), & rare mint numbers (`#1–#99`, `palindrome`, `repdigit`; `+35–100%` target; markdown **7d**, Time-Stop **21d**).
+  - `auction_late` — two-phase auctions (`watch_auction` when `> 2h` left on Fragment / `> 15m` on Getgems with zero cash lock → `bid` in the final anti-snipe window: `~65 min` on Fragment, `~6 min` on Getgems; Time-Stop **7d** once won). Because `watch_auction` locks `0 GRAM`, scan up to `max_auction_hours=168` (full 7-day Fragment cycle) for Watchlist!
   - `instant_sell` — on-chain `collection_bid` with `kill-switch` (`bid * 1.08`; Time-Stop **7d** once filled).
   - `p2p_arb` — unlisted `make_offer` / `swap` & outbound `sell_offer` (Time-Stop **14d**).
-- **Exact exit fees:** ALWAYS read exact marketplace fee from `ton_check_offer` (Fragment resale = **5%**, Getgems = **5%**, Marketapp = **5%**, Mena = **0.1 GRAM** — do NOT under-estimate Fragment fee as `2%`!).
+- **Exact exit fees (NEVER confuse entry fee with resale exit fee!):** `ton_check_offer` shows the *current purchase* contract fee (which can be `0–2%`), but when estimating net profit and `est_fee_gram` for resale, ALWAYS budget the **exit marketplace fee on `target_exit_gram`** (**5%** on Fragment / Getgems / Marketapp + `0.25 GRAM` round-trip gas; `0.1 GRAM` flat on Mena).
+- **Batch size hygiene for `paper_record_decision`:** record decisions in small batches (**1–3 calls per turn**) with dense, factual `thesis` (`150–300` chars) so large JSON tool payloads never truncate or break.
 - **Single-trade cap:** `<= 30%` of virtual equity per position (includes `entry + fees`).
 - **Single-collection cap:** `<= 40%` of virtual equity in one collection (and avoid buying a 3rd gift into a collection that already has 2 unsold open positions).
 - **Free cash reserve:** keep `>= 25%` virtual cash free for sudden snipes or auction opportunities.
@@ -29,8 +30,9 @@ Run realistic, multi-channel paper trading on live TON mainnet data to test stra
 - **Token efficiency:** ALWAYS call `ton_check_offer` and `ton_nft_history` with `response_format="concise"` (use `"detailed"` only if a specific field is missing).
 
 ## Step 1 — Load State & Past Experience
-1. Call `paper_portfolio_report` to check virtual available GRAM, open positions, collection exposure, and realized PnL.
-2. Call `paper_get_lessons` and obey all `validated` lessons (and respect `hypothesis` lessons unless explicitly testing a counter-hypothesis with stated reason).
+1. Call `paper_portfolio_report` (compact summary showing ALL open positions without truncation, strategy ranking, stale Time-Stop holdings, and `recent_skipped`) and `paper_get_lessons`.
+2. If you need the full un-truncated `thesis` or filtered view of specific decisions (e.g. old `make_offer`s or a single `decision_id`), call `paper_list_decisions(status=..., action=..., strategy=..., decision_id=..., include_full_thesis=true)`.
+3. Obey all `validated` lessons (and respect `hypothesis` lessons unless explicitly testing a counter-hypothesis with stated reason).
 
 ## Step 2 — Re-Check Open Paper Positions First (Honest Exit Validation)
 For each open position in `paper_portfolio_report`:
@@ -60,7 +62,7 @@ Follow `/ton-gift-hunter` and `/ton-offer-safety` across **all 4 channels** (as 
 
 Channels to cover:
 1. **Fixed-price sales (target 3 `buy`):** `ton_market_search(scope="underpriced", deal_kind="sale", max_price_gram=..., driver="auto", limit=15)` and/or `driver="pattern"` for mispriced numbers (`#1–#9`, `#10–#99`, `#100–#999`, `repdigit`, `palindrome`, `monochrome`). Check both cheap (`2–10 GRAM`) and mid-tier candidates.
-2. **Auctions (target 3 `bid`):** `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=72, max_price_gram=..., driver="auto", limit=15)` — verify live `end_time`, `min_next_bid`, leader wallet, `collection_liquidity`, and compute a strict `max_bid`. Remember: on Fragment auctions, the leader's current bid is ALREADY escrowed in the contract (low remaining balance = weak competitor, NOT fake bid). For fresh primary/first-holder auctions (`sales == 0`, age `<= 3d`), evaluate collection sales velocity (`liquidity_tier` high/medium) instead of requiring prior resale of that exact token.
+2. **Auctions (target 2–3 `watch_auction` or `bid`):** `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=168, max_price_gram=..., driver="auto", limit=15)` for two-phase Watchlist (`0 GRAM` cash lock!), or `max_auction_hours=72` for imminent bids — verify live `end_time`, `anti_snipe_sec`, `min_next_bid`, leader wallet, `collection_liquidity`, and compute a strict `max_bid` using the **5% resale exit fee**. Remember: on Fragment auctions, the leader's current bid is ALREADY escrowed in the contract (low remaining balance = weak competitor, NOT fake bid). For fresh primary/first-holder auctions (`sales == 0`, age `<= 3d`), evaluate collection sales velocity (`liquidity_tier` high/medium) instead of requiring prior resale of that exact token.
 3. **P2P deals — unlisted buy offers/swaps AND proactive outbound sales (target 3 total across `make_offer` / `swap` / `sell_offer`):**
    - **Unlisted buys (`make_offer` / `swap`):** find active holders via `ton_gift_search(order="not_on_sale", owner_active_days=14)` or `ton_market_search(scope="holders", owner_active_days=14)`, check `ton_trader_profile` + `ton_nft_history`, pick the venue the holder actually uses (`Getgems` → `make_offer`, `Marketapp` → `make_offer` or `swap`, `Mena` → `swap`, `Fragment` → direct outreach comment).
    - **Proactive outbound sale (`sell_offer`):** for at least one open held position, find active collectors holding similar gifts in the same collection with sufficient balance via `ton_market_search(scope="holders", collection="<Name>", min_nfts_in_collection=2, owner_active_days=14, min_balance_gram=<target_exit>)`, verify venue preference via `ton_trader_profile`, and record `action="sell_offer"` (with buyer wallet, preferred venue, and non-spam encrypted-comment draft in `thesis`).
