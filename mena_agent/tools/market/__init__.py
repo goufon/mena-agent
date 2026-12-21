@@ -222,6 +222,7 @@ def get_market_search(
             bundle = collect_instant_sell(
                 client, registry,
                 collection_address=coll_addr, marketplace=mp_norm,
+                min_price_nano=min_nano, max_price_nano=max_nano,
                 store=store, getgems_api=getgems_api, now=now,
             )
             result = analyze_instant_sell(

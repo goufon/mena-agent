@@ -465,5 +465,83 @@ def test_getgems_collection_offer_v2_decoder_body_hash_and_free_unfilled_discove
         assert res["collection_summary"]["top_active_bid_gram"] == "6.27"
         assert res["collection_summary"]["max_safe_bid_gram"] == "6.8"
         assert res["collection_summary"]["recommended_bid_gram"] == "6.32"
+
+        # Card & legend MUST emit friendly EQ… collection address verbatim (never force LLM hex->EQ math!)
+        from mena_agent.agent.tools import TOOLS
+        from mena_agent.mcp.server import _format_ton_output
+        from mena_agent.ton.address import to_friendly
+        text_out, _ = _format_ton_output(TOOLS[MARKET], res)
+        assert to_friendly(gift_coll.address, bounceable=True) in text_out
+    finally:
+        store.close()
+
+
+def test_instant_sell_market_wide_auto_probes_liquid_collections_and_surfaces_viable_first(reg, monkeypatch, tmp_path):
+    from mena_agent.tools.market import collect_instant_sell
+    from mena_agent.ton.address import to_friendly
+
+    monkeypatch.delenv("GETGEMS_API_KEY", raising=False)
+    c_tight = next(c for c in reg.collections.values() if c.gift and c.name == "Xmas Stockings")
+    c_viable = next(c for c in reg.collections.values() if c.gift and c.name == "Jelly Bunnies")
+    bh_tight = getgems_swap_data.collection_offer_body_hash(c_tight.name)
+    bh_viable = getgems_swap_data.collection_offer_body_hash(c_viable.name)
+
+    o_tight_hi = "0:" + "1" * 63 + "a"
+    o_tight_lo = "0:" + "1" * 63 + "b"
+    o_viable = "0:" + "2" * 63 + "c"
+
+    boc_tight_hi = _make_getgems_co_v2_boc(collection=c_tight.address, price_nano=7_600_000_000, total_count=2, filled_count=0)
+    boc_tight_lo = _make_getgems_co_v2_boc(collection=c_tight.address, price_nano=6_000_000_000, total_count=2, filled_count=0)
+    boc_viable = _make_getgems_co_v2_boc(collection=c_viable.address, price_nano=12_000_000_000, total_count=3, filled_count=0)
+
+    class _FakeProbeTC:
+        def get(self, path: str, params=None):
+            p = dict(params or [])
+            if path == "/messages":
+                if p.get("body_hash") == bh_tight:
+                    return {"messages": [{"destination": o_tight_hi.upper()}, {"destination": o_tight_lo.upper()}]}
+                if p.get("body_hash") == bh_viable:
+                    return {"messages": [{"destination": o_viable.upper()}]}
+                return {"messages": []}
+            if path == "/transactions":
+                return {"transactions": []}
+            if path == "/accountStates":
+                v2 = "BdJ0avGMnYqo3x3X99RwPoyQ0jzWkguGAGGUrgRkLLo="
+                return {
+                    "accounts": [
+                        {"address": o_tight_hi.upper(), "code_hash": v2, "data_boc": boc_tight_hi},
+                        {"address": o_tight_lo.upper(), "code_hash": v2, "data_boc": boc_tight_lo},
+                        {"address": o_viable.upper(), "code_hash": v2, "data_boc": boc_viable},
+                    ]
+                }
+            return {}
+
+    store = GiftStore(tmp_path / "gifts.sqlite")
+    try:
+        ts = float(NOW)
+        for idx, (ce, fl, spd) in enumerate([(c_tight, 8 * 10**9, 90.0), (c_viable, 15 * 10**9, 50.0)]):
+            cid = store._collection_id(ce.address)
+            with store._db:
+                store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 10 WHERE id = ?", (ts, ts, cid))
+                store._db.execute("INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 10, 10, ?)", (cid, ts, ts, fl))
+                gb = bytes.fromhex(f"{0x9000 + idx:064x}")
+                store._db.execute("INSERT INTO gift(address, collection, number) VALUES (?, ?, ?)", (gb, cid, 1 + idx))
+                store._db.execute("INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, 'priced', ?, NULL)", (gb, cid, f"0:{0x9100 + idx:064x}", fl, ts))
+            store.save_collection_liquidity(ce.address, {"sales_per_day": spd, "transfers_per_day": 200.0, "confirmed_sales": 10, "liquidity_tier": "high", "recent_sale_median_nano": fl}, now=lambda: ts)
+
+        bundle = collect_instant_sell(_FakeProbeTC(), reg, collection_address=None, max_price_nano=20 * 10**9, store=store, now=NOW)
+        assert bundle["probed_collections"] == 2
+        res = analyze_instant_sell(bundle, reg, collection_address=None, limit=10)
+        # Deduplicated to 1 top competing active bid per collection, with outbid_viable=True sorted FIRST!
+        assert len(res["items"]) == 2
+        assert res["items"][0]["collection_name"] == "Jelly Bunnies" and res["items"][0]["outbid_viable"] is True
+        assert res["items"][1]["collection_name"] == "Xmas Stockings" and res["items"][1]["outbid_viable"] is False
+        assert res["items"][1]["price_gram"] == "7.6"  # kept TOP competing bid, not lower 6.0
+
+        from mena_agent.agent.tools import TOOLS
+        from mena_agent.mcp.server import _format_ton_output
+        text_out, _ = _format_ton_output(TOOLS[MARKET], res)
+        assert to_friendly(c_viable.address, bounceable=True) in text_out
+        assert to_friendly(c_tight.address, bounceable=True) in text_out
     finally:
         store.close()

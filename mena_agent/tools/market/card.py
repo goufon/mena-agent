@@ -34,7 +34,10 @@ def card(result: dict, labels: Labels) -> list[str]:
     coll_txt = ""
     if coll:
         cname = coll.get("name") or labels.tag(coll["address"])
-        coll_txt = f" · {cname}"
+        if scope == "instant_sell" and coll.get("name") and coll.get("address"):
+            coll_txt = f" · {cname} ({labels.tag(coll['address'])})"
+        else:
+            coll_txt = f" · {cname}"
     lines = [f"Рынок TON ({SCOPE_RU.get(scope, scope)}{coll_txt}) — {state}, на {result.get('as_of') or '—'}"]
 
     if ms := result.get("market_stats"):
@@ -138,10 +141,15 @@ def card(result: dict, labels: Labels) -> list[str]:
     elif scope == "instant_sell":
         for o in items:
             cname = o.get("collection_name") or labels.tag(o["collection_address"])
+            coll_disp = (
+                f"{cname} ({labels.tag(o['collection_address'])})"
+                if o.get("collection_name") and o.get("collection_address")
+                else cname
+            )
             st_txt = "АКТИВЕН" if o.get("active") else "завершён"
             mp = o.get("marketplace") or "—"
             fills = f"{o.get('filled_count', 0)}/{o['total_count']}" if o.get("total_count") else f"{o.get('filled_count', 0)}"
-            parts = [f"[{st_txt} · {mp}] {cname}: бид {o['price_gram']} GRAM (исполнено {fills})"]
+            parts = [f"[{st_txt} · {mp}] {coll_disp}: бид {o['price_gram']} GRAM (исполнено {fills})"]
             if o.get("fixed_floor_gram"):
                 sp = o.get("spread_vs_floor_pct")
                 sp_txt = f" ({sp:+.1f}%)" if sp is not None else ""
