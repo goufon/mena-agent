@@ -18,6 +18,7 @@ from mena_agent.chain import auction_data, fragment_data, sale_data, toncenter a
 from mena_agent.chain.bundle_fetch import batched, raw_upper
 from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time
 from mena_agent.journal import PaperJournal
+from mena_agent.monitor.notify import fragment_slug
 from mena_agent.registry import Registry, load as load_registry
 from mena_agent.ton.address import AddressError, to_friendly
 from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
@@ -261,6 +262,43 @@ def _fetch_contract_created_ts(client: ToncenterClient, contract: str, errors: l
     return None
 
 
+def _detect_sale_marketplace(registry: Registry, fee_wallet: str | None, factory: str | None) -> str | None:
+    fw = registry.fee_wallets.get(fee_wallet) if fee_wallet else None
+    if fw and fw.confirmed:
+        return fw.marketplace
+    fac = registry.factories.get(factory) if factory else None
+    if fac and fac.confirmed:
+        return fac.marketplace
+    return None
+
+
+def _cooldown_ts_and_price(entry: object) -> tuple[float, int | None]:
+    if isinstance(entry, dict):
+        ts_val = float(entry.get("ts") or 0.0)
+        p = entry.get("price_nano")
+        return ts_val, (int(p) if p is not None else None)
+    try:
+        return float(entry), None
+    except (TypeError, ValueError):
+        return 0.0, None
+
+
+def _is_cooled_down(cache: dict, key: str, cur_price_nano: int, *, ts: int, cooldown_s: float, drop_pct: float = 10.0) -> bool:
+    """Return True if `key` is still inside cooldown AND its price has NOT dropped by >= `drop_pct`."""
+    raw = cache.get(key)
+    if raw is None:
+        return False
+    saved_ts, saved_price = _cooldown_ts_and_price(raw)
+    if (ts - saved_ts) >= cooldown_s:
+        del cache[key]
+        return False
+    if saved_price is not None and saved_price > 0 and cur_price_nano > 0:
+        if cur_price_nano * 100 <= saved_price * int(100 - drop_pct):
+            del cache[key]
+            return False
+    return True
+
+
 def _verify_live_sale_candidates(
     client: ToncenterClient,
     candidates: list[dict],
@@ -270,38 +308,42 @@ def _verify_live_sale_candidates(
     max_age_days: int,
     stale_snipes: dict,
     errors: list[str],
-) -> list[tuple[dict, int | None]]:
+) -> list[tuple[dict, int | None, str | None]]:
     """Batch-verify fixed-sale snipe candidates live on-chain before alerting Telegram.
 
     Drops already-completed sales, listings whose price jumped >5%, and dead/stale listings
-    older than `max_age_days` (recording rejected stale NFTs so they aren't re-polled).
-    Gracefully keeps candidates whose state wasn't returned (offline/transient fallback).
+    older than `max_age_days` (recording rejected stale NFTs with price so price drops re-trigger).
+    Also resolves the confirmed marketplace (Fragment / Getgems / Marketapp) with zero extra HTTP calls.
     """
     if not candidates:
         return []
     contracts = [c["contract"] for c in candidates if c.get("contract")]
     states = _fetch_account_states(client, contracts, errors) if contracts else {}
     gift_v1_lookups = 0
-    verified: list[tuple[dict, int | None]] = []
+    verified: list[tuple[dict, int | None, str | None]] = []
 
     for cand in candidates:
         caddr = cand.get("contract")
-        st = states.get(caddr) if caddr else None
+        if not caddr:
+            verified.append((cand, None, "Fragment"))
+            continue
+        st = states.get(caddr)
         if not st or not st.get("data_boc"):
-            verified.append((cand, None))
+            verified.append((cand, None, None))
             continue
         cc = registry.contract_codes.get(st.get("code_hash"))
         if not cc or cc.type != "fixprice_sale" or cc.version not in sale_data.VERSIONS:
-            verified.append((cand, None))
+            verified.append((cand, None, "Fragment" if (cc and cc.type == "telemint") else None))
             continue
         sd = sale_data.details(st["data_boc"], cc.version)
         if sd is None:
-            verified.append((cand, None))
+            verified.append((cand, None, None))
             continue
         if sd.complete:
             continue
         if sd.nano > 0 and sd.nano > int(cand["price_nano"]) * 105 // 100:
             continue
+        mp = _detect_sale_marketplace(registry, sd.fee_wallet, sd.marketplace)
         created_ts = sd.created_at
         if created_ts is None and cc.version == "gift_v1" and caddr and gift_v1_lookups < 5:
             gift_v1_lookups += 1
@@ -310,9 +352,9 @@ def _verify_live_sale_candidates(
         if created_ts is not None and created_ts > 0 and ts >= created_ts:
             age_days = max(0, int((ts - created_ts) // 86400))
             if max_age_days >= 0 and age_days > max_age_days:
-                stale_snipes[cand["nft"]] = ts
+                stale_snipes[cand["nft"]] = {"ts": ts, "price_nano": int(cand["price_nano"])}
                 continue
-        verified.append((cand, age_days))
+        verified.append((cand, age_days, mp))
     return verified
 
 
@@ -375,6 +417,8 @@ def _check_floor_drops(
         lq = liq_by_addr.get(addr) or {}
         tier = lq.get("liquidity_tier")
         coll_eq = _friendly(addr)
+        ce = registry.collection(addr)
+        slug = fragment_slug(ce.alias or ce.name) if (ce and ce.gift) else None
 
         if is_portfolio:
             if priced_n < 5 or drop_pct < cfg.portfolio_floor_drop_pct:
@@ -386,6 +430,7 @@ def _check_floor_drops(
                 collection=cname,
                 data={
                     "collection_address": coll_eq,
+                    "fragment_slug": slug,
                     "prev_floor_gram": _gram(high_nano),
                     "floor_gram": _gram(cur_nano),
                     "drop_pct": drop_pct,
@@ -403,6 +448,7 @@ def _check_floor_drops(
                 collection=cname,
                 data={
                     "collection_address": coll_eq,
+                    "fragment_slug": slug,
                     "prev_floor_gram": _gram(high_nano),
                     "floor_gram": _gram(cur_nano),
                     "drop_pct": drop_pct,
@@ -457,6 +503,7 @@ def _check_collection_bids(
         coll_eq = _friendly(coll_addr)
         ce = registry.collection(coll_addr)
         cname = pos.get("collection") or (ce.name if ce else coll_eq)
+        slug = fragment_slug(ce.alias or ce.name) if (ce and ce.gift) else None
         bid_nano = int(round(Fraction(str(pos["entry_gram"])) * _UNIT))
         kill_nano = int(round(bid_nano * (100.0 + cfg.collection_bid_kill_margin_pct) / 100.0))
 
@@ -482,6 +529,8 @@ def _check_collection_bids(
                 decision_id=did, collection=cname,
                 data={
                     "collection_address": coll_eq,
+                    "fragment_slug": slug,
+                    "marketplace": pos.get("marketplace"),
                     "bid_gram": _gram(bid_nano),
                     "floor_gram": _gram(fl_nano),
                     "kill_floor_gram": _gram(kill_nano),
@@ -835,12 +884,14 @@ def run_watch_cycle(
             ignore_nfts |= {sk["asset_address"] for sk in (rep.get("recent_skipped") or []) if sk.get("asset_address")}
             alerted = state["alerted_snipes"]
             stale_snipes = state["stale_snipes"]
-            # Drop expired alert & stale-listing cooldown entries
+            # Drop expired alert & stale-listing cooldown entries (supports both legacy floats and {ts, price_nano})
             for k in list(alerted):
-                if (ts - float(alerted[k])) >= cfg.alert_cooldown_s:
+                saved_ts, _ = _cooldown_ts_and_price(alerted[k])
+                if (ts - saved_ts) >= cfg.alert_cooldown_s:
                     del alerted[k]
             for k in list(stale_snipes):
-                if (ts - float(stale_snipes[k])) >= cfg.stale_snipe_cooldown_s:
+                saved_ts, _ = _cooldown_ts_and_price(stale_snipes[k])
+                if (ts - saved_ts) >= cfg.stale_snipe_cooldown_s:
                     del stale_snipes[k]
 
             max_nano = int(round(Fraction(str(cfg.max_price_gram)) * _UNIT))
@@ -859,7 +910,12 @@ def run_watch_cycle(
                 shortlist: list[dict] = []
                 for cand in scan.get("items") or []:
                     nft_raw = cand["nft"]
-                    if nft_raw in ignore_nfts or nft_raw in alerted or nft_raw in stale_snipes:
+                    cur_p_nano = int(cand["price_nano"])
+                    if nft_raw in ignore_nfts:
+                        continue
+                    if _is_cooled_down(alerted, nft_raw, cur_p_nano, ts=ts, cooldown_s=cfg.alert_cooldown_s):
+                        continue
+                    if _is_cooled_down(stale_snipes, nft_raw, cur_p_nano, ts=ts, cooldown_s=cfg.stale_snipe_cooldown_s):
                         continue
                     score = float(cand.get("rank_score") or 0.0)
                     if score < min_score:
@@ -874,7 +930,7 @@ def run_watch_cycle(
                         break
 
                 if kind == "sale" and cfg.verify_live_snipes and shortlist:
-                    verified_pairs = _verify_live_sale_candidates(
+                    verified_triples = _verify_live_sale_candidates(
                         c, shortlist, reg,
                         ts=ts,
                         max_age_days=cfg.max_listing_age_days,
@@ -882,16 +938,20 @@ def run_watch_cycle(
                         errors=errors,
                     )
                 else:
-                    verified_pairs = [(cand, None) for cand in shortlist]
+                    verified_triples = [
+                        (cand, None, ("Fragment" if not cand.get("contract") else None))
+                        for cand in shortlist
+                    ]
 
                 picked = 0
-                for cand, age_days in verified_pairs:
+                for cand, age_days, cand_mp in verified_triples:
                     if picked >= cfg.snipe_limit:
                         break
                     nft_raw = cand["nft"]
                     score = float(cand.get("rank_score") or 0.0)
                     centry = reg.collection(cand["collection_address"])
                     cname = centry.name if centry else cand["collection_address"]
+                    slug = fragment_slug(centry.alias or centry.name) if (centry and centry.gift) else None
                     nft_eq = _friendly(nft_raw)
                     drv = cand["driver"]
                     liq = cand.get("collection_liquidity") or {}
@@ -904,8 +964,9 @@ def run_watch_cycle(
                         hrs_left = round((int(cand["auction_end_ts"]) - ts) / 3600.0, 1)
                         auc_txt = f", до финала ~{hrs_left}ч"
                     age_txt = f", возраст {age_days}д" if age_days is not None else ""
+                    mp_txt = f" @{cand_mp}" if cand_mp else ""
                     msg = (
-                        f"Новый снайп [{kind}] {cname} #{cand.get('number') or '?'}: "
+                        f"Новый снайп [{kind}{mp_txt}] {cname} #{cand.get('number') or '?'}: "
                         f"{_gram(cand['price_nano'])} GRAM (−{drv['discount_vs_next_pct']}% к 2-му {_gram(drv['next_lowest_nano'])}, "
                         f"score {score}, ликв. {tier}{spd_txt}{auc_txt}{age_txt}) · NFT {nft_eq}"
                     )
@@ -917,6 +978,8 @@ def run_watch_cycle(
                         "rank_score": score,
                         "driver": f"{drv['kind']}={drv['value']}",
                         "contract": _friendly(cand.get("contract")) if cand.get("contract") else nft_eq,
+                        "marketplace": cand_mp,
+                        "fragment_slug": slug,
                         "liquidity_tier": liq.get("liquidity_tier"),
                         "sales_per_day": spd,
                     }
@@ -929,7 +992,7 @@ def run_watch_cycle(
                         nft=nft_eq, collection=cname,
                         data=ev_data,
                     ))
-                    alerted[nft_raw] = ts
+                    alerted[nft_raw] = {"ts": ts, "price_nano": int(cand["price_nano"])}
                     summary["snipes_found"] += 1
                     picked += 1
 
@@ -939,6 +1002,7 @@ def run_watch_cycle(
                 events.extend(floor_evs)
 
         # --- Check 6: Open Instant Sell (collection_bid) Kill-Switch & Live Fill Check ---
+        summary["collection_bids_checked"] = len(col_bids)
         if col_bids:
             cb_evs, cb_settled = _check_collection_bids(c, j, s, reg, col_bids, cfg, ts=ts, errors=errors)
             if cb_evs:
@@ -961,9 +1025,11 @@ def format_report(res: dict) -> str:
     """Human-readable Russian summary of one watch cycle."""
     ar = res.get("auto_refresh")
     ar_txt = f"; автообновлено {ar['updated']}/{ar['stale_before']} за {ar['elapsed_s']} с" if ar and ar.get("updated") else ""
+    cb_n = res.get("collection_bids_checked") or 0
+    cb_txt = f", Instant Sell {cb_n}" if cb_n else ""
     lines = [
         f"Монитор Shadow Mode ({res['as_of']}): "
-        f"проверено аукционов {res['bids_checked']}, покупок {res['buys_checked']}, P2P {res['p2p_checked']}; "
+        f"проверено аукционов {res['bids_checked']}, покупок {res['buys_checked']}, P2P {res['p2p_checked']}{cb_txt}; "
         f"событий {len(res['events'])}, авто-закрытий {res['settled_count']}, снайпов {res['snipes_found']}{ar_txt}"
     ]
     if not res["events"]:

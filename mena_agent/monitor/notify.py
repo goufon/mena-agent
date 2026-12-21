@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import html
 import os
+import re
 from datetime import datetime, timedelta, timezone
 
 import httpx
 
 TELEGRAM_MAX_LEN = 3900
 _MSK = timezone(timedelta(hours=3))
+_SLUG_RE = re.compile(r"[^a-z0-9]")
 
 PORTFOLIO_EVENT_KINDS = frozenset({
     "AUCTION_ENDING_SOON",
@@ -76,14 +78,68 @@ def _short_lot(collection: str | None, number: object, max_len: int = 16) -> str
     return f"{base}{num_txt}"
 
 
-def _links_line(nft: str | None) -> str:
-    if not nft or nft == "—":
+def fragment_slug(name_or_alias: str | None) -> str | None:
+    """Convert a Telegram Gift singular alias (e.g. 'Witch Hat', 'B-Day Candle') into a Fragment URL slug."""
+    if not name_or_alias:
+        return None
+    slug = _SLUG_RE.sub("", name_or_alias.strip().lower())
+    return slug or None
+
+
+def marketplace_links(
+    addr_eq: str | None,
+    *,
+    marketplace: str | None = None,
+    slug: str | None = None,
+    number: object = None,
+    is_collection: bool = False,
+) -> str:
+    """Build clickable HTML links prioritizing the actual marketplace where the lot/collection trades."""
+    if not addr_eq or addr_eq == "—":
         return ""
-    e = _esc(nft)
-    return (
-        f'🔗 <a href="https://tonviewer.com/{e}">Tonviewer</a> · '
-        f'<a href="https://getgems.io/nft/{e}">Getgems</a>'
+    e = _esc(addr_eq)
+    mp = (marketplace or "").strip().lower()
+
+    if is_collection:
+        gg = f'<a href="https://getgems.io/collection/{e}">Getgems</a>'
+        ma = f'<a href="https://marketapp.org/collection/{e}">Marketapp</a>'
+        fr = f'<a href="https://fragment.com/gifts/{_esc(slug)}">Fragment</a>' if slug else None
+        tv = f'<a href="https://tonviewer.com/{e}">Tonviewer</a>'
+        if mp == "marketapp":
+            order = [ma, gg, fr, tv]
+        elif mp == "fragment":
+            order = [fr, gg, ma, tv]
+        else:
+            order = [gg, fr, ma, tv]
+        return "🔗 " + " · ".join(x for x in order if x)
+
+    gg = f'<a href="https://getgems.io/nft/{e}">Getgems</a>'
+    ma = f'<a href="https://marketapp.org/nft/{e}">Marketapp</a>'
+    fr = (
+        f'<a href="https://fragment.com/gift/{_esc(slug)}-{_esc(number)}">Fragment</a>'
+        if slug and number is not None
+        else None
     )
+    tv = f'<a href="https://tonviewer.com/{e}">Tonviewer</a>'
+    if mp == "fragment":
+        order = [fr, gg, ma, tv]
+    elif mp == "marketapp":
+        order = [ma, fr, gg, tv]
+    elif mp == "getgems":
+        order = [gg, fr, ma, tv]
+    else:
+        order = [fr, gg, ma, tv] if fr else [gg, ma, tv]
+    return "🔗 " + " · ".join(x for x in order if x)
+
+
+def _links_line(
+    nft: str | None,
+    *,
+    marketplace: str | None = None,
+    slug: str | None = None,
+    number: object = None,
+) -> str:
+    return marketplace_links(nft, marketplace=marketplace, slug=slug, number=number, is_collection=False)
 
 
 def _render_portfolio_card(ev) -> str:
@@ -91,7 +147,12 @@ def _render_portfolio_card(ev) -> str:
     did = f"#{ev.decision_id}" if ev.decision_id is not None else ""
     coll = _esc(ev.collection or "—")
     nft = ev.nft
-    links = _links_line(nft)
+    links = _links_line(
+        nft,
+        marketplace=d.get("marketplace"),
+        slug=d.get("fragment_slug"),
+        number=d.get("number"),
+    )
     addr_line = f"<code>{_esc(nft)}</code>" if nft else ""
 
     if ev.kind == "AUCTION_ENDING_SOON":
@@ -145,7 +206,7 @@ def _render_portfolio_card(ev) -> str:
         ]
         if caddr := d.get("collection_address"):
             ec = _esc(caddr)
-            body.append(f'🔗 <a href="https://getgems.io/collection/{ec}">Getgems</a> · <a href="https://tonviewer.com/{ec}">Tonviewer</a>')
+            body.append(marketplace_links(caddr, slug=d.get("fragment_slug"), is_collection=True))
             body.append(f"<code>{ec}</code>")
     elif ev.kind == "COLLECTION_BID_KILL_SWITCH":
         head = f"🚨 <b>Kill-Switch Instant Sell · {did} {coll}</b>"
@@ -156,7 +217,7 @@ def _render_portfolio_card(ev) -> str:
         ]
         if caddr := d.get("collection_address"):
             ec = _esc(caddr)
-            body.append(f'🔗 <a href="https://getgems.io/collection/{ec}">Getgems</a>')
+            body.append(marketplace_links(caddr, marketplace=d.get("marketplace"), slug=d.get("fragment_slug"), is_collection=True))
             body.append(f"<code>{ec}</code>")
     elif ev.kind == "COLLECTION_BID_FILLED":
         head = f"⚡ <b>Исполнен Instant Sell бид · {did} {coll}</b>"
@@ -167,7 +228,7 @@ def _render_portfolio_card(ev) -> str:
         ]
         if caddr := d.get("collection_address"):
             ec = _esc(caddr)
-            body.append(f'🔗 <a href="https://getgems.io/collection/{ec}">Getgems</a>')
+            body.append(marketplace_links(caddr, marketplace=d.get("marketplace"), slug=d.get("fragment_slug"), is_collection=True))
             body.append(f"<code>{ec}</code>")
     else:
         head = f"ℹ️ <b>{_esc(ev.kind)} · {did} {coll}</b>"
@@ -205,7 +266,8 @@ def _render_snipe_cards(events: list, *, is_auction: bool) -> str:
     for idx, ev in enumerate(events, 1):
         d = ev.data or {}
         num = f" #{d['number']}" if d.get("number") is not None else ""
-        title = f"<b>{idx}. {_esc(ev.collection or 'NFT')}{_esc(num)}</b>"
+        mp_badge = f" · <code>{_esc(d['marketplace'])}</code>" if d.get("marketplace") else ""
+        title = f"<b>{idx}. {_esc(ev.collection or 'NFT')}{_esc(num)}</b>{mp_badge}"
         p0 = _short_price(d.get("price_gram"))
         p1 = _short_price(d.get("next_lowest_gram"))
         disc = d.get("discount_pct")
@@ -222,7 +284,12 @@ def _render_snipe_cards(events: list, *, is_auction: bool) -> str:
         if d.get("driver"):
             extra.append(f"<i>{_esc(d['driver'])}</i>")
         lines = [title, line2, " · ".join(extra)]
-        if links := _links_line(ev.nft):
+        if links := _links_line(
+            ev.nft,
+            marketplace=d.get("marketplace"),
+            slug=d.get("fragment_slug"),
+            number=d.get("number"),
+        ):
             lines.append(links)
         if ev.nft:
             lines.append(f"<code>{_esc(ev.nft)}</code>")
@@ -246,7 +313,7 @@ def _render_floor_drop_block(events: list) -> str:
         line = f"<b>{_esc(ev.collection or '—')}</b>: {prev_p} → <b>{cur_p} GRAM</b> (<b>−{_esc(d.get('drop_pct'))}%</b>)"
         if caddr:
             ec = _esc(caddr)
-            line += f'\n🔗 <a href="https://getgems.io/collection/{ec}">Getgems</a> · <code>{ec}</code>'
+            line += "\n" + marketplace_links(caddr, slug=d.get("fragment_slug"), is_collection=True) + f"\n<code>{ec}</code>"
         cards.append(line)
     table = "<pre>" + _esc("\n".join(rows)) + "</pre>"
     tag = "blockquote expandable" if len(events) >= 2 else "blockquote"
@@ -351,6 +418,7 @@ def send_telegram_alert(
     text: str,
     *,
     parse_mode: str | None = "HTML",
+    reply_markup: dict | None = None,
     bot_token: str | None = None,
     chat_id: str | None = None,
     client: httpx.Client | None = None,
@@ -371,7 +439,7 @@ def send_telegram_alert(
     own_client = client is None
     hc = client or httpx.Client(timeout=timeout)
     try:
-        for chunk in payloads:
+        for idx, chunk in enumerate(payloads):
             body_json: dict = {
                 "chat_id": cid,
                 "text": chunk,
@@ -379,6 +447,8 @@ def send_telegram_alert(
             }
             if parse_mode:
                 body_json["parse_mode"] = parse_mode
+            if reply_markup and idx == len(payloads) - 1:
+                body_json["reply_markup"] = reply_markup
             resp = hc.post(url, json=body_json)
             if resp.status_code != 200:
                 return False, f"Telegram HTTP {resp.status_code}"
