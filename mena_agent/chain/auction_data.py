@@ -56,6 +56,7 @@ class AuctionDetails(NamedTuple):
     jetton_wallet: str | None = None
     is_jetton_mode: bool = False
     is_broken_state: bool = False
+    step_time: int = 0
 
 
 def _raw(address) -> str | None:
@@ -95,7 +96,7 @@ def details(data_boc: str | None, version: str) -> AuctionDetails | None:
             min_bid = const.load_coins()
             max_bid = const.load_coins()
             min_step = const.load_coins()
-            const.load_uint(32)  # step_time
+            step_time = const.load_uint(32)
             nft = _raw(const.load_address())
             created_at = const.load_uint(32)
             fee_pct, roy_pct = _pct(mp_factor, mp_base), _pct(roy_factor, roy_base)
@@ -110,6 +111,7 @@ def details(data_boc: str | None, version: str) -> AuctionDetails | None:
                 fee_wallet=fee_wallet, fee_percent=fee_pct,
                 royalty_address=royalty_addr, royalty_percent=roy_pct,
                 is_broken_state=broken,
+                step_time=step_time,
             )
 
         # v3r3 and v4r1
@@ -142,7 +144,7 @@ def details(data_boc: str | None, version: str) -> AuctionDetails | None:
         min_bid = const.load_coins()
         max_bid = const.load_coins()
         min_step = const.load_uint(7)
-        const.load_uint(17)  # step_time
+        step_time = const.load_uint(17)
         nft = _raw(const.load_address())
         created_at = const.load_uint(32)
 
@@ -172,6 +174,7 @@ def details(data_boc: str | None, version: str) -> AuctionDetails | None:
             royalty_address=royalty_addr, royalty_percent=roy_pct,
             jetton_master=jetton_master, jetton_wallet=jetton_wallet,
             is_jetton_mode=is_jetton_mode, is_broken_state=broken,
+            step_time=step_time,
         )
     except Exception:
         return None

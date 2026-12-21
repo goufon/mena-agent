@@ -34,8 +34,9 @@ from .notify import (
 
 BOT_COMMANDS: tuple[tuple[str, str], ...] = (
     ("portfolio", "Сводка портфеля и баланса"),
+    ("stats", "Рейтинг стратегий (PnL, ROI/день, Time-Stop)"),
     ("buys", "Открытые покупки (buy)"),
-    ("auctions", "Открытые аукционы (bid)"),
+    ("auctions", "Открытые аукционы и Watchlist"),
     ("instant", "Instant Sell биды и kill-switch"),
     ("p2p", "P2P-предложения и обмены"),
     ("closed", "Закрытые сделки и PnL"),
@@ -45,10 +46,19 @@ BOT_COMMANDS: tuple[tuple[str, str], ...] = (
 _ACTION_LABEL = {
     "buy": "🏷 Покупка",
     "bid": "🔨 Аукцион",
+    "watch_auction": "👀 Watchlist",
     "collection_bid": "⚡ Instant Sell",
     "make_offer": "📩 Оффер",
     "swap": "🔄 Обмен",
     "sell_offer": "📤 Предл. продажи",
+}
+
+_STRATEGY_RU = {
+    "fast_flip": "⚡ Быстрые флипы",
+    "rare_hold": "💎 Редкие / комбо",
+    "auction_late": "🔨 Аукционы",
+    "instant_sell": "🧲 Instant Sell",
+    "p2p_arb": "🤝 P2P / обмены",
 }
 
 _OUTCOME_RU = {
@@ -70,13 +80,14 @@ def main_menu_keyboard() -> dict:
         "inline_keyboard": [
             [
                 {"text": "💼 Портфель", "callback_data": "cmd:portfolio"},
+                {"text": "📊 Стратегии", "callback_data": "cmd:stats"},
                 {"text": "🏷 Покупки", "callback_data": "cmd:buys"},
-                {"text": "🔨 Аукционы", "callback_data": "cmd:auctions"},
             ],
             [
+                {"text": "🔨 Аукционы", "callback_data": "cmd:auctions"},
                 {"text": "⚡ Instant Sell", "callback_data": "cmd:instant"},
                 {"text": "🤝 P2P", "callback_data": "cmd:p2p"},
-                {"text": "📜 Закрытые", "callback_data": "cmd:closed"},
+                {"text": "📜 Итоги", "callback_data": "cmd:closed"},
             ],
         ]
     }
@@ -148,6 +159,7 @@ def _format_portfolio(journal: PaperJournal) -> list[str]:
 
     buys_n = counts_by_act.get("buy", 0)
     bids_n = counts_by_act.get("bid", 0)
+    watch_n = counts_by_act.get("watch_auction", 0)
     cb_n = counts_by_act.get("collection_bid", 0)
     p2p_n = counts_by_act.get("make_offer", 0) + counts_by_act.get("swap", 0) + counts_by_act.get("sell_offer", 0)
 
@@ -157,6 +169,9 @@ def _format_portfolio(journal: PaperJournal) -> list[str]:
     c = rep["counts"]
     roi_txt = f" ({_esc(rep['realized_roi_pct'])})" if rep.get("realized_roi_pct") else ""
     wr_txt = f" · винрейт {_esc(rep['win_rate_pct'])}" if rep.get("win_rate_pct") else ""
+    stale_n = len(rep.get("stale_positions") or [])
+    watch_tail = f" + Watchlist: <b>{watch_n}</b>" if watch_n else ""
+    stale_line = f"\n⏳ <b>Требуют уценки / Time-Stop:</b> {stale_n} (смотри <code>/stats</code>)" if stale_n else ""
 
     lines = [
         "💼 <b>МОЙ ПОРТФЕЛЬ · Shadow Mode</b>",
@@ -170,13 +185,73 @@ def _format_portfolio(journal: PaperJournal) -> list[str]:
         "",
         "<b>Открыто позиций:</b> " + str(c["open"]),
         f"• 🏷 Покупки (<code>/buys</code>): <b>{buys_n}</b>",
-        f"• 🔨 Аукционы (<code>/auctions</code>): <b>{bids_n}</b>",
+        f"• 🔨 Аукционы (<code>/auctions</code>): <b>{bids_n}</b>{watch_tail}",
         f"• ⚡ Instant Sell (<code>/instant</code>): <b>{cb_n}</b>",
         f"• 🤝 P2P офферы/обмены (<code>/p2p</code>): <b>{p2p_n}</b>",
+        f"• 📊 Рейтинг стратегий: <code>/stats</code>{stale_line}",
         "",
         f"<i>Закрыто: {c['closed']} (плюс {c['wins']}, минус {c['losses']}) · пропущено: {c['skipped']} · уроков L2: {c['active_lessons']}</i>",
     ]
     return ["\n".join(lines)]
+
+
+def _format_stats(
+    journal: PaperJournal,
+    *,
+    store: GiftStore | None,
+    registry: Registry,
+) -> list[str]:
+    by_strat, stale_pos = journal.strategy_analytics()
+    title = "📊 <b>РЕЙТИНГ СТРАТЕГИЙ · A/B Shadow Mode</b>"
+    if not by_strat:
+        return [f"{title}\n\n<i>Сделок пока нет.</i>"]
+
+    rows = [f"{'Стратегия':<13} {'Отк':>3} {'Зак':>3} {'PnL':>6} {'ROI/д':>6}"]
+    rows.append("─" * 35)
+    cards: list[str] = []
+    for st in by_strat:
+        s = st["strategy"]
+        pnl_s = _short_price(st["realized_pnl_gram"])
+        rpd = f"{st['roi_per_day_pct']:+.1f}%" if st.get("roi_per_day_pct") is not None else "—"
+        rows.append(f"{s:<13} {st['open_count']:>3} {st['closed_count']:>3} {pnl_s:>6} {rpd:>6}")
+
+        label = _STRATEGY_RU.get(s, s)
+        wr = st.get("win_rate_pct") or "—"
+        hold = f"{st['avg_hold_days']}д" if st.get("avg_hold_days") is not None else "—"
+        roi = f"{st['avg_roi_pct']:+.1f}%" if st.get("avg_roi_pct") is not None else "—"
+        watch_s = f" · 👀 watch: {st['watch_count']}" if st.get("watch_count") else ""
+        stale_s = f" · ⏳ висяков: <b>{st['stale_open']}</b>" if st.get("stale_open") else ""
+        cards.append(
+            "<blockquote>"
+            f"<b>{_esc(label)}</b> (<code>{_esc(s)}</code>)\n"
+            f"📂 Откр: <b>{st['open_count']}</b>{watch_s} · Закр: <b>{st['closed_count']}</b> "
+            f"(+{st['wins']}/−{st['losses']}) · WR: <b>{_esc(wr)}</b>\n"
+            f"💰 Резерв: <b>{_short_price(st['reserved_gram'])} GRAM</b> · PnL: <b>{_esc(st['realized_pnl_gram'])} GRAM</b>\n"
+            f"⏱ Сред. ROI: <b>{roi}</b> · срок: <b>{hold}</b> · скорость: <b>{rpd}</b>{stale_s}"
+            "</blockquote>"
+        )
+
+    header = title + "\n<pre>" + _esc("\n".join(rows)) + "</pre>"
+    blocks = list(cards)
+    if stale_pos:
+        st_lines = [f"⏳ <b>Висяки (уценка / Time-Stop): {len(stale_pos)}</b>"]
+        for sp in stale_pos[:8]:
+            raw_a = sp.get("asset_address")
+            eq = _friendly(raw_a)
+            meta = _gift_meta(store, raw_a)
+            num = meta.get("number") if meta else None
+            slug = _resolve_slug(sp.get("collection"), None, registry)
+            badge = "🔴 TIME-STOP" if sp["stage"] == "time_stop" else "🟡 Уценка"
+            num_t = f" #{num}" if num is not None else ""
+            lnk = marketplace_links(eq, marketplace=sp.get("marketplace"), slug=slug, number=num)
+            st_lines.append(
+                f"• {badge} <b>#{sp['id']} {_esc(sp.get('collection') or '—')}{_esc(num_t)}</b> "
+                f"({sp['age_days']}д · <code>{_esc(sp['strategy'])}</code>): вход <b>{_short_price(sp['entry_gram'])}</b>"
+                + (f" → {_short_price(sp['target_exit_gram'])}" if sp.get("target_exit_gram") else "")
+                + (f"\n  {lnk}" if lnk else "")
+            )
+        blocks.append("<blockquote>" + "\n".join(st_lines) + "</blockquote>")
+    return _split_html_blocks(header, blocks)
 
 
 def _format_nft_positions(
@@ -217,7 +292,7 @@ def _format_nft_positions(
                 card_lines.append(f"🎨 <i>{_esc(traits)}</i>")
         if p.get("created_at"):
             card_lines.append(f"🕒 {_fmt_msk(p['created_at'])}")
-        if p["action"] in ("bid", "make_offer", "swap", "sell_offer") and p.get("thesis"):
+        if p["action"] in ("bid", "watch_auction", "make_offer", "swap", "sell_offer") and p.get("thesis"):
             card_lines.append(f"📝 {_esc(_short_thesis(p['thesis'], 120))}")
         if links := marketplace_links(nft_eq, marketplace=mp, slug=slug, number=num, is_collection=False):
             card_lines.append(links)
@@ -313,8 +388,9 @@ def _format_help() -> list[str]:
         "🤖 <b>Shadow Mode Bot · Команды портфеля</b>",
         "",
         "• <code>/portfolio</code> — сводка баланса, PnL и каналов",
+        "• <code>/stats</code> — сравнение стратегий (PnL, ROI/день, Time-Stop)",
         "• <code>/buys</code> — все открытые покупки с ссылками на маркеты",
-        "• <code>/auctions</code> — открытые аукционы и потолки max_bid",
+        "• <code>/auctions</code> — открытые аукционы и Watchlist",
         "• <code>/instant</code> — Instant Sell биды, флор и kill-switch",
         "• <code>/p2p</code> — P2P-офферы, обмены и предложения продажи",
         "• <code>/closed</code> — закрытые сделки и история PnL",
@@ -359,6 +435,8 @@ def handle_bot_command(
             return _format_help(), kb
         if cmd in ("portfolio", "status", "p", "balance"):
             return _format_portfolio(j), kb
+        if cmd in ("stats", "strategies", "strategy", "ab"):
+            return _format_stats(j, store=s, registry=reg), kb
 
         opens = j.list_decisions(status="open", limit=100)
         if cmd in ("buys", "buy"):
@@ -371,14 +449,15 @@ def handle_bot_command(
                 registry=reg,
                 entry_label="Вход",
             ), kb
-        if cmd in ("auctions", "auction", "bids", "bid"):
-            bids = [p for p in opens if p["action"] == "bid"]
+        if cmd in ("auctions", "auction", "bids", "bid", "watchlist"):
+            bids = [p for p in opens if p["action"] in ("bid", "watch_auction")]
             return _format_nft_positions(
                 bids,
-                title="🔨 <b>ОТКРЫТЫЕ АУКЦИОНЫ (BID)</b>",
-                empty_text="Активных ставок на аукционах сейчас нет.",
+                title="🔨 <b>АУКЦИОНЫ И WATCHLIST</b>",
+                empty_text="Активных ставок и аукционов в Watchlist сейчас нет.",
                 store=s,
                 registry=reg,
+                show_action_badge=True,
                 entry_label="Потолок max_bid",
             ), kb
         if cmd in ("instant", "is", "collection_bids", "offers"):

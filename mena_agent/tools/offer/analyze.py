@@ -438,6 +438,7 @@ def _check_contract(
                 "max_bid_gram": _gram(ad.max_bid_nano) if (ad.max_bid_nano and not ad.is_jetton_mode) else None,
                 "min_step": f"{ad.min_step}%" if ad.min_step_is_percent else _gram(ad.min_step),
                 "end_time": iso_time(ad.end_time) if ad.end_time else None,
+                "anti_snipe_sec": ad.step_time or None,
                 "last_bidder": ad.last_bidder,
                 "is_jetton_mode": ad.is_jetton_mode,
             }
@@ -599,6 +600,7 @@ def _check_contract(
                 "max_bid_gram": _gram(td.max_bid_nano) if td.max_bid_nano else None,
                 "min_step": f"{td.min_bid_step_percent}%",
                 "end_time": iso_time(td.end_time) if td.end_time else None,
+                "anti_snipe_sec": td.min_extend_time or None,
                 "last_bidder": td.last_bidder,
                 "is_jetton_mode": False,
                 "beneficiary": td.beneficiary,
