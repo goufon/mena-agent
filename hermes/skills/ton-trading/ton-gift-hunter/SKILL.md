@@ -24,13 +24,16 @@ Scan fixed-price listings, auctions, unlisted wallets, and on-chain Instant Sell
    - Call `ton_market_search(scope="deals", deal_kind="all")` (or `collection="<Name>"`) to see **actual recent sales velocity & which marketplaces buyers use**.
    - Call `ton_market_search(scope="listings", collection="<Collection Name>")` or `ton_gift_search(collections=["<Name>"], order="on_sale", pattern="<pattern>")` for targeted trait/pattern hunts.
 
-## Channel 2 — Auctions (Deep Discounts with Strict `max_bid`)
-1. Call `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=72, max_price_gram=<budget>, driver="auto", limit=10)` to focus on auctions ending within 72h (avoid locking capital in 4–12 month Fragment auctions; widen `max_auction_hours` only if nothing ends soon).
+## Channel 2 — Auctions (Two-Phase Watchlist → Late Entry with Strict `max_bid`)
+1. Call `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=72, max_price_gram=<budget>, driver="auto", limit=10)` to focus on auctions ending within 72h.
 2. Inspect top auction candidates live via `ton_check_offer(address="<nft>", response_format="concise")` (for Fragment Teleitem auctions, pass the **NFT** address!).
-3. Check `end_time`, `last_bid_gram`, `min_bid_gram`, `min_step`, `max_bid_gram` (buyout), leader balance, `collection_liquidity`, and all floor levels (`model`, `backdrop`, `symbol`, `pattern_floor`, `collection`).
-4. Calculate a **hard ceiling `max_bid`** BEFORE bidding:
+3. Check `end_time`, **`anti_snipe_sec`** (`3600s` = 60 min on Fragment Teleitem; `step_time` ~5–10 min on Getgems), `last_bid_gram`, `min_bid_gram`, `min_step`, `max_bid_gram` (buyout), leader balance, `collection_liquidity`, and all floor levels (`model`, `backdrop`, `symbol`, `pattern_floor`, `collection`).
+4. Calculate a **hard ceiling `max_bid`** BEFORE bidding (using exact exit fee: **5%** on Fragment/Getgems + `0.25` gas):
    - `max_bid = conservative_exit_gram * (1 - exit_fee_pct) - 0.25_gas - min_target_profit`
    - Never chase above `max_bid`.
+5. **Two-phase timing (ADR-0091 — do NOT freeze capital days early!):**
+   - If `end_time` is still **`> 2h` away**: record `action="watch_auction"` (`strategy="auction_late"`, `entry_gram=planned_max_bid`) — this locks **0 GRAM** of virtual cash while `watch_shadow.py` alerts us right before the anti-snipe window (~65 min on Fragment, ~6 min on Getgems) so we recalculate `max_bid` against the **fresh** floor right before close!
+   - If `end_time` is ALREADY inside the final window (`<= 2h` on Fragment, `<= 15 min` on Getgems): record `action="bid"` (`strategy="auction_late"`, `entry_gram=max_bid`).
 
 ## Channel 3 — Unlisted Assets on Active Wallets (Multi-Service P2P Buy Offers & Swaps)
 Many rare or mispriced gifts sit on wallets and are **not** listed on marketplaces:

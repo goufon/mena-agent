@@ -14,9 +14,16 @@ metadata:
 
 Run realistic, multi-channel paper trading on live TON mainnet data to test strategies, validate honest PnL, and build evidence-backed L2 lessons **before** any real execution tools exist.
 
-## Portfolio Risk Rules
+## Portfolio Risk Rules & Multi-Strategy A/B Lab (ADR-0091)
+- **Tag every trade with `strategy`** so `paper_portfolio_report` and `/stats` compare real `PnL`, `win-rate`, and `ROI/day`:
+  - `fast_flip` — liquid fixed-sale snipes & `change_price` drops (`+12–25%` target; markdown after **3d**, hard Time-Stop **7d**).
+  - `rare_hold` — rare combos (`Black`/`Onyx Black`/`monochrome`) & rare mint numbers (`#1–#99`, `palindrome`, `repdigit`; `+35–100%` target; markdown **7d**, Time-Stop **21d**).
+  - `auction_late` — two-phase auctions (`watch_auction` when `> 2h` left with zero cash lock → `bid` in the final anti-snipe window: `~65 min` on Fragment, `~6 min` on Getgems; Time-Stop **7d** once won).
+  - `instant_sell` — on-chain `collection_bid` with `kill-switch` (`bid * 1.08`; Time-Stop **7d** once filled).
+  - `p2p_arb` — unlisted `make_offer` / `swap` & outbound `sell_offer` (Time-Stop **14d**).
+- **Exact exit fees:** ALWAYS read exact marketplace fee from `ton_check_offer` (Fragment resale = **5%**, Getgems = **5%**, Marketapp = **5%**, Mena = **0.1 GRAM** — do NOT under-estimate Fragment fee as `2%`!).
 - **Single-trade cap:** `<= 30%` of virtual equity per position (includes `entry + fees`).
-- **Single-collection cap:** `<= 40%` of virtual equity in one collection (diversify!).
+- **Single-collection cap:** `<= 40%` of virtual equity in one collection (and avoid buying a 3rd gift into a collection that already has 2 unsold open positions).
 - **Free cash reserve:** keep `>= 25%` virtual cash free for sudden snipes or auction opportunities.
 - **Cheap flips welcome:** gifts in the `2–10 GRAM` range are great if net profit after exit fee + `~0.25 GRAM` round-trip TON gas is `>= +0.5 GRAM` and net ROI `>= +15%`.
 - **Token efficiency:** ALWAYS call `ton_check_offer` and `ton_nft_history` with `response_format="concise"` (use `"detailed"` only if a specific field is missing).
@@ -67,8 +74,10 @@ For every candidate audited:
 
 ## Step 4 — Record Structured L1 Decisions
 Call `paper_record_decision` for EVERY audited candidate (pass or reject — NEVER reject a checked candidate only in prose without calling `paper_record_decision(action="skip")`). ALWAYS pass a valid full `asset_address` (NFT address — or **collection address** for `collection_bid`), non-empty `collection`, and a factual `thesis` (`>= 15` chars; never placeholders like `"test"` or `"skip"`):
-- **Fixed purchase:** `action="buy"`, `offer_checked=true`, exact `entry_gram`, `est_fee_gram`, realistic `target_exit_gram`, full `asset_address` & `contract_address`, `collection`, exit plan in `thesis`.
-- **Auction bid plan:** `action="bid"`, `entry_gram=<hard max_bid>`, `offer_checked=true`, `target_exit_gram`, `collection`, full NFT address in `asset_address` & `contract_address`, `end_time` + current bid + `max_bid` math in `thesis`.
+- **Fixed purchase:** `action="buy"`, `strategy="fast_flip"` or `"rare_hold"`, `offer_checked=true`, exact `entry_gram`, `est_fee_gram` (5% for Fragment/Getgems/Marketapp), realistic `target_exit_gram`, full `asset_address` & `contract_address`, `collection`, exit plan in `thesis`.
+- **Auction bid / Watchlist plan:**
+  - If `end_time > 2h` away → `action="watch_auction"`, `strategy="auction_late"`, `entry_gram=<planned max_bid>` (locks **0 GRAM** until final window!), `offer_checked=true`, `target_exit_gram`, full NFT address in `asset_address` & `contract_address`, `end_time` + `anti_snipe_sec` + `max_bid` math in `thesis`.
+  - If inside final entry window (`<= 2h` Fragment / `<= 15m` Getgems) → `action="bid"`, `strategy="auction_late"`, `entry_gram=<hard max_bid>`, `offer_checked=true`, `target_exit_gram`, full NFT address in `asset_address` & `contract_address`.
 - **On-chain Instant Sell bid:** `action="collection_bid"`, `asset_address` = **collection's full address** copied verbatim from `Адреса полностью:` in the `ton_market_search` card (or raw `0:…` directly — NEVER manually convert hex addresses to `EQ…` in scripts!), `collection` = exact collection name, `marketplace` = `"Getgems"` or `"Marketapp"`, `entry_gram=<bid_gram <= max_safe_bid_gram>`, `est_fee_gram`, `target_exit_gram=<conservative fixed-floor exit>`, `contract_address=null` (until deployed), `offer_checked=true` (when competitor bid or book was verified), and include top active competing bid, `fixed_floor_gram`, `max_safe_bid_gram`, `kill_switch_floor` (`bid * 1.08`), and expiry (`6–24h`) in `thesis`.
 - **Unlisted P2P swap / offer:** `action="swap"` (Mena/Marketapp) or `"make_offer"` (Getgems/Marketapp), `collection`, realistic `entry_gram` (`>= 85–100%` collection floor; anchored to `pattern_floor` for rare numbers, never lowballed to `0` mint cost), `target_exit_gram`, `contract_address=null` until deployed (NEVER put the owner's wallet address in `contract_address`!), cost basis, and concise non-spam encrypted-comment draft in `thesis`.
 - **Proactive outbound sale/swap on a held asset:** `action="sell_offer"`, `collection`, `asset_address` copied verbatim from our `[OPEN #id] · NFT EQ…` line (NEVER a buyer's NFT!), `entry_gram=<asking_gram>`, `contract_address=null` until deployed, `marketplace` = buyer's confirmed venue (`Getgems`/`Marketapp`/`Mena`/`Fragment`, only after verifying the buyer is a real human trader in `ton_trader_profile`, NEVER `likely_service_wallet`), buyer wallet + holdings + balance + non-spam encrypted-comment draft in `thesis` (does not reserve extra GRAM cash).

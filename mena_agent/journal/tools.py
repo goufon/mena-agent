@@ -11,7 +11,7 @@ from typing import Callable
 
 from mena_agent.ton.address import AddressError, to_friendly
 
-from .store import ACTIONS, CONFIDENCES, LESSON_CATEGORIES, OUTCOMES, PaperJournal
+from .store import ACTIONS, CONFIDENCES, LESSON_CATEGORIES, OUTCOMES, STRATEGIES, PaperJournal
 
 JOURNAL_TOOLS = (
     "paper_record_decision",
@@ -99,6 +99,17 @@ def _summary_report(rep: dict) -> str:
             + (f" цель {pos['target_exit_gram']} GRAM" if pos.get("target_exit_gram") else "")
             + (f" · {addr_kind} {addr_disp}" if addr_disp else "")
         )
+    if rep.get("by_strategy"):
+        lines.append("  Сравнение стратегий:")
+        for st in rep["by_strategy"]:
+            wr_s = f", WR {st['win_rate_pct']}" if st.get("win_rate_pct") else ""
+            rpd_s = f", {st['roi_per_day_pct']:+.1f}%/дн" if st.get("roi_per_day_pct") is not None else ""
+            stale_s = f", висяков {st['stale_open']}" if st.get("stale_open") else ""
+            w_s = f", watch {st['watch_count']}" if st.get("watch_count") else ""
+            lines.append(
+                f"  - [{st['strategy']}] откр {st['open_count']}{w_s}, закр {st['closed_count']}, "
+                f"резерв {st['reserved_gram']} GRAM, PnL {st['realized_pnl_gram']} GRAM{wr_s}{rpd_s}{stale_s}"
+            )
     if skipped := rep.get("recent_skipped"):
         lines.append("  Недавно пропущенные (не перепроверять, если цена/статус не менялись):")
         for sk in skipped[:10]:
@@ -160,6 +171,7 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
             est_fee_gram=args["est_fee_gram"] if args.get("est_fee_gram") is not None else 0,
             offer_checked=bool(args.get("offer_checked", False)),
             signals=args.get("signals"),
+            strategy=args.get("strategy"),
         )
         return _summary_decision(d), d
 
@@ -205,15 +217,17 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
                 "Записать бумажное торговое решение (Shadow Mode, L1) в локальный SQLite-журнал БЕЗ отправки "
                 "транзакций в блокчейн. Используй после анализа рынка и проверки ton_check_offer, чтобы "
                 "эмулировать покупку (buy), ставку на аукционе с жёстким потолком max_bid (bid, entry_gram=max_bid), "
+                "наблюдение за аукционом без заморозки кэша до финального окна (watch_auction, entry_gram=плановый max_bid), "
                 "оффер на покупку одного NFT (make_offer), коллекционный Instant Sell бид на коллекцию (collection_bid, "
                 "asset_address=адрес коллекции, entry_gram=цена бида не выше max_safe_bid), P2P-обмен (swap), выставление (list_for_sale), "
-                "проактивное предложение продажи/обмена целевому покупателю (sell_offer) или отказ (skip) с точной ценой в GRAM и тезисом."
+                "проактивное предложение продажи/обмена целевому покупателю (sell_offer) или отказ (skip) с точной ценой в GRAM, стратегией и тезисом."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | bid | make_offer | collection_bid | swap | list_for_sale | sell_offer | skip"},
-                    "entry_gram": {"type": "number", "description": "Сумма входа (для bid — жёсткий потолок max_bid) или оценки в GRAM (>= 0)."},
+                    "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | bid | watch_auction | make_offer | collection_bid | swap | list_for_sale | sell_offer | skip"},
+                    "strategy": {"type": ["string", "null"], "enum": [*STRATEGIES, None], "description": "Тег стратегии: fast_flip | rare_hold | auction_late | instant_sell | p2p_arb (если null — определится автоматически)."},
+                    "entry_gram": {"type": "number", "description": "Сумма входа (для bid/watch_auction — жёсткий потолок max_bid) или оценки в GRAM (>= 0)."},
                     "thesis": {"type": "string", "description": "Короткое обоснование решения на основе данных TON-тулзов."},
                     "asset_address": {"type": ["string", "null"], "description": "Адрес NFT/подарка или null."},
                     "collection": {"type": ["string", "null"], "description": "Название коллекции или null."},

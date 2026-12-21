@@ -12,7 +12,10 @@ from .store import (
     DEFAULT_PATH,
     LESSON_CATEGORIES,
     OUTCOMES,
+    STRATEGIES,
+    STRATEGY_TIME_STOP_DAYS,
     PaperJournal,
+    infer_strategy,
 )
 from .tools import JOURNAL_TOOLS, build_journal_tools
 
@@ -24,6 +27,9 @@ __all__ = [
     "JOURNAL_TOOLS",
     "LESSON_CATEGORIES",
     "OUTCOMES",
+    "STRATEGIES",
+    "STRATEGY_TIME_STOP_DAYS",
     "PaperJournal",
     "build_journal_tools",
+    "infer_strategy",
 ]

@@ -106,6 +106,8 @@ def _load_state(path: Path | None) -> dict:
         "buy_seen_complete": {},
         "floor_baseline": {},
         "floor_alerted": {},
+        "watch_alerted": {},
+        "timestop_alerted": {},
     }
     if path is None or not path.exists():
         return empty
@@ -188,6 +190,7 @@ def _decode_auction_state(
             "min_bid_nano": int(td.min_bid_nano or 0),
             "max_bid_nano": int(td.max_bid_nano or 0),
             "end_time": int(td.end_time or 0),
+            "anti_snipe_sec": int(td.min_extend_time or 0),
             "last_bidder": td.last_bidder,
         }
     if cc.type == "auction" and cc.version in auction_data.VERSIONS:
@@ -203,6 +206,7 @@ def _decode_auction_state(
             "min_bid_nano": int(ad.min_bid_nano or 0),
             "max_bid_nano": int(ad.max_bid_nano or 0),
             "end_time": int(ad.end_time or 0),
+            "anti_snipe_sec": int(ad.step_time or 0),
             "last_bidder": ad.last_bidder,
         }
     return None
@@ -661,6 +665,7 @@ def run_watch_cycle(
     try:
         open_positions = j.list_decisions(status="open", limit=100)
         bids = [p for p in open_positions if p["action"] == "bid" and (p.get("contract_address") or p.get("asset_address"))]
+        watch_aucs = [p for p in open_positions if p["action"] == "watch_auction" and (p.get("contract_address") or p.get("asset_address"))]
         buys = [p for p in open_positions if p["action"] == "buy" and p.get("contract_address")]
         p2ps = [p for p in open_positions if p["action"] in ("make_offer", "swap", "sell_offer") and p.get("asset_address")]
         col_bids = [p for p in open_positions if p["action"] == "collection_bid" and p.get("asset_address")]
@@ -671,10 +676,12 @@ def run_watch_cycle(
             except Exception:
                 s = None
 
-        # 1. Single batched /accountStates for ALL open bids + open fixed buys
-        contracts_needed = [p.get("contract_address") or p.get("asset_address") for p in bids] + [
-            p["contract_address"] for p in buys
-        ]
+        # 1. Single batched /accountStates for ALL open bids + watch_auctions + open fixed buys
+        contracts_needed = (
+            [p.get("contract_address") or p.get("asset_address") for p in bids]
+            + [p.get("contract_address") or p.get("asset_address") for p in watch_aucs]
+            + [p["contract_address"] for p in buys]
+        )
         acc_states = _fetch_account_states(c, contracts_needed, errors)
 
         # --- Check 1: Open Auctions (bid) ---
@@ -1008,6 +1015,107 @@ def run_watch_cycle(
             if cb_evs:
                 events.extend(cb_evs)
             summary["settled_count"] += cb_settled
+
+        # --- Check 7: Auction Watchlist (two-phase anti-snipe entry window, zero cash lock) ---
+        summary["watch_auctions_checked"] = len(watch_aucs)
+        watch_alerted = state["watch_alerted"]
+        for k in list(watch_alerted):
+            if (ts - float(watch_alerted[k])) >= 3600.0:
+                del watch_alerted[k]
+        for pos in watch_aucs:
+            did = pos["id"]
+            caddr = pos.get("contract_address") or pos.get("asset_address")
+            nft_addr = pos.get("asset_address") or caddr
+            nft_eq = _friendly(nft_addr)
+            coll = pos.get("collection") or "—"
+            ce = reg.collection_by_name(coll) if coll != "—" else None
+            slug = fragment_slug(ce.alias or ce.name) if (ce and ce.gift) else None
+            planned_max_nano = int(round(Fraction(str(pos["entry_gram"])) * _UNIT))
+            auc = _decode_auction_state(acc_states.get(caddr), reg)
+            if auc is None:
+                continue
+            end_ts = auc["end_time"]
+            if auc["canceled"] or auc["ended"] or (end_ts > 0 and ts > end_ts):
+                if cfg.auto_settle:
+                    outc = "cancelled" if auc["canceled"] else "expired"
+                    j.close_position(did, outcome=outc, actual_fee_gram=0, notes="Монитор: аукцион из Watchlist завершился без входа", now_ts=ts)
+                    summary["settled_count"] += 1
+                continue
+            min_next = auc["min_bid_nano"] or auc["last_bid_nano"]
+            if min_next > planned_max_nano:
+                if cfg.auto_settle:
+                    j.close_position(
+                        did, outcome="outbid", actual_fee_gram=0,
+                        notes=f"Монитор Watchlist: мин. ставка {_gram(min_next)} GRAM превысила план {_gram(planned_max_nano)} GRAM (кэш не морозился)",
+                        now_ts=ts,
+                    )
+                    summary["settled_count"] += 1
+                continue
+            anti_s = int(auc.get("anti_snipe_sec") or 0)
+            # Trigger just BEFORE the anti-snipe extension window: ~70m for Fragment 60m, ~10m for Getgems 5m
+            window_s = max(600, anti_s + 600) if anti_s > 0 else 4200
+            if end_ts > ts and (end_ts - ts) <= window_s and str(did) not in watch_alerted:
+                mins = max(1, (end_ts - ts) // 60)
+                anti_min = max(1, anti_s // 60) if anti_s > 0 else None
+                mp = "Fragment" if auc["kind"] == "fragment" else (pos.get("marketplace") or "Getgems")
+                events.append(MonitorEvent(
+                    "WATCH_AUCTION_WINDOW", "critical",
+                    f"Окно входа Watchlist #{did} ({coll}, {nft_eq}): до конца ~{mins} мин"
+                    + (f" (антиснайп {anti_min} мин)" if anti_min else "")
+                    + f", мин. ставка {_gram(min_next)} <= план {_gram(planned_max_nano)} GRAM — пересчитай max_bid по свежему флору!",
+                    decision_id=did, nft=nft_eq, collection=coll,
+                    data={
+                        "minutes_left": mins,
+                        "anti_snipe_min": anti_min,
+                        "last_bid_gram": _gram(auc["last_bid_nano"]),
+                        "min_next_gram": _gram(min_next),
+                        "max_bid_gram": _gram(planned_max_nano),
+                        "marketplace": mp,
+                        "fragment_slug": slug,
+                    },
+                ))
+                watch_alerted[str(did)] = ts
+
+        # --- Check 8: Time-Stop / Aging Inventory Alerts ---
+        ts_alerted = state["timestop_alerted"]
+        for k in list(ts_alerted):
+            if (ts - float(ts_alerted[k])) >= 86400.0:
+                del ts_alerted[k]
+        _, stale_pos = j.strategy_analytics(now_ts=ts)
+        for sp in stale_pos:
+            key = f"{sp['id']}:{sp['stage']}"
+            if key in ts_alerted:
+                continue
+            ts_alerted[key] = ts
+            did = sp["id"]
+            nft_eq = _friendly(sp.get("asset_address"))
+            coll = sp.get("collection") or "—"
+            ce = reg.collection_by_name(coll) if coll != "—" else None
+            slug = fragment_slug(ce.alias or ce.name) if (ce and ce.gift) else None
+            if sp["stage"] == "time_stop":
+                events.append(MonitorEvent(
+                    "POSITION_TIME_STOP", "action",
+                    f"Time-Stop #{did} ({coll}, {sp['strategy']}): открыт {sp['age_days']}д (>= {sp['time_stop_days']}д) — "
+                    f"вход {sp['entry_gram']} GRAM, цель {sp['target_exit_gram'] or '—'}: пора снижать цену к флору или выходить!",
+                    decision_id=did, nft=nft_eq, collection=coll,
+                    data={
+                        "strategy": sp["strategy"],
+                        "age_days": sp["age_days"],
+                        "time_stop_days": sp["time_stop_days"],
+                        "entry_gram": sp["entry_gram"],
+                        "target_exit_gram": sp["target_exit_gram"],
+                        "marketplace": sp.get("marketplace"),
+                        "fragment_slug": slug,
+                    },
+                ))
+            else:
+                events.append(MonitorEvent(
+                    "POSITION_MARKDOWN", "info",
+                    f"Уценка #{did} ({coll}, {sp['strategy']}): открыт {sp['age_days']}д (>= {sp['markdown_days']}д) — "
+                    f"вход {sp['entry_gram']} GRAM, стоит подрезать цель на 3–5% или отправить sell_offer",
+                    decision_id=did, nft=nft_eq, collection=coll,
+                    data=sp,
+                ))
 
         _save_state(state_path, state)
     finally:

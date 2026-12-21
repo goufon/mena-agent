@@ -159,7 +159,7 @@ def test_handle_all_bot_commands_and_gift_enrichment(reg, tmp_path):
 
             # /auctions and alias /bids
             msgs, _ = handle_bot_command("/bids", journal=j, store=store, registry=reg)
-            assert "ОТКРЫТЫЕ АУКЦИОНЫ" in msgs[0] and "16.5 GRAM" in msgs[0]
+            assert "АУКЦИОНЫ И WATCHLIST" in msgs[0] and "16.5 GRAM" in msgs[0]
 
             # /instant shows live fixed floor + kill switch + collection links
             msgs, _ = handle_bot_command("/instant", journal=j, store=store, registry=reg)

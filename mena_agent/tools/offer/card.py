@@ -75,6 +75,9 @@ def card(result: dict, labels: Labels) -> list[str]:
                 auc_parts.append(f"шаг {auc['min_step']}")
             if auc.get("end_time"):
                 auc_parts.append(f"окончание {auc['end_time']}")
+            if auc.get("anti_snipe_sec"):
+                mins = max(1, int(auc["anti_snipe_sec"]) // 60)
+                auc_parts.append(f"антиснайп {mins} мин")
             if auc.get("last_bidder"):
                 auc_parts.append(f"лидер {labels.tag(auc['last_bidder'])}")
             if auc.get("beneficiary"):

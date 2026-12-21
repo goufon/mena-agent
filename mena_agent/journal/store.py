@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
@@ -20,8 +21,45 @@ DEFAULT_PATH = Path(__file__).resolve().parents[2] / ".cache" / "paper_journal.s
 DEFAULT_BANKROLL_GRAM = 500
 _UNIT = 10**GRAM_DECIMALS
 
-ACTIONS = ("buy", "bid", "make_offer", "collection_bid", "swap", "list_for_sale", "sell_offer", "skip")
+ACTIONS = (
+    "buy",
+    "bid",
+    "watch_auction",
+    "make_offer",
+    "collection_bid",
+    "swap",
+    "list_for_sale",
+    "sell_offer",
+    "skip",
+)
 CAPITAL_RESERVE_ACTIONS = frozenset({"buy", "bid", "make_offer", "collection_bid"})
+STRATEGIES = ("fast_flip", "rare_hold", "auction_late", "instant_sell", "p2p_arb")
+# (markdown_days, hard_time_stop_days) per strategy
+STRATEGY_TIME_STOP_DAYS: dict[str, tuple[int, int]] = {
+    "fast_flip": (3, 7),
+    "rare_hold": (7, 21),
+    "auction_late": (3, 7),
+    "instant_sell": (3, 7),
+    "p2p_arb": (5, 14),
+}
+_RARE_THESIS_HINTS = (
+    "monochrome",
+    "монохром",
+    "palindrome",
+    "палиндром",
+    "repdigit",
+    "репдиджит",
+    "single_digit",
+    "double_digit",
+    "triple_digit",
+    "sequential",
+    "round_number",
+    "круглый номер",
+    "ultra_rare",
+    "onyx black",
+    "фон black",
+    "backdrop=black",
+)
 OUTCOMES = ("sold", "bid_won", "filled", "outbid", "offer_accepted", "offer_rejected", "expired", "cancelled", "mark_to_market")
 LESSON_CATEGORIES = ("pricing", "liquidity", "pattern", "risk", "execution", "marketplace")
 CONFIDENCES = ("hypothesis", "validated", "retired")
@@ -46,6 +84,7 @@ CREATE TABLE IF NOT EXISTS decisions (
     offer_checked INTEGER NOT NULL DEFAULT 0,
     thesis TEXT NOT NULL,
     signals_json TEXT NOT NULL DEFAULT '[]',
+    strategy TEXT,
     closed_at TEXT,
     outcome TEXT,
     exit_nano INTEGER,
@@ -100,12 +139,50 @@ def _opt_address(addr: str | None, label: str) -> str | None:
         raise ValueError(f"неверный адрес TON ({label}): {addr}") from exc
 
 
+def infer_strategy(
+    action: str,
+    *,
+    thesis: str | None = None,
+    entry_nano: int | None = None,
+    target_exit_nano: int | None = None,
+) -> str:
+    """Deterministically infer a strategy tag for decisions recorded without an explicit `strategy`."""
+    if action == "collection_bid":
+        return "instant_sell"
+    if action in ("bid", "watch_auction"):
+        return "auction_late"
+    if action in ("make_offer", "swap", "sell_offer"):
+        return "p2p_arb"
+    t_low = (thesis or "").lower()
+    if any(h in t_low for h in _RARE_THESIS_HINTS):
+        return "rare_hold"
+    if entry_nano and target_exit_nano and entry_nano > 0 and target_exit_nano * 100 >= entry_nano * 145:
+        return "rare_hold"
+    return "fast_flip"
+
+
+def _parse_iso_unix(val: str | None) -> int | None:
+    if not val:
+        return None
+    try:
+        return int(datetime.fromisoformat(val.replace("Z", "+00:00")).timestamp())
+    except ValueError:
+        return None
+
+
 def _row_to_decision(r: sqlite3.Row) -> dict:
+    strat = r["strategy"] if "strategy" in r.keys() and r["strategy"] else infer_strategy(
+        r["action"],
+        thesis=r["thesis"],
+        entry_nano=r["entry_nano"],
+        target_exit_nano=r["target_exit_nano"],
+    )
     out = {
         "id": r["id"],
         "created_at": r["created_at"],
         "action": r["action"],
         "status": r["status"],
+        "strategy": strat,
         "asset_address": r["asset_address"],
         "collection": r["collection"],
         "marketplace": r["marketplace"],
@@ -151,8 +228,11 @@ class PaperJournal:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=NORMAL")
         self._db.executescript(_SCHEMA)
+        cols = {r["name"] for r in self._db.execute("PRAGMA table_info(decisions)")}
         bankroll_nano = _to_nano(starting_bankroll_gram)
         with self._db:
+            if "strategy" not in cols:
+                self._db.execute("ALTER TABLE decisions ADD COLUMN strategy TEXT")
             self._db.execute(
                 "INSERT OR IGNORE INTO meta(key, value) VALUES('starting_bankroll_nano', ?)",
                 (str(bankroll_nano),),
@@ -206,10 +286,13 @@ class PaperJournal:
         est_fee_gram: float | int | str = 0,
         offer_checked: bool = False,
         signals: list[str] | None = None,
+        strategy: str | None = None,
         now_ts: int | None = None,
     ) -> dict:
         if action not in ACTIONS:
             raise ValueError(f"action должен быть одним из {ACTIONS}")
+        if strategy is not None and strategy not in STRATEGIES:
+            raise ValueError(f"strategy должен быть одним из {STRATEGIES}")
         thesis_clean = (thesis or "").strip()
         if not thesis_clean:
             raise ValueError("thesis не может быть пустым: укажи причину решения")
@@ -219,6 +302,9 @@ class PaperJournal:
         fee_nano = _to_nano(est_fee_gram)
         asset_norm = _opt_address(asset_address, "asset_address")
         contract_norm = _opt_address(contract_address, "contract_address")
+        strat_clean = strategy or infer_strategy(
+            action, thesis=thesis_clean, entry_nano=entry_nano, target_exit_nano=target_nano,
+        )
 
         sigs = [str(s).strip() for s in (signals or []) if str(s).strip()]
         warnings: list[str] = []
@@ -242,14 +328,14 @@ class PaperJournal:
                 """INSERT INTO decisions(
                     created_at, action, status, asset_address, collection, marketplace,
                     contract_address, entry_nano, target_exit_nano, est_fee_nano,
-                    offer_checked, thesis, signals_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    offer_checked, thesis, signals_json, strategy
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     ts, action, status, asset_norm,
                     (collection or "").strip() or None,
                     (marketplace or "").strip() or None,
                     contract_norm, entry_nano, target_nano, fee_nano,
-                    1 if offer_checked else 0, thesis_clean, json.dumps(sigs, ensure_ascii=False),
+                    1 if offer_checked else 0, thesis_clean, json.dumps(sigs, ensure_ascii=False), strat_clean,
                 ),
             )
             row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -407,7 +493,120 @@ class PaperJournal:
         ).fetchall()
         return [_row_to_decision(r) for r in rows]
 
-    def portfolio_report(self) -> dict:
+    def strategy_analytics(self, *, now_ts: int | None = None) -> tuple[list[dict], list[dict]]:
+        """Compare all strategies side by side (PnL, win-rate, avg hold, ROI/day, Time-Stop stale positions)."""
+        cur_ts = now_ts if now_ts is not None else int(time.time())
+        rows = self._db.execute("SELECT * FROM decisions WHERE status IN ('open', 'closed') ORDER BY id DESC").fetchall()
+
+        buckets: dict[str, dict] = {
+            s: {
+                "strategy": s,
+                "open_count": 0,
+                "watch_count": 0,
+                "closed_count": 0,
+                "wins": 0,
+                "losses": 0,
+                "breakeven": 0,
+                "pnl_nano": 0,
+                "reserved_nano": 0,
+                "roi_sum_pct": 0.0,
+                "roi_n": 0,
+                "hold_days_sum": 0.0,
+                "hold_n": 0,
+                "stale_open": 0,
+                "timestop_open": 0,
+            }
+            for s in STRATEGIES
+        }
+        stale_positions: list[dict] = []
+
+        for r in rows:
+            strat = (r["strategy"] if "strategy" in r.keys() and r["strategy"] in buckets else None) or infer_strategy(
+                r["action"], thesis=r["thesis"], entry_nano=r["entry_nano"], target_exit_nano=r["target_exit_nano"],
+            )
+            b = buckets[strat]
+            if r["status"] == "open":
+                if r["action"] == "watch_auction":
+                    b["watch_count"] += 1
+                else:
+                    b["open_count"] += 1
+                if r["action"] in CAPITAL_RESERVE_ACTIONS:
+                    b["reserved_nano"] += int(r["entry_nano"] or 0) + int(r["est_fee_nano"] or 0)
+                if r["action"] == "buy":
+                    created_u = _parse_iso_unix(r["created_at"])
+                    if created_u is not None and cur_ts >= created_u:
+                        age_days = round((cur_ts - created_u) / 86400.0, 1)
+                        md_days, stop_days = STRATEGY_TIME_STOP_DAYS.get(strat, (3, 7))
+                        if age_days >= md_days:
+                            stage = "time_stop" if age_days >= stop_days else "markdown"
+                            b["stale_open"] += 1
+                            if stage == "time_stop":
+                                b["timestop_open"] += 1
+                            stale_positions.append({
+                                "id": r["id"],
+                                "strategy": strat,
+                                "stage": stage,
+                                "age_days": age_days,
+                                "markdown_days": md_days,
+                                "time_stop_days": stop_days,
+                                "collection": r["collection"],
+                                "marketplace": r["marketplace"],
+                                "asset_address": r["asset_address"],
+                                "entry_gram": _gram(r["entry_nano"]),
+                                "target_exit_gram": _gram(r["target_exit_nano"]),
+                            })
+            else:
+                b["closed_count"] += 1
+                pnl = int(r["pnl_nano"] or 0)
+                b["pnl_nano"] += pnl
+                if pnl > 0:
+                    b["wins"] += 1
+                elif pnl < 0:
+                    b["losses"] += 1
+                else:
+                    b["breakeven"] += 1
+                entry = int(r["entry_nano"] or 0)
+                if entry > 0 and r["outcome"] in ("sold", "bid_won", "filled", "offer_accepted", "mark_to_market"):
+                    b["roi_sum_pct"] += (pnl / entry) * 100.0
+                    b["roi_n"] += 1
+                c_u = _parse_iso_unix(r["created_at"])
+                x_u = _parse_iso_unix(r["closed_at"])
+                if c_u is not None and x_u is not None and x_u >= c_u and r["outcome"] in ("sold", "bid_won", "filled", "offer_accepted", "mark_to_market"):
+                    b["hold_days_sum"] += max(0.05, (x_u - c_u) / 86400.0)
+                    b["hold_n"] += 1
+
+        by_strategy: list[dict] = []
+        for s in STRATEGIES:
+            b = buckets[s]
+            if b["open_count"] == 0 and b["watch_count"] == 0 and b["closed_count"] == 0:
+                continue
+            settled = b["wins"] + b["losses"]
+            wr = fmt(Fraction(round((b["wins"] / settled) * 1000), 10)) + "%" if settled else None
+            avg_roi = round(b["roi_sum_pct"] / b["roi_n"], 1) if b["roi_n"] else None
+            avg_hold = round(b["hold_days_sum"] / b["hold_n"], 2) if b["hold_n"] else None
+            roi_per_day = round(avg_roi / max(avg_hold, 0.25), 2) if (avg_roi is not None and avg_hold is not None) else None
+            by_strategy.append({
+                "strategy": s,
+                "open_count": b["open_count"],
+                "watch_count": b["watch_count"],
+                "closed_count": b["closed_count"],
+                "wins": b["wins"],
+                "losses": b["losses"],
+                "breakeven": b["breakeven"],
+                "win_rate_pct": wr,
+                "realized_pnl_gram": _gram(b["pnl_nano"]),
+                "reserved_gram": _gram(b["reserved_nano"]),
+                "avg_roi_pct": avg_roi,
+                "avg_hold_days": avg_hold,
+                "roi_per_day_pct": roi_per_day,
+                "stale_open": b["stale_open"],
+                "timestop_open": b["timestop_open"],
+            })
+        by_strategy.sort(key=lambda x: (-(x["roi_per_day_pct"] if x["roi_per_day_pct"] is not None else -9999.0), -x["open_count"], x["strategy"]))
+        stale_positions.sort(key=lambda x: (x["stage"] != "time_stop", -x["age_days"]))
+        return by_strategy, stale_positions
+
+    def portfolio_report(self, *, now_ts: int | None = None) -> dict:
         starting, reserved, realized = self._cash_state()
         available = starting + realized - reserved
         equity = starting + realized
@@ -465,6 +664,7 @@ class PaperJournal:
         lessons_count = int(
             self._db.execute("SELECT COUNT(*) FROM lessons WHERE confidence != 'retired'").fetchone()[0]
         )
+        by_strategy, stale_positions = self.strategy_analytics(now_ts=now_ts)
 
         return {
             "mode": "shadow_paper_trading",
@@ -488,6 +688,8 @@ class PaperJournal:
             "open_positions": [_row_to_decision(r) for r in open_rows[:15]],
             "recent_closed": [_row_to_decision(r) for r in closed_rows[:10]],
             "recent_skipped": recent_skipped,
+            "by_strategy": by_strategy,
+            "stale_positions": stale_positions,
             "by_collection": [
                 {"collection": k, "closed": v["closed"], "pnl_gram": _gram(v["pnl_nano"])}
                 for k, v in sorted(by_coll.items(), key=lambda kv: -kv[1]["pnl_nano"])
