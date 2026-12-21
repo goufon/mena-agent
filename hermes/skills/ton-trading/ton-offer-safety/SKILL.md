@@ -1,12 +1,12 @@
 ---
 name: ton-offer-safety
-description: Mandatory pre-trade TON safety audit before any paper or real buy, offer, auction bid, or P2P swap on Mena, Getgems, Marketapp, or Fragment.
-version: 1.1.0
+description: Mandatory pre-trade TON safety audit before any paper or real buy, offer, auction bid, Instant Sell collection bid, or P2P swap on Mena, Getgems, Marketapp, or Fragment.
+version: 1.2.0
 license: MIT
 platforms: [macos, linux]
 metadata:
   hermes:
-    tags: [TON, Security, Trading, NFT]
+    tags: [TON, Security, Trading, NFT, InstantSell]
     related_skills: [ton-gift-hunter, ton-paper-trader]
 ---
 
@@ -39,6 +39,7 @@ Abort and record `action="skip"` in `paper_record_decision` if **any** of these 
 - Always quote full `UQ…`/`EQ…` addresses when reporting to the owner.
 - **Distinguish contract address from NFT address:** Swap/escrow contract addresses (`EQB…`, `UQ…`) are NOT NFTs. `ton_nft_history` on a contract address returns "wallet/jetton/unknown". Pass the NFT address, not the deal contract, when checking an asset's history.
 - **Fragment Teleitem auction escrow mechanics:** On Fragment auctions, the leader's current bid is **already deducted from their wallet and locked inside the auction contract**. A low remaining wallet balance on `last_bidder` does NOT mean an unpaid or fake bid — it means the leader has little spare GRAM left to counter-bid. To check for shill bidding on a young leader wallet, inspect wallet links with the seller via `ton_wallets` (`links` / `round_trips`) rather than rejecting on `balance < current_bid`.
+- **Instant Sell `CollectionOffer` contracts (`Getgems v1/v2`, `Marketapp marketapp_v1`):** Before placing or outbidding a `collection_bid`, verify whether competing contracts are still `ACTIVE` (`filled_count < total_count` and not past `finish_at`), note fee % (typically `2%` on Getgems v2, `5%` on Marketapp) and whether a bid is **collection-wide** vs **trait-filtered** (Merkle/JSON attributes — do not outbid a rare-trait bid with a collection-wide floor bid!).
 
 ## 4. Reading `ton_check_offer` / `ton_nft_history` Signals (Pre- and Post-Trade)
 Both tools emit structured `signals` with `code`, `severity` (critical/warning), and `evidence`. Treat them as first-class evidence — do not rely only on the summary card.
@@ -54,6 +55,7 @@ Both tools emit structured `signals` with `code`, `severity` (critical/warning),
 ### Warning — Investigate Root Cause
 - `low_collection_liquidity` — Collection has weak on-chain purchase dynamics (`< 2` confirmed sales/day and `< 25` transfers/day). Do not buy into stagnant/non-volatile collections where exit liquidity is missing.
 - `asking_above_recent_sales` — Driver's asking floor is disconnected from real recent on-chain collection sales (`> 2.5×` median and max recent sale `< 70%` of driver floor). Trim target exit price down toward real clearing prices (`recent_sale_max_gram` / `trait_recent_sales`) or skip if net ROI disappears.
+- `backdrop_above_model_floor` — An ordinary non-rare backdrop (anything other than proven rare backdrops like `Black`, `Onyx Black`, `Midnight Blue`) has an asking floor above the model floor. Treat this as a thin-book asking artifact rather than real buyer demand: anchor `target_exit` and auction `max_bid` to the **model floor** and recent sales, not the backdrop floor.
 - `circular_ownership` — NFT previously returned to the same wallet (self-trade, wash, or multi-wallet cycling). Evidence shows `nft` address. Check `ton_nft_history` holding_summary: median hold < 1h, many short holds = flipper ring.
 - `round_trips` — Wallet shows buy-back cycles (NFT → other wallet → back with payment). Evidence lists wallet addresses. Indicates coordinated volume / price painting.
 - `wash_trade_warning` (in `sales_stats`) — Sales show same buyer/seller clusters, near-zero intervals, or circular flows. Treat `last_sale_gram` and `avg_sale_gram` as compromised.
