@@ -74,6 +74,22 @@ CREATE TABLE IF NOT EXISTS collection_liquidity(
     recent_sale_max_nano INTEGER,
     updated_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS trait_sales_30d(
+    collection INTEGER NOT NULL,
+    trait_kind TEXT NOT NULL,
+    trait_value TEXT NOT NULL,
+    trait_total INTEGER NOT NULL,
+    checked INTEGER NOT NULL,
+    sampled INTEGER NOT NULL DEFAULT 0,
+    transfers_30d INTEGER NOT NULL DEFAULT 0,
+    sales_count INTEGER NOT NULL DEFAULT 0,
+    min_nano INTEGER,
+    median_nano INTEGER,
+    max_nano INTEGER,
+    last_sale_ts INTEGER,
+    updated_at REAL NOT NULL,
+    PRIMARY KEY (collection, trait_kind, trait_value)
+);
 CREATE TABLE IF NOT EXISTS sync_meta(
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -953,6 +969,145 @@ class GiftStore:
         if price_changes is not None:
             out["price_changes"] = price_changes
         return out
+
+    def trait_sample_addresses(
+        self,
+        collection: str,
+        *,
+        kind: str,
+        value: str,
+        limit: int = 90,
+    ) -> tuple[list[str], int]:
+        """Return up to `limit` evenly stratified NFT addresses matching `(kind, value)` in `collection`, plus total count."""
+        row = self._db.execute("SELECT id FROM collection WHERE address = ?", (collection,)).fetchone()
+        if row is None:
+            return [], 0
+        cid = int(row[0])
+        if kind in ("model", "backdrop", "symbol"):
+            rows = self._db.execute(
+                f"SELECT g.address FROM gift g JOIN trait t ON t.id = g.{kind} "
+                f"WHERE g.collection = ? AND t.kind = ? AND t.value = ? ORDER BY g.number ASC, g.address ASC",
+                (cid, kind, value),
+            ).fetchall()
+            all_addrs = ["0:" + r[0].hex() for r in rows]
+        elif kind == "pattern":
+            traits = {tid: val for tid, val in self._db.execute("SELECT id, value FROM trait").fetchall()}
+            need_traits = value == "monochrome"
+            if need_traits:
+                grows = self._db.execute(
+                    "SELECT address, number, model, backdrop FROM gift WHERE collection = ? ORDER BY number ASC, address ASC",
+                    (cid,),
+                ).fetchall()
+                all_addrs = [
+                    "0:" + r[0].hex()
+                    for r in grows
+                    if value in valuation_patterns(r[1], traits.get(r[2]), traits.get(r[3]))
+                ]
+            else:
+                grows = self._db.execute(
+                    "SELECT address, number FROM gift WHERE collection = ? ORDER BY number ASC, address ASC",
+                    (cid,),
+                ).fetchall()
+                all_addrs = [
+                    "0:" + r[0].hex()
+                    for r in grows
+                    if value in valuation_patterns(r[1], None, None)
+                ]
+        else:
+            return [], 0
+
+        total = len(all_addrs)
+        if total <= limit or limit <= 0:
+            return all_addrs, total
+        # Deterministic stratified sample across the full number range
+        chosen = [all_addrs[int(i * total / limit)] for i in range(limit)]
+        return chosen, total
+
+    def get_trait_sales_30d(
+        self,
+        collection: str,
+        kind: str,
+        value: str,
+        *,
+        max_age_s: float = 6 * 3600.0,
+        now: Callable[[], float] = time.time,
+    ) -> dict | None:
+        """Read cached 30-day confirmed on-chain sales stats for one `(collection, trait_kind, trait_value)`."""
+        row = self._db.execute(
+            "SELECT ts.trait_total, ts.checked, ts.sampled, ts.transfers_30d, ts.sales_count, "
+            "ts.min_nano, ts.median_nano, ts.max_nano, ts.last_sale_ts, ts.updated_at "
+            "FROM trait_sales_30d ts JOIN collection c ON c.id = ts.collection "
+            "WHERE c.address = ? AND ts.trait_kind = ? AND ts.trait_value = ?",
+            (collection, kind, value),
+        ).fetchone()
+        if row is None:
+            return None
+        if (float(now()) - float(row[9])) > max_age_s:
+            return None
+        return {
+            "trait": kind,
+            "value": value,
+            "window_days": 30,
+            "total": int(row[0]),
+            "checked": int(row[1]),
+            "sampled": bool(row[2]),
+            "transfers_30d": int(row[3]),
+            "sales_count": int(row[4]),
+            "min_nano": int(row[5]) if row[5] is not None else None,
+            "median_nano": int(row[6]) if row[6] is not None else None,
+            "max_nano": int(row[7]) if row[7] is not None else None,
+            "last_sale_ts": int(row[8]) if row[8] is not None else None,
+            "updated_at": float(row[9]),
+            "cached": True,
+        }
+
+    def save_trait_sales_30d(
+        self,
+        collection: str,
+        kind: str,
+        value: str,
+        data: dict,
+        *,
+        now: Callable[[], float] = time.time,
+    ) -> None:
+        """Persist 30-day confirmed on-chain sales stats for one `(collection, trait_kind, trait_value)`."""
+        row = self._db.execute("SELECT id FROM collection WHERE address = ?", (collection,)).fetchone()
+        if row is None:
+            return
+        cid = int(row[0])
+        with self._db:
+            self._db.execute(
+                """INSERT INTO trait_sales_30d(
+                       collection, trait_kind, trait_value, trait_total, checked, sampled,
+                       transfers_30d, sales_count, min_nano, median_nano, max_nano, last_sale_ts, updated_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(collection, trait_kind, trait_value) DO UPDATE SET
+                       trait_total = excluded.trait_total,
+                       checked = excluded.checked,
+                       sampled = excluded.sampled,
+                       transfers_30d = excluded.transfers_30d,
+                       sales_count = excluded.sales_count,
+                       min_nano = excluded.min_nano,
+                       median_nano = excluded.median_nano,
+                       max_nano = excluded.max_nano,
+                       last_sale_ts = excluded.last_sale_ts,
+                       updated_at = excluded.updated_at""",
+                (
+                    cid,
+                    kind,
+                    value,
+                    int(data.get("total") or 0),
+                    int(data.get("checked") or 0),
+                    1 if data.get("sampled") else 0,
+                    int(data.get("transfers_30d") or 0),
+                    int(data.get("sales_count") or 0),
+                    data.get("min_nano"),
+                    data.get("median_nano"),
+                    data.get("max_nano"),
+                    data.get("last_sale_ts"),
+                    float(now()),
+                ),
+            )
 
     def save_collection_liquidity(
         self,

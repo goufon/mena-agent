@@ -16,7 +16,7 @@ from typing import Callable
 
 import httpx
 
-from mena_agent.chain import sale_data
+from mena_agent.chain import auction_data, sale_data
 from mena_agent.chain import toncenter as tc
 from mena_agent.chain.bundle_fetch import batched, raw_upper
 from mena_agent.registry import Registry
@@ -340,6 +340,223 @@ def _gift_floor_from_index(
 
 
 LIQUIDITY_TRANSFER_SAMPLE = 100
+TRAIT_SALES_WINDOW_DAYS = 30
+TRAIT_SALES_SAMPLE = 90
+TRAIT_SALES_CHUNK = 18
+TRAIT_SALES_CACHE_TTL_S = 6 * 3600.0
+_RARE_BACKDROPS_30D = frozenset({"black", "onyx black", "midnight blue"})
+
+
+def _pick_driver_for_30d(guide: dict) -> tuple[str, str, int] | None:
+    """Select the primary real valuation driver (>= 1.3x collection floor) for 30-day sales verification.
+
+    Prioritizes real pricing drivers (`model`, `pattern`, and proven rare `backdrop` like Black/Onyx Black)
+    so a thin 2-peer `symbol` wall or ordinary non-rare backdrop never steals the 30-day check from the model!
+    Falls back to ordinary `backdrop`/`symbol` only when none of the primary drivers is >= 1.3x.
+    """
+    cf = guide.get("collection_floor") or {}
+    coll_min = cf.get("min_nano")
+    if not coll_min or coll_min <= 0:
+        return None
+    primary: list[tuple[int, str, str]] = []
+    fallback: list[tuple[int, str, str]] = []
+
+    mf = guide.get("model_floor")
+    if mf and mf.get("min_nano") and mf.get("model") and int(mf["min_nano"]) * 10 >= int(coll_min) * 13:
+        primary.append((int(mf["min_nano"]), "model", str(mf["model"])))
+
+    pf = guide.get("pattern_floor")
+    if (
+        pf
+        and pf.get("pattern")
+        and pf.get("min_nano")
+        and int(pf.get("on_sale_priced") or 0) >= 3
+        and int(pf["min_nano"]) * 10 >= int(coll_min) * 13
+    ):
+        primary.append((int(pf["min_nano"]), "pattern", str(pf["pattern"])))
+
+    bf = guide.get("backdrop_floor")
+    if bf and bf.get("min_nano") and bf.get("backdrop") and int(bf["min_nano"]) * 10 >= int(coll_min) * 13:
+        bval = str(bf["backdrop"])
+        (primary if bval.lower() in _RARE_BACKDROPS_30D else fallback).append((int(bf["min_nano"]), "backdrop", bval))
+
+    sf = guide.get("symbol_floor")
+    if sf and sf.get("min_nano") and sf.get("symbol") and int(sf["min_nano"]) * 10 >= int(coll_min) * 13:
+        fallback.append((int(sf["min_nano"]), "symbol", str(sf["symbol"])))
+
+    pool = primary or fallback
+    if not pool:
+        return None
+    pool.sort(key=lambda item: item[0], reverse=True)
+    min_nano, kind, value = pool[0]
+    return kind, value, min_nano
+
+
+def _trait_sales_30d(
+    client: ToncenterClient,
+    store: GiftStore,
+    registry: Registry,
+    collection_addr: str,
+    kind: str,
+    value: str,
+    *,
+    now_ts: int,
+    cache: dict[tuple[str, str, str], dict | None] | None = None,
+    sample_limit: int = TRAIT_SALES_SAMPLE,
+) -> dict | None:
+    """Measure real confirmed on-chain purchases of ONE specific trait/pattern over the last 30 days (ADR-0092).
+
+    Uses local `GiftStore.trait_sample_addresses` (<= 90 evenly stratified NFTs) + batched `/nft/transfers`
+    (<= 5 calls) + batched `/accountStates` on sale/auction exit contracts, with a 6h SQLite cache.
+    Returns None cleanly if Toncenter does not return `nft_transfers` (e.g. offline/mock clients).
+    """
+    coll = collection_addr.lower()
+    ckey = (coll, kind, value)
+    if cache is not None and ckey in cache:
+        return cache[ckey]
+
+    try:
+        cached = store.get_trait_sales_30d(coll, kind, value, max_age_s=TRAIT_SALES_CACHE_TTL_S, now=(lambda: float(now_ts)))
+    except Exception:
+        cached = None
+    if cached is not None:
+        if cache is not None:
+            cache[ckey] = cached
+        return cached
+
+    addrs, total = store.trait_sample_addresses(coll, kind=kind, value=value, limit=sample_limit)
+    if not addrs:
+        if cache is not None:
+            cache[ckey] = None
+        return None
+
+    since = max(0, int(now_ts) - TRAIT_SALES_WINDOW_DAYS * 86400)
+    addr_set = set(addrs)
+    valid_trs: list[dict] = []
+    got_transfer_schema = False
+    for start in range(0, len(addrs), TRAIT_SALES_CHUNK):
+        chunk = addrs[start:start + TRAIT_SALES_CHUNK]
+        params: list[tuple[str, object]] = [("item_address", raw_upper(a)) for a in chunk]
+        params.append(("start_utime", since))
+        params.append(("limit", 100))
+        try:
+            ans = client.get("/nft/transfers", params)
+        except Exception:
+            if cache is not None:
+                cache[ckey] = None
+            return None
+        if not isinstance(ans, dict) or "nft_transfers" not in ans:
+            continue
+        got_transfer_schema = True
+        for tr in ans.get("nft_transfers") or []:
+            if tr.get("transaction_aborted"):
+                continue
+            it = tc.raw(tr.get("nft_address"))
+            if it and it in addr_set:
+                valid_trs.append(tr)
+
+    if not got_transfer_schema:
+        if cache is not None:
+            cache[ckey] = None
+        return None
+
+    gateways = set(registry.gift_gateways)
+    old_owners = list({
+        raw_upper(oo)
+        for tr in valid_trs
+        if (oo := tc.raw(tr.get("old_owner"))) and oo not in gateways
+    })
+    code_map: dict[str, str | None] = {}
+    for start in range(0, len(old_owners), 100):
+        chunk = old_owners[start:start + 100]
+        try:
+            st = client.get("/accountStates", [("address", a) for a in chunk] + [("include_boc", "false")])
+        except Exception:
+            break
+        for acc in (st.get("accounts") or []) if isinstance(st, dict) else []:
+            a_norm = tc.raw(acc.get("address"))
+            if a_norm:
+                code_map[a_norm] = acc.get("code_hash")
+
+    sale_exits: list[tuple[int, str, str, str, str]] = []  # (utime, oo, no, ctype, version)
+    for tr in valid_trs:
+        oo = tc.raw(tr.get("old_owner"))
+        no = tc.raw(tr.get("new_owner"))
+        ut = int(tr.get("transaction_now") or 0)
+        if not oo or not no:
+            continue
+        oc = registry.contract_codes.get(code_map.get(oo))
+        if not oc:
+            continue
+        if oc.type == "fixprice_sale" and oc.version in sale_data.VERSIONS:
+            sale_exits.append((ut, oo, no, "fixprice_sale", oc.version))
+        elif oc.type == "auction" and oc.version in auction_data.VERSIONS:
+            sale_exits.append((ut, oo, no, "auction", oc.version))
+
+    boc_map: dict[str, str | None] = {}
+    uniq_exits = list({raw_upper(x[1]) for x in sale_exits})
+    for start in range(0, len(uniq_exits), 100):
+        chunk = uniq_exits[start:start + 100]
+        try:
+            st = client.get("/accountStates", [("address", a) for a in chunk] + [("include_boc", "true")])
+        except Exception:
+            break
+        for acc in (st.get("accounts") or []) if isinstance(st, dict) else []:
+            a_norm = tc.raw(acc.get("address"))
+            if a_norm:
+                boc_map[a_norm] = acc.get("data_boc")
+
+    sale_prices_nano: list[int] = []
+    last_sale_ts: int | None = None
+    for ut, oo, no, ctype, ver in sale_exits:
+        boc = boc_map.get(oo)
+        if not boc:
+            continue
+        if ctype == "fixprice_sale":
+            sd = sale_data.details(boc, ver)
+            if sd is None or not sd.owner or no == sd.owner or sd.jettons or sd.nano < 10**9:
+                continue
+            sale_prices_nano.append(int(sd.nano))
+            if ut and (last_sale_ts is None or ut > last_sale_ts):
+                last_sale_ts = ut
+        elif ctype == "auction":
+            ad = auction_data.details(boc, ver)
+            if ad is None or not ad.owner or no == ad.owner or not ad.last_bid_nano or ad.last_bid_nano < 10**9:
+                continue
+            sale_prices_nano.append(int(ad.last_bid_nano))
+            if ut and (last_sale_ts is None or ut > last_sale_ts):
+                last_sale_ts = ut
+
+    res: dict = {
+        "trait": kind,
+        "value": value,
+        "window_days": TRAIT_SALES_WINDOW_DAYS,
+        "total": total,
+        "checked": len(addrs),
+        "sampled": len(addrs) < total,
+        "transfers_30d": len(valid_trs),
+        "sales_count": len(sale_prices_nano),
+        "min_nano": None,
+        "median_nano": None,
+        "max_nano": None,
+        "last_sale_ts": last_sale_ts,
+        "cached": False,
+    }
+    if sale_prices_nano:
+        sp_sorted = sorted(sale_prices_nano)
+        mid = len(sp_sorted) // 2
+        med_nano = sp_sorted[mid] if len(sp_sorted) % 2 else (sp_sorted[mid - 1] + sp_sorted[mid]) // 2
+        res["min_nano"] = sp_sorted[0]
+        res["median_nano"] = med_nano
+        res["max_nano"] = sp_sorted[-1]
+
+    try:
+        store.save_trait_sales_30d(coll, kind, value, res, now=(lambda: float(now_ts)))
+    except Exception:
+        pass
+    if cache is not None:
+        cache[ckey] = res
+    return res
 
 
 def _collection_liquidity(
@@ -727,6 +944,7 @@ def collect(
                 count = 0
                 coll_floor_cache: dict = {}
                 coll_liq_cache: dict = {}
+                trait_sales_cache: dict = {}
                 for addr in all_nfts:
                     if count >= MAX_GIFT_FLOORS:
                         break
@@ -742,6 +960,15 @@ def collect(
                             liq = _collection_liquidity(client, registry, coll_addr, cache=coll_liq_cache, store=active_store)
                             if liq:
                                 guide["collection_liquidity"] = liq
+                            drv = _pick_driver_for_30d(guide)
+                            if drv is not None:
+                                d_kind, d_val, _ = drv
+                                ts30 = _trait_sales_30d(
+                                    client, active_store, registry, coll_addr, d_kind, d_val,
+                                    now_ts=ts, cache=trait_sales_cache,
+                                )
+                                if ts30 is not None:
+                                    guide["driver_sales_30d"] = ts30
                             gift_floors[addr] = guide
                             count += 1
         finally:

@@ -950,6 +950,29 @@ def format_gift_price_guide(gf: dict) -> dict:
         if d_tb.get("median_gram") is not None:
             dom["median_gram"] = d_tb["median_gram"]
         guide_out["dominant_driver"] = dom
+    if ds30 := gf.get("driver_sales_30d"):
+        t_kind = ds30["trait"]
+        raw_val = ds30["value"]
+        d30_out: dict = {
+            "trait": t_kind,
+            "value": PATTERN_RU.get(raw_val, raw_val) if t_kind == "pattern" else raw_val,
+            "raw_value": raw_val,
+            "window_days": int(ds30.get("window_days") or 30),
+            "total": int(ds30.get("total") or 0),
+            "checked": int(ds30.get("checked") or 0),
+            "sampled": bool(ds30.get("sampled")),
+            "transfers_30d": int(ds30.get("transfers_30d") or 0),
+            "sales_count": int(ds30.get("sales_count") or 0),
+        }
+        if ds30.get("min_nano") is not None:
+            d30_out["min_gram"] = _gram(int(ds30["min_nano"]))
+        if ds30.get("median_nano") is not None:
+            d30_out["median_gram"] = _gram(int(ds30["median_nano"]))
+        if ds30.get("max_nano") is not None:
+            d30_out["max_gram"] = _gram(int(ds30["max_nano"]))
+        if ds30.get("last_sale_ts"):
+            d30_out["last_sale_date"] = iso_time(int(ds30["last_sale_ts"]))[:10]
+        guide_out["driver_sales_30d"] = d30_out
     if gf.get("patterns"):
         guide_out["patterns"] = list(gf["patterns"])
     return guide_out
@@ -1167,6 +1190,50 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
                         driver_floor_gram=dom["min_gram"],
                         recent_sale_max_gram=liq.get("recent_sale_max_gram"),
                         recent_sale_median_gram=liq.get("recent_sale_median_gram"),
+                    ))
+            # Per-trait 30-day real sales reality check (ADR-0092): immune to unrelated collection outliers!
+            ds30_raw = (floors[addr].get("driver_sales_30d") or {})
+            ds30_out = guide.get("driver_sales_30d")
+            if ds30_out:
+                d_trait = ds30_out.get("trait")
+                d_val = ds30_out.get("value")
+                f_key = {"model": "model_floor", "backdrop": "backdrop_floor", "symbol": "symbol_floor", "pattern": "pattern_floor"}.get(d_trait)
+                f_blk = guide.get(f_key) if f_key else None
+                ask_gram = (f_blk or {}).get("min_gram") or ((dom or {}).get("min_gram") if dom and dom.get("trait") == d_trait else None)
+                try:
+                    ask_nano = int(Fraction(str(ask_gram)) * 10**GRAM_DECIMALS) if ask_gram else 0
+                except (ValueError, ZeroDivisionError):
+                    ask_nano = 0
+                t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ", "pattern": "паттерн"}.get(d_trait, d_trait)
+                sales_n = int(ds30_out.get("sales_count") or 0)
+                max_30d_nano = ds30_raw.get("max_nano")
+                if ask_nano > 0 and sales_n == 0:
+                    found.append(_signal(
+                        "unproven_trait_asking_wall", "warning",
+                        f"витрина драйвера ({t_ru} {d_val}, от {ask_gram} GRAM) не подтверждена продажами за 30д: "
+                        f"среди {ds30_out['checked']}/{ds30_out['total']} шт. найдено 0 подтверждённых покупок "
+                        f"(передач: {ds30_out['transfers_30d']}) — актуальность цены не подтверждена",
+                        nft=addr, collection=guide["collection"],
+                        trait=d_trait, value=d_val,
+                        driver_floor_gram=ask_gram,
+                        sales_30d_count=0,
+                        checked=ds30_out["checked"],
+                        total=ds30_out["total"],
+                    ))
+                elif ask_nano > 0 and sales_n >= 1 and max_30d_nano and int(max_30d_nano) * 10 < ask_nano * 7:
+                    last_s = f", последняя {ds30_out['last_sale_date']}" if ds30_out.get("last_sale_date") else ""
+                    found.append(_signal(
+                        "unproven_trait_asking_wall", "warning",
+                        f"витрина драйвера ({t_ru} {d_val}, от {ask_gram} GRAM) завышена к реальным покупкам за 30д: "
+                        f"куплено {sales_n} шт. от {ds30_out['min_gram']} до {ds30_out['max_gram']} GRAM "
+                        f"(медиана {ds30_out['median_gram']}{last_s}) — ориентируйся на фактические 30д продажи, а не на витрину",
+                        nft=addr, collection=guide["collection"],
+                        trait=d_trait, value=d_val,
+                        driver_floor_gram=ask_gram,
+                        sales_30d_count=sales_n,
+                        sales_30d_min_gram=ds30_out["min_gram"],
+                        sales_30d_median_gram=ds30_out["median_gram"],
+                        sales_30d_max_gram=ds30_out["max_gram"],
                     ))
 
         summaries.append(entry_out)

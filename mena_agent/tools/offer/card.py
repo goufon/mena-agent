@@ -184,6 +184,21 @@ def card(result: dict, labels: Labels) -> list[str]:
                 f"  Ориентир цены подарка {labels.tag(n['address'])} ({gf['collection']}, {traits}): "
                 + "; ".join(extras)
             )
+            if d30 := gf.get("driver_sales_30d"):
+                t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ", "pattern": "паттерн"}.get(d30["trait"], d30["trait"])
+                scope_s = f"{d30['checked']}/{d30['total']} шт."
+                if d30.get("sales_count"):
+                    last_s = f", последняя {d30['last_sale_date']}" if d30.get("last_sale_date") else ""
+                    lines.append(
+                        f"  Продажи драйвера ({t_ru} {d30['value']}) за {d30['window_days']}д ({scope_s}): "
+                        f"{d30['sales_count']} покупок, от {d30['min_gram']} до {d30['max_gram']} GRAM "
+                        f"(медиана {d30['median_gram']}{last_s})"
+                    )
+                else:
+                    lines.append(
+                        f"  Продажи драйвера ({t_ru} {d30['value']}) за {d30['window_days']}д ({scope_s}): "
+                        f"0 подтверждённых покупок (передач: {d30['transfers_30d']})"
+                    )
             if liq := gf.get("collection_liquidity"):
                 l_parts = []
                 if liq.get("liquidity_tier"):
