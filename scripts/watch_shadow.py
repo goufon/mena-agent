@@ -23,6 +23,8 @@ from mena_agent.monitor import (
     append_events,
     format_report,
     format_telegram_messages,
+    poll_telegram_until,
+    register_bot_commands,
     run_watch_cycle,
     send_telegram_alert,
     telegram_configured,
@@ -60,6 +62,8 @@ def main() -> None:
     ap.add_argument("--wake-hermes", action="store_true", help="Invoke a lean one-shot Hermes session ONLY when actionable events occur")
     ap.add_argument("--hermes-model", default=None, help="Optional Hermes model override for --wake-hermes")
     ap.add_argument("--no-telegram", action="store_true", help="Disable Telegram notifications even if TELEGRAM_BOT_TOKEN/CHAT_ID are set")
+    ap.add_argument("--no-bot", action="store_true", help="Disable interactive Telegram slash commands (/portfolio, /buys, ...) during --loop")
+    ap.add_argument("--bot-only", action="store_true", help="Run ONLY interactive Telegram bot commands (no market scanning)")
     ap.add_argument("--telegram-test", action="store_true", help="Send a test ping to Telegram using TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID and exit")
     a = ap.parse_args()
 
@@ -71,6 +75,22 @@ def main() -> None:
             raise SystemExit(f"Не удалось отправить тест в Telegram: {err}")
         print("OK: тестовое сообщение отправлено в Telegram.", flush=True)
         return
+
+    bot_active = (not a.no_telegram) and (not a.no_bot) and telegram_configured()
+    if bot_active and (a.loop or a.bot_only):
+        reg_ok, reg_err = register_bot_commands()
+        if reg_ok:
+            print("🤖 Команды Telegram-бота зарегистрированы (/portfolio, /buys, /auctions, /instant, /p2p, /closed).", flush=True)
+        elif reg_err:
+            print(f"⚠ Не удалось зарегистрировать команды бота: {reg_err}", flush=True)
+
+    bot_offset: int | None = None
+    if a.bot_only:
+        if not telegram_configured():
+            raise SystemExit("TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID не заданы в .env")
+        print("🤖 Запущен интерактивный режим команд Telegram-бота (только чтение)...", flush=True)
+        while True:
+            bot_offset = poll_telegram_until(time.monotonic() + 3600.0, offset=bot_offset)
 
     if not a.once and not a.loop:
         a.once = True
@@ -108,7 +128,11 @@ def main() -> None:
 
         if a.once:
             break
-        time.sleep(max(30, a.interval))
+        sleep_s = max(30, a.interval)
+        if bot_active:
+            bot_offset = poll_telegram_until(time.monotonic() + sleep_s, offset=bot_offset)
+        else:
+            time.sleep(sleep_s)
 
 
 if __name__ == "__main__":
