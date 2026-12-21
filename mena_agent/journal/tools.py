@@ -11,12 +11,13 @@ from typing import Callable
 
 from mena_agent.ton.address import AddressError, to_friendly
 
-from .store import ACTIONS, CONFIDENCES, LESSON_CATEGORIES, OUTCOMES, STRATEGIES, PaperJournal
+from .store import ACTIONS, CONFIDENCES, LESSON_CATEGORIES, OUTCOMES, STRATEGIES, PaperJournal, _compact_decision
 
 JOURNAL_TOOLS = (
     "paper_record_decision",
     "paper_close_position",
     "paper_portfolio_report",
+    "paper_list_decisions",
     "paper_add_lesson",
     "paper_get_lessons",
 )
@@ -92,8 +93,11 @@ def _summary_report(rep: dict) -> str:
         except AddressError:
             addr_disp = addr
         addr_kind = "коллекция" if pos["action"] == "collection_bid" else "NFT"
+        tag = "WATCH" if pos["action"] == "watch_auction" else "OPEN"
+        strat = pos.get("strategy") or ""
+        strat_s = f" · {strat}" if strat else ""
         lines.append(
-            f"  - [OPEN #{pos['id']}] {pos['action']} {pos['entry_gram']} GRAM"
+            f"  - [{tag} #{pos['id']}{strat_s}] {pos['action']} {pos['entry_gram']} GRAM"
             + (f" ({pos['collection']})" if pos.get("collection") else "")
             + (f" @ {pos['marketplace']}" if pos.get("marketplace") else "")
             + (f" цель {pos['target_exit_gram']} GRAM" if pos.get("target_exit_gram") else "")
@@ -109,6 +113,14 @@ def _summary_report(rep: dict) -> str:
             lines.append(
                 f"  - [{st['strategy']}] откр {st['open_count']}{w_s}, закр {st['closed_count']}, "
                 f"резерв {st['reserved_gram']} GRAM, PnL {st['realized_pnl_gram']} GRAM{wr_s}{rpd_s}{stale_s}"
+            )
+    if stale := rep.get("stale_positions"):
+        lines.append("  Висяки (уценка / Time-Stop):")
+        for sp in stale[:10]:
+            st_lbl = "TIME-STOP" if sp["stage"] == "time_stop" else "УЦЕНКА"
+            lines.append(
+                f"  - [{st_lbl} #{sp['id']} · {sp['strategy']}] {sp.get('collection') or '—'} "
+                f"({sp['age_days']}д) вход {sp['entry_gram']} → цель {sp.get('target_exit_gram') or '—'} GRAM"
             )
     if skipped := rep.get("recent_skipped"):
         lines.append("  Недавно пропущенные (не перепроверять, если цена/статус не менялись):")
@@ -187,8 +199,38 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
         return _summary_close(d), d
 
     def h_report(_args: dict) -> tuple[str, dict]:
-        rep = journal.portfolio_report()
+        rep = journal.portfolio_report(compact=True)
         return _summary_report(rep), rep
+
+    def h_list(args: dict) -> tuple[str, dict]:
+        full = bool(args.get("include_full_thesis", False))
+        items = journal.list_decisions(
+            status=args.get("status"),
+            action=args.get("action"),
+            strategy=args.get("strategy"),
+            collection=args.get("collection"),
+            decision_id=int(args["decision_id"]) if args.get("decision_id") is not None else None,
+            limit=int(args.get("limit") or 30),
+        )
+        out_items = items if full else [_compact_decision(x, thesis_max=160) for x in items]
+        if not out_items:
+            return "Записей L1 по заданному фильтру не найдено.", {"decisions": [], "count": 0}
+        lines = [f"Записи журнала L1 (найдено {len(out_items)}):"]
+        for d in out_items:
+            addr = d.get("asset_address") or ""
+            try:
+                addr_disp = to_friendly(addr, bounceable=True) if addr else ""
+            except AddressError:
+                addr_disp = addr
+            th = d.get("thesis") if full else d.get("thesis_short")
+            lines.append(
+                f"  - [#{d['id']} · {d['status']} · {d['action']} · {d['strategy']}] "
+                f"{d.get('collection') or '—'} @ {d.get('marketplace') or '—'} "
+                f"вход {d['entry_gram']} → цель {d.get('target_exit_gram') or '—'} GRAM"
+                + (f" · {addr_disp}" if addr_disp else "")
+                + (f" | {th}" if th else "")
+            )
+        return "\n".join(lines), {"decisions": out_items, "count": len(out_items)}
 
     def h_add_lesson(args: dict) -> tuple[str, dict]:
         ls = journal.add_lesson(
@@ -273,12 +315,37 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
         JournalToolSpec(
             name="paper_portfolio_report",
             description=(
-                "Отчёт по бумажному портфелю (Shadow Mode): виртуальный баланс GRAM, открытые позиции, "
-                "закрытые сделки, винрейт, реализованный PnL и разбивка по коллекциям и площадкам. Только чтение."
+                "Компактный отчёт по бумажному портфелю (Shadow Mode): виртуальный баланс GRAM, ВСЕ открытые "
+                "позиции (без обрезки до 15), рейтинг стратегий (ROI/день), висяки по Time-Stop, недавние "
+                "закрытые и пропущенные сделки. Для полного текста тезиса конкретной записи используй paper_list_decisions."
             ),
             input_schema={"type": "object", "properties": {}, "required": [], "additionalProperties": False},
             read_only=True,
             handler=h_report,
+        ),
+        JournalToolSpec(
+            name="paper_list_decisions",
+            description=(
+                "Просмотреть записи бумажного журнала L1 с фильтрами (status, action, strategy, collection, decision_id). "
+                "По умолчанию возвращает компактные карточки; передай include_full_thesis=true, чтобы прочитать полный тезис "
+                "конкретной сделки. Только чтение."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "status": {"type": ["string", "null"], "enum": ["open", "closed", "skipped", None]},
+                    "action": {"type": ["string", "null"], "enum": [*ACTIONS, None]},
+                    "strategy": {"type": ["string", "null"], "enum": [*STRATEGIES, None]},
+                    "collection": {"type": ["string", "null"]},
+                    "decision_id": {"type": ["integer", "null"], "description": "Точный ID записи L1."},
+                    "limit": {"type": ["integer", "null"], "description": "Максимум записей (по умолчанию 30, до 500)."},
+                    "include_full_thesis": {"type": ["boolean", "null"], "description": "True — вернуть полный текст thesis."},
+                },
+                "required": [],
+                "additionalProperties": False,
+            },
+            read_only=True,
+            handler=h_list,
         ),
         JournalToolSpec(
             name="paper_add_lesson",

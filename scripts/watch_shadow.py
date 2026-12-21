@@ -80,7 +80,7 @@ def main() -> None:
     if bot_active and (a.loop or a.bot_only):
         reg_ok, reg_err = register_bot_commands()
         if reg_ok:
-            print("🤖 Команды Telegram-бота зарегистрированы (/portfolio, /buys, /auctions, /instant, /p2p, /closed).", flush=True)
+            print("🤖 Команды Telegram-бота зарегистрированы (/portfolio, /stats, /buys, /auctions, /instant, /p2p, /closed).", flush=True)
         elif reg_err:
             print(f"⚠ Не удалось зарегистрировать команды бота: {reg_err}", flush=True)
 

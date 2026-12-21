@@ -204,6 +204,33 @@ def _row_to_decision(r: sqlite3.Row) -> dict:
     return out
 
 
+def _compact_decision(d: dict, *, thesis_max: int = 120) -> dict:
+    """Compact decision dict for LLM/MCP responses (prevents 75KB spillover while showing ALL open positions)."""
+    thesis = (d.get("thesis") or "").strip()
+    short = thesis if len(thesis) <= thesis_max else thesis[: thesis_max - 1].rstrip() + "…"
+    out = {
+        "id": d["id"],
+        "created_at": d["created_at"],
+        "action": d["action"],
+        "status": d["status"],
+        "strategy": d["strategy"],
+        "asset_address": d.get("asset_address"),
+        "collection": d.get("collection"),
+        "marketplace": d.get("marketplace"),
+        "contract_address": d.get("contract_address"),
+        "entry_gram": d["entry_gram"],
+        "target_exit_gram": d.get("target_exit_gram"),
+        "est_fee_gram": d.get("est_fee_gram"),
+        "thesis_short": short,
+    }
+    if d.get("closed_at") is not None:
+        out["closed_at"] = d["closed_at"]
+        out["outcome"] = d.get("outcome")
+        out["exit_gram"] = d.get("exit_gram")
+        out["pnl_gram"] = d.get("pnl_gram")
+    return out
+
+
 def _row_to_lesson(r: sqlite3.Row) -> dict:
     return {
         "id": r["id"],
@@ -478,18 +505,48 @@ class PaperJournal:
         out["available_cash_gram"] = _gram(self.available_cash_nano())
         return out
 
-    def list_decisions(self, *, status: str | None = None, collection: str | None = None, limit: int = 20) -> list[dict]:
+    def list_decisions(
+        self,
+        *,
+        status: str | None = None,
+        action: str | None = None,
+        strategy: str | None = None,
+        collection: str | None = None,
+        decision_id: int | None = None,
+        limit: int = 20,
+    ) -> list[dict]:
         clauses, params = [], []
+        if decision_id is not None:
+            clauses.append("id = ?")
+            params.append(int(decision_id))
         if status:
             clauses.append("status = ?")
             params.append(status)
+        if action:
+            if action not in ACTIONS:
+                raise ValueError(f"action должен быть одним из {ACTIONS}")
+            clauses.append("action = ?")
+            params.append(action)
+        if strategy and strategy not in STRATEGIES:
+            raise ValueError(f"strategy должен быть одним из {STRATEGIES}")
         if collection:
             clauses.append("LOWER(collection) = LOWER(?)")
             params.append(collection.strip())
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        cap = max(1, min(limit, 500))
+        if strategy:
+            rows = self._db.execute(f"SELECT * FROM decisions {where} ORDER BY id DESC", params).fetchall()
+            out = []
+            for r in rows:
+                d = _row_to_decision(r)
+                if d["strategy"] == strategy:
+                    out.append(d)
+                    if len(out) >= cap:
+                        break
+            return out
         rows = self._db.execute(
             f"SELECT * FROM decisions {where} ORDER BY id DESC LIMIT ?",
-            (*params, max(1, min(limit, 100))),
+            (*params, cap),
         ).fetchall()
         return [_row_to_decision(r) for r in rows]
 
@@ -606,7 +663,7 @@ class PaperJournal:
         stale_positions.sort(key=lambda x: (x["stage"] != "time_stop", -x["age_days"]))
         return by_strategy, stale_positions
 
-    def portfolio_report(self, *, now_ts: int | None = None) -> dict:
+    def portfolio_report(self, *, now_ts: int | None = None, compact: bool = False) -> dict:
         starting, reserved, realized = self._cash_state()
         available = starting + realized - reserved
         equity = starting + realized
@@ -685,8 +742,14 @@ class PaperJournal:
                 "active_lessons": lessons_count,
             },
             "win_rate_pct": win_rate,
-            "open_positions": [_row_to_decision(r) for r in open_rows[:15]],
-            "recent_closed": [_row_to_decision(r) for r in closed_rows[:10]],
+            "open_positions": [
+                _compact_decision(_row_to_decision(r)) if compact else _row_to_decision(r)
+                for r in open_rows[:200]
+            ],
+            "recent_closed": [
+                _compact_decision(_row_to_decision(r)) if compact else _row_to_decision(r)
+                for r in closed_rows[:10]
+            ],
             "recent_skipped": recent_skipped,
             "by_strategy": by_strategy,
             "stale_positions": stale_positions,
