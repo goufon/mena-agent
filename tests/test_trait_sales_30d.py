@@ -284,7 +284,7 @@ def test_unproven_trait_asking_wall_signal_and_card_rendering(reg):
     assert "unproven_trait_asking_wall" in {s["code"] for s in res_zero["signals"]}
     assert "0 подтверждённых покупок" in "\n".join(offer_card(res_zero, Labels()))
 
-    # Case 3: Confirmed 30-day sales AT the asking wall (max 28 GRAM vs 29.9 GRAM >= 70%) -> NO false alarm!
+    # Case 3: Confirmed 30-day sales AT the asking wall (median 26, max 28 vs 29.9 GRAM) -> NO false alarm!
     res_ok = analyze_offer(
         _make_offer_bundle(
             nft,
@@ -306,3 +306,52 @@ def test_unproven_trait_asking_wall_signal_and_card_rendering(reg):
         reg,
     )
     assert "unproven_trait_asking_wall" not in {s["code"] for s in res_ok["signals"]}
+
+    # Case 4: Intra-model outlier (Run #9 Hypno Lollipops Hysteria: 6 sales, median 7.375, max 48, asking 29.9)
+    # Ordinary backdrop (Malachite) -> MUST fire median_outlier warning!
+    res_outlier = analyze_offer(
+        _make_offer_bundle(
+            nft,
+            driver_sales_30d={
+                "trait": "model",
+                "value": "Purple Lilac",
+                "window_days": 30,
+                "total": 108,
+                "checked": 108,
+                "sampled": False,
+                "transfers_30d": 30,
+                "sales_count": 6,
+                "min_nano": 6_300_000_000,
+                "median_nano": 7_375_000_000,
+                "max_nano": 48_000_000_000,
+                "last_sale_ts": NOW - 4 * 86400,
+            },
+        ),
+        reg,
+    )
+    out_sigs = [s for s in res_outlier["signals"] if s["code"] == "unproven_trait_asking_wall"]
+    assert len(out_sigs) == 1
+    assert out_sigs[0]["evidence"]["reason"] == "median_outlier"
+    assert "7.375" in out_sigs[0]["text"] and "48" in out_sigs[0]["text"]
+
+    # Case 5: Same intra-model outlier, BUT our NFT itself has rare Black backdrop -> NO false alarm!
+    bundle_black = _make_offer_bundle(
+        nft,
+        driver_sales_30d={
+            "trait": "model",
+            "value": "Purple Lilac",
+            "window_days": 30,
+            "total": 108,
+            "checked": 108,
+            "sampled": False,
+            "transfers_30d": 30,
+            "sales_count": 6,
+            "min_nano": 6_300_000_000,
+            "median_nano": 7_375_000_000,
+            "max_nano": 48_000_000_000,
+            "last_sale_ts": NOW - 4 * 86400,
+        },
+    )
+    bundle_black["gift_floors"][nft]["traits"]["backdrop"] = "Black"
+    res_black = analyze_offer(bundle_black, reg)
+    assert "unproven_trait_asking_wall" not in {s["code"] for s in res_black["signals"]}

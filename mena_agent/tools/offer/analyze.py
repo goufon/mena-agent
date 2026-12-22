@@ -1207,6 +1207,14 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
                 t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ", "pattern": "паттерн"}.get(d_trait, d_trait)
                 sales_n = int(ds30_out.get("sales_count") or 0)
                 max_30d_nano = ds30_raw.get("max_nano")
+                med_30d_nano = ds30_raw.get("median_nano")
+                nft_bg = (
+                    (floors[addr].get("backdrop_floor") or {}).get("backdrop")
+                    or (floors[addr].get("traits") or {}).get("backdrop")
+                    or ""
+                ).lower()
+                has_rare_bg = nft_bg in ("black", "onyx black", "midnight blue")
+                has_val_pat = bool(guide.get("pattern_floor"))
                 if ask_nano > 0 and sales_n == 0:
                     found.append(_signal(
                         "unproven_trait_asking_wall", "warning",
@@ -1229,6 +1237,29 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
                         f"(медиана {ds30_out['median_gram']}{last_s}) — ориентируйся на фактические 30д продажи, а не на витрину",
                         nft=addr, collection=guide["collection"],
                         trait=d_trait, value=d_val,
+                        driver_floor_gram=ask_gram,
+                        sales_30d_count=sales_n,
+                        sales_30d_min_gram=ds30_out["min_gram"],
+                        sales_30d_median_gram=ds30_out["median_gram"],
+                        sales_30d_max_gram=ds30_out["max_gram"],
+                    ))
+                elif (
+                    ask_nano > 0
+                    and sales_n >= 3
+                    and med_30d_nano
+                    and int(med_30d_nano) * 100 < ask_nano * 65
+                    and not (d_trait == "model" and (has_rare_bg or has_val_pat))
+                ):
+                    last_s = f", последняя {ds30_out['last_sale_date']}" if ds30_out.get("last_sale_date") else ""
+                    found.append(_signal(
+                        "unproven_trait_asking_wall", "warning",
+                        f"витрина драйвера ({t_ru} {d_val}, от {ask_gram} GRAM) сильно выше медианы покупок за 30д: "
+                        f"медиана {ds30_out['median_gram']} GRAM по {sales_n} сделкам "
+                        f"(максимум {ds30_out['max_gram']} GRAM — вероятно единичный выброс редкого фона/номера{last_s}) — "
+                        f"для обычного экземпляра ориентируйся на медиану {ds30_out['median_gram']} GRAM, а не на max",
+                        nft=addr, collection=guide["collection"],
+                        trait=d_trait, value=d_val,
+                        reason="median_outlier",
                         driver_floor_gram=ask_gram,
                         sales_30d_count=sales_n,
                         sales_30d_min_gram=ds30_out["min_gram"],
