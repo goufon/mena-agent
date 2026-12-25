@@ -968,6 +968,8 @@ def format_gift_price_guide(gf: dict) -> dict:
             d30_out["min_gram"] = _gram(int(ds30["min_nano"]))
         if ds30.get("median_nano") is not None:
             d30_out["median_gram"] = _gram(int(ds30["median_nano"]))
+        if ds30.get("p75_nano") is not None:
+            d30_out["p75_gram"] = _gram(int(ds30["p75_nano"]))
         if ds30.get("max_nano") is not None:
             d30_out["max_gram"] = _gram(int(ds30["max_nano"]))
         if ds30.get("last_sale_ts"):
@@ -1251,10 +1253,12 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
                     and not (d_trait == "model" and (has_rare_bg or has_val_pat))
                 ):
                     last_s = f", последняя {ds30_out['last_sale_date']}" if ds30_out.get("last_sale_date") else ""
+                    p75_s = f", p75 {ds30_out['p75_gram']} GRAM" if ds30_out.get("p75_gram") else ""
+                    extra_ev = {"sales_30d_p75_gram": ds30_out["p75_gram"]} if ds30_out.get("p75_gram") else {}
                     found.append(_signal(
                         "unproven_trait_asking_wall", "warning",
                         f"витрина драйвера ({t_ru} {d_val}, от {ask_gram} GRAM) сильно выше медианы покупок за 30д: "
-                        f"медиана {ds30_out['median_gram']} GRAM по {sales_n} сделкам "
+                        f"медиана {ds30_out['median_gram']} GRAM{p75_s} по {sales_n} сделкам "
                         f"(максимум {ds30_out['max_gram']} GRAM — вероятно единичный выброс редкого фона/номера{last_s}) — "
                         f"для обычного экземпляра ориентируйся на медиану {ds30_out['median_gram']} GRAM, а не на max",
                         nft=addr, collection=guide["collection"],
@@ -1265,6 +1269,7 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
                         sales_30d_min_gram=ds30_out["min_gram"],
                         sales_30d_median_gram=ds30_out["median_gram"],
                         sales_30d_max_gram=ds30_out["max_gram"],
+                        **extra_ev,
                     ))
 
         summaries.append(entry_out)
