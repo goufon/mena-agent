@@ -538,6 +538,7 @@ def _trait_sales_30d(
         "sales_count": len(sale_prices_nano),
         "min_nano": None,
         "median_nano": None,
+        "p75_nano": None,
         "max_nano": None,
         "last_sale_ts": last_sale_ts,
         "cached": False,
@@ -548,6 +549,8 @@ def _trait_sales_30d(
         med_nano = sp_sorted[mid] if len(sp_sorted) % 2 else (sp_sorted[mid - 1] + sp_sorted[mid]) // 2
         res["min_nano"] = sp_sorted[0]
         res["median_nano"] = med_nano
+        if len(sp_sorted) >= 4:
+            res["p75_nano"] = sp_sorted[int((len(sp_sorted) - 1) * 0.75)]
         res["max_nano"] = sp_sorted[-1]
 
     try:

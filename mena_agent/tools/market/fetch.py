@@ -53,7 +53,9 @@ FEE_GETGEMS_COLLECTION_OFFERS = "0:bee7a3d7b8c06f9552032c3880a56a74b702ad8b224f4
 FEE_MARKETAPP_COLLECTION_OFFERS = "0:3718704898d8c4e29f609426864626f43a07f014a2b25a91b8732caf6c0165b0"
 OPCODE_MARKETAPP_COLLECTION_OFFER_DEPLOY = "0x47b1b5c9"
 INSTANT_SELL_TX_PAGE = 100
-INSTANT_SELL_MSG_LIMIT = 50
+INSTANT_SELL_MSG_LIMIT = 100
+INSTANT_SELL_COLLECTION_PAGES = 5
+INSTANT_SELL_PROBE_MSG_LIMIT = 30
 
 
 def _normalize_nft_item(item: dict, metadata: dict) -> dict | None:
@@ -450,23 +452,30 @@ def collect_instant_sell(
             ce = registry.collection(collection_address)
             if ce and ce.name:
                 bh = getgems_swap_data.collection_offer_body_hash(ce.name)
-                try:
-                    ans = client.get(
-                        "/messages",
-                        [
-                            ("body_hash", bh),
-                            ("direction", "in"),
-                            ("limit", INSTANT_SELL_MSG_LIMIT),
-                        ],
-                    )
+                for page in range(INSTANT_SELL_COLLECTION_PAGES):
+                    try:
+                        ans = client.get(
+                            "/messages",
+                            [
+                                ("body_hash", bh),
+                                ("direction", "in"),
+                                ("sort", "desc"),
+                                ("limit", INSTANT_SELL_MSG_LIMIT),
+                                ("offset", page * INSTANT_SELL_MSG_LIMIT),
+                            ],
+                        )
+                    except ToncenterError as exc:
+                        errors.append(f"messages (getgems_unfilled): {exc}")
+                        break
                     unfilled_scanned = True
-                    for m in ans.get("messages") or []:
+                    msgs = ans.get("messages") or []
+                    for m in msgs:
                         dst = tc.raw(m.get("destination"))
                         if dst and dst not in seen:
                             seen.add(dst)
                             senders.append(dst)
-                except ToncenterError as exc:
-                    errors.append(f"messages (getgems_unfilled): {exc}")
+                    if len(msgs) < INSTANT_SELL_MSG_LIMIT:
+                        break
         elif collection_address is None and marketplace in (None, "getgems") and market_probe_collections > 0 and liq_by_addr:
             # Market-wide mode: probe active 0/N Getgems books for top liquid gift collections in one pass.
             probe_candidates: list[tuple[float, str, str]] = []
@@ -494,7 +503,8 @@ def collect_instant_sell(
                         [
                             ("body_hash", bh),
                             ("direction", "in"),
-                            ("limit", 10),
+                            ("sort", "desc"),
+                            ("limit", INSTANT_SELL_PROBE_MSG_LIMIT),
                         ],
                     )
                     unfilled_scanned = True
@@ -514,6 +524,7 @@ def collect_instant_sell(
                     [
                         ("opcode", OPCODE_MARKETAPP_COLLECTION_OFFER_DEPLOY),
                         ("direction", "in"),
+                        ("sort", "desc"),
                         ("limit", INSTANT_SELL_MSG_LIMIT),
                     ],
                 )

@@ -189,10 +189,11 @@ def card(result: dict, labels: Labels) -> list[str]:
                 scope_s = f"{d30['checked']}/{d30['total']} шт."
                 if d30.get("sales_count"):
                     last_s = f", последняя {d30['last_sale_date']}" if d30.get("last_sale_date") else ""
+                    p75_s = f", p75 {d30['p75_gram']} GRAM" if d30.get("p75_gram") else ""
                     lines.append(
                         f"  Продажи драйвера ({t_ru} {d30['value']}) за {d30['window_days']}д ({scope_s}): "
-                        f"{d30['sales_count']} покупок, от {d30['min_gram']} до {d30['max_gram']} GRAM "
-                        f"(медиана {d30['median_gram']}{last_s})"
+                        f"{d30['sales_count']} покупок, медиана {d30['median_gram']} GRAM{p75_s} "
+                        f"(диапазон {d30['min_gram']}–{d30['max_gram']} GRAM{last_s})"
                     )
                 else:
                     lines.append(

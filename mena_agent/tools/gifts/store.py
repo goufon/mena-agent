@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS trait_sales_30d(
     sales_count INTEGER NOT NULL DEFAULT 0,
     min_nano INTEGER,
     median_nano INTEGER,
+    p75_nano INTEGER,
     max_nano INTEGER,
     last_sale_ts INTEGER,
     updated_at REAL NOT NULL,
@@ -106,6 +107,7 @@ class GiftStore:
         self._db.executescript(_SCHEMA)
         columns = {r[1] for r in self._db.execute("PRAGMA table_info(collection)")}
         listing_cols = {r[1] for r in self._db.execute("PRAGMA table_info(listing)")}
+        ts30_cols = {r[1] for r in self._db.execute("PRAGMA table_info(trait_sales_30d)")}
         with self._db:  # stores made before the quick update (2026-11-20)
             if "full_at" not in columns:
                 self._db.execute("ALTER TABLE collection ADD COLUMN full_at REAL")
@@ -114,6 +116,8 @@ class GiftStore:
                 self._db.execute("ALTER TABLE collection ADD COLUMN max_lt INTEGER")
             if "auction_end_ts" not in listing_cols:
                 self._db.execute("ALTER TABLE listing ADD COLUMN auction_end_ts INTEGER")
+            if "p75_nano" not in ts30_cols:
+                self._db.execute("ALTER TABLE trait_sales_30d ADD COLUMN p75_nano INTEGER")
 
     def close(self) -> None:
         self._db.close()
@@ -1035,14 +1039,17 @@ class GiftStore:
         """Read cached 30-day confirmed on-chain sales stats for one `(collection, trait_kind, trait_value)`."""
         row = self._db.execute(
             "SELECT ts.trait_total, ts.checked, ts.sampled, ts.transfers_30d, ts.sales_count, "
-            "ts.min_nano, ts.median_nano, ts.max_nano, ts.last_sale_ts, ts.updated_at "
+            "ts.min_nano, ts.median_nano, ts.p75_nano, ts.max_nano, ts.last_sale_ts, ts.updated_at "
             "FROM trait_sales_30d ts JOIN collection c ON c.id = ts.collection "
             "WHERE c.address = ? AND ts.trait_kind = ? AND ts.trait_value = ?",
             (collection, kind, value),
         ).fetchone()
         if row is None:
             return None
-        if (float(now()) - float(row[9])) > max_age_s:
+        if (float(now()) - float(row[10])) > max_age_s:
+            return None
+        sales_cnt = int(row[4])
+        if sales_cnt >= 4 and row[7] is None:
             return None
         return {
             "trait": kind,
@@ -1052,12 +1059,13 @@ class GiftStore:
             "checked": int(row[1]),
             "sampled": bool(row[2]),
             "transfers_30d": int(row[3]),
-            "sales_count": int(row[4]),
+            "sales_count": sales_cnt,
             "min_nano": int(row[5]) if row[5] is not None else None,
             "median_nano": int(row[6]) if row[6] is not None else None,
-            "max_nano": int(row[7]) if row[7] is not None else None,
-            "last_sale_ts": int(row[8]) if row[8] is not None else None,
-            "updated_at": float(row[9]),
+            "p75_nano": int(row[7]) if row[7] is not None else None,
+            "max_nano": int(row[8]) if row[8] is not None else None,
+            "last_sale_ts": int(row[9]) if row[9] is not None else None,
+            "updated_at": float(row[10]),
             "cached": True,
         }
 
@@ -1079,8 +1087,8 @@ class GiftStore:
             self._db.execute(
                 """INSERT INTO trait_sales_30d(
                        collection, trait_kind, trait_value, trait_total, checked, sampled,
-                       transfers_30d, sales_count, min_nano, median_nano, max_nano, last_sale_ts, updated_at
-                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       transfers_30d, sales_count, min_nano, median_nano, p75_nano, max_nano, last_sale_ts, updated_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(collection, trait_kind, trait_value) DO UPDATE SET
                        trait_total = excluded.trait_total,
                        checked = excluded.checked,
@@ -1089,6 +1097,7 @@ class GiftStore:
                        sales_count = excluded.sales_count,
                        min_nano = excluded.min_nano,
                        median_nano = excluded.median_nano,
+                       p75_nano = excluded.p75_nano,
                        max_nano = excluded.max_nano,
                        last_sale_ts = excluded.last_sale_ts,
                        updated_at = excluded.updated_at""",
@@ -1103,6 +1112,7 @@ class GiftStore:
                     int(data.get("sales_count") or 0),
                     data.get("min_nano"),
                     data.get("median_nano"),
+                    data.get("p75_nano"),
                     data.get("max_nano"),
                     data.get("last_sale_ts"),
                     float(now()),

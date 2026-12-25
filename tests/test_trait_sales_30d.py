@@ -262,7 +262,7 @@ def test_unproven_trait_asking_wall_signal_and_card_rendering(reg):
     assert "asking_above_recent_sales" not in codes  # masked by 425 GRAM outlier!
     assert "unproven_trait_asking_wall" in codes  # caught by per-trait 30d check!
     card_wall = "\n".join(offer_card(res_wall, Labels()))
-    assert "Продажи драйвера (модель Purple Lilac) за 30д (108/108 шт.): 3 покупок, от 7.89 до 14 GRAM" in card_wall
+    assert "Продажи драйвера (модель Purple Lilac) за 30д (108/108 шт.): 3 покупок, медиана 9.6 GRAM (диапазон 7.89–14 GRAM" in card_wall
 
     # Case 2: Zero confirmed sales in 30 days -> unproven_trait_asking_wall fires!
     res_zero = analyze_offer(
@@ -307,8 +307,8 @@ def test_unproven_trait_asking_wall_signal_and_card_rendering(reg):
     )
     assert "unproven_trait_asking_wall" not in {s["code"] for s in res_ok["signals"]}
 
-    # Case 4: Intra-model outlier (Run #9 Hypno Lollipops Hysteria: 6 sales, median 7.375, max 48, asking 29.9)
-    # Ordinary backdrop (Malachite) -> MUST fire median_outlier warning!
+    # Case 4: Intra-model outlier (Run #9 Hypno Lollipops Hysteria: 6 sales, median 7.375, p75 8.1, max 48, asking 29.9)
+    # Ordinary backdrop (Malachite) -> MUST fire median_outlier warning with both median and p75!
     res_outlier = analyze_offer(
         _make_offer_bundle(
             nft,
@@ -323,6 +323,7 @@ def test_unproven_trait_asking_wall_signal_and_card_rendering(reg):
                 "sales_count": 6,
                 "min_nano": 6_300_000_000,
                 "median_nano": 7_375_000_000,
+                "p75_nano": 8_100_000_000,
                 "max_nano": 48_000_000_000,
                 "last_sale_ts": NOW - 4 * 86400,
             },
@@ -332,7 +333,10 @@ def test_unproven_trait_asking_wall_signal_and_card_rendering(reg):
     out_sigs = [s for s in res_outlier["signals"] if s["code"] == "unproven_trait_asking_wall"]
     assert len(out_sigs) == 1
     assert out_sigs[0]["evidence"]["reason"] == "median_outlier"
-    assert "7.375" in out_sigs[0]["text"] and "48" in out_sigs[0]["text"]
+    assert out_sigs[0]["evidence"]["sales_30d_p75_gram"] == "8.1"
+    assert "7.375" in out_sigs[0]["text"] and "p75 8.1" in out_sigs[0]["text"] and "48" in out_sigs[0]["text"]
+    card_out = "\n".join(offer_card(res_outlier, Labels()))
+    assert "медиана 7.375 GRAM, p75 8.1 GRAM (диапазон 6.3–48 GRAM" in card_out
 
     # Case 5: Same intra-model outlier, BUT our NFT itself has rare Black backdrop -> NO false alarm!
     bundle_black = _make_offer_bundle(
@@ -355,3 +359,39 @@ def test_unproven_trait_asking_wall_signal_and_card_rendering(reg):
     bundle_black["gift_floors"][nft]["traits"]["backdrop"] = "Black"
     res_black = analyze_offer(bundle_black, reg)
     assert "unproven_trait_asking_wall" not in {s["code"] for s in res_black["signals"]}
+
+
+def test_instant_sell_collection_scan_paginates_past_first_100_messages(reg, tmp_path):
+    """Regression test for Snoop Doggs bug: active 10+ TON bids at msg_idx 213 must NOT be missed by limit=50."""
+    from mena_agent.tools.market.fetch import collect_instant_sell
+
+    sd = reg.collection_by_name("Snoop Doggs")
+    assert sd is not None
+    offsets_seen: list[int] = []
+
+    class _PagedTC:
+        def get(self, path: str, params=None):
+            pm = dict(params or [])
+            if path == "/messages" and pm.get("body_hash"):
+                off = int(pm.get("offset") or 0)
+                offsets_seen.append(off)
+                if off == 0:
+                    return {"messages": [{"destination": f"0:{i:064x}"} for i in range(1, 101)]}
+                if off == 100:
+                    return {"messages": [{"destination": f"0:{i:064x}"} for i in range(101, 201)]}
+                if off == 200:
+                    return {"messages": [{"destination": f"0:{i:064x}"} for i in range(201, 225)]}
+                return {"messages": []}
+            if path in ("/messages", "/transactions"):
+                return {"messages": [], "transactions": []}
+            if path == "/accountStates":
+                return {"accounts": []}
+            return {}
+
+    store = GiftStore(tmp_path / "empty_gifts.sqlite")
+    try:
+        res = collect_instant_sell(_PagedTC(), reg, collection_address=sd.address, marketplace="getgems", store=store)
+    finally:
+        store.close()
+    assert offsets_seen == [0, 100, 200]
+    assert res["scanned_contracts"] == 224
