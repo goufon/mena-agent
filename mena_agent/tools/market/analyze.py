@@ -90,6 +90,8 @@ def _decode_contract_deal(
         sd = sale_data.details(data_boc, cc.version)
         if not sd or sd.complete or not sd.nft or sd.nano <= 0:
             return None
+        if sale_data.is_untrusted_marketplace(sd, cc.version, registry) is not None:
+            return None
         mp = _confirmed_marketplace(registry, sd.fee_wallet, sd.marketplace)
         return {
             "deal_kind": "sale",

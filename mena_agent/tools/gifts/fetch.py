@@ -160,7 +160,11 @@ def sale_prices(
             continue
         if code.type == "fixprice_sale":
             sd = sale_data.details(boc, code.version)
-            if sd is not None and sale_data.has_invalid_workchain(sd) is None:
+            if (
+                sd is not None
+                and sale_data.has_invalid_workchain(sd) is None
+                and sale_data.is_untrusted_marketplace(sd, code.version, registry) is None
+            ):
                 prices[gift_address] = sale_data.SalePrice(sd.nano, sd.complete, sd.jettons)
         elif code.type == "telemint":
             td = fragment_data.details(boc)
@@ -266,6 +270,10 @@ def recent_price_changes(
         sd = sale_data.details(boc, code.version)
         if sd is None or not sd.nft or sale_data.has_invalid_workchain(sd) is not None:
             continue
+        # Drop self-deployed / untrusted zero-fee fixprice honeypots from the listing index
+        if sale_data.is_untrusted_marketplace(sd, code.version, registry) is not None:
+            out[sd.nft] = (caddr, sale_data.SalePrice(sd.nano, True, sd.jettons))
+            continue
         out[sd.nft] = (caddr, sale_data.SalePrice(sd.nano, sd.complete, sd.jettons))
     return out, newest_utime, errors
 
@@ -326,6 +334,8 @@ def detect_unflagged_sales(
         if sd is None or sd.complete or sd.nano <= 0:
             continue
         if sale_data.has_invalid_workchain(sd) is not None:
+            continue
+        if sale_data.is_untrusted_marketplace(sd, version, registry) is not None:
             continue
         if sd.nft and sd.nft != gift_addr:
             continue

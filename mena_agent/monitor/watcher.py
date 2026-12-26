@@ -321,8 +321,13 @@ def _verify_live_sale_candidates(
     """
     if not candidates:
         return []
-    contracts = [c["contract"] for c in candidates if c.get("contract")]
-    states = _fetch_account_states(client, contracts, errors) if contracts else {}
+    addrs_to_fetch: list[str] = []
+    for c in candidates:
+        if c.get("contract"):
+            addrs_to_fetch.append(c["contract"])
+        if c.get("nft") and c.get("nft") != c.get("contract"):
+            addrs_to_fetch.append(c["nft"])
+    states = _fetch_account_states(client, list(dict.fromkeys(addrs_to_fetch)), errors) if addrs_to_fetch else {}
     gift_v1_lookups = 0
     verified: list[tuple[dict, int | None, str | None]] = []
 
@@ -345,6 +350,15 @@ def _verify_live_sale_candidates(
             continue
         if sd.complete:
             continue
+        # Drop Teleitem auction-lock & self-deployed marketplace honeypots before alerting!
+        if sale_data.is_untrusted_marketplace(sd, cc.version, registry) is not None:
+            continue
+        nft_st = states.get(cand.get("nft") or "") or {}
+        nft_cc = registry.contract_codes.get(nft_st.get("code_hash")) if nft_st.get("code_hash") else None
+        if nft_cc is not None and nft_cc.type == "telemint" and nft_st.get("data_boc"):
+            td_nft = fragment_data.details(nft_st["data_boc"])
+            if td_nft is not None and td_nft.has_auction:
+                continue
         if sd.nano > 0 and sd.nano > int(cand["price_nano"]) * 105 // 100:
             continue
         mp = _detect_sale_marketplace(registry, sd.fee_wallet, sd.marketplace)
@@ -825,7 +839,18 @@ def run_watch_cycle(
                 except Exception as exc:
                     errors.append(f"nft_history(#{did}): {exc}")
             last_sale_nano, sale_time, sale_mp = _extract_last_gram_sale(hist)
-            if last_sale_nano is not None:
+            # Ignore historical sales that occurred BEFORE this paper position was opened!
+            sale_is_fresh = last_sale_nano is not None
+            if sale_is_fresh and sale_time and pos.get("created_at"):
+                try:
+                    from datetime import datetime
+                    st_ts = datetime.fromisoformat(str(sale_time).replace("Z", "+00:00")).timestamp()
+                    cr_ts = datetime.fromisoformat(str(pos["created_at"]).replace("Z", "+00:00")).timestamp()
+                    if st_ts < cr_ts - 600:
+                        sale_is_fresh = False
+                except ValueError:
+                    pass
+            if sale_is_fresh:
                 events.append(MonitorEvent(
                     "BUY_LISTING_SOLD", "action",
                     f"Лот по позиции #{did} ({coll}, {nft_eq}, вход {pos['entry_gram']} GRAM) "
@@ -836,7 +861,7 @@ def run_watch_cycle(
             else:
                 events.append(MonitorEvent(
                     "BUY_LISTING_DELISTED", "info",
-                    f"Лот по позиции #{did} ({coll}, {nft_eq}) снят с продажи без видимой сделки в GRAM",
+                    f"Лот по позиции #{did} ({coll}, {nft_eq}) снят с продажи без видимой сделки после входа",
                     decision_id=did, nft=nft_eq, collection=coll,
                 ))
 

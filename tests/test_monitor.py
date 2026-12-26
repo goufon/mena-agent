@@ -66,6 +66,9 @@ def _teleitem_boc(
     return base64.b64encode(begin_cell().store_ref(cfg).store_maybe_ref(st).end_cell().to_boc()).decode()
 
 
+GETGEMS_MP = "0:584ee61b2dff0837116d0fcb5078d93964bcbe9c05fd6a141b1bfca5d6a43e18"
+
+
 def _v3r3_sale_boc(
     price_nano: int,
     nft: str,
@@ -80,7 +83,7 @@ def _v3r3_sale_boc(
         begin_cell()
         .store_bit(1 if complete else 0)
         .store_uint(created_at, 32)
-        .store_address(Address(seller))
+        .store_address(Address(GETGEMS_MP))
         .store_address(Address(nft))
         .store_address(Address(seller))
         .store_coins(price_nano)

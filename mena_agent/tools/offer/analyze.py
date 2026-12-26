@@ -405,6 +405,38 @@ def _check_contract(
                         found, addr,
                     )
                     _check_market_fees(sd.fee_percent, sd.royalty_percent, sd.fee_wallet, sd.marketplace, registry, out, found, addr)
+                    untrusted_mp = sale_data.is_untrusted_marketplace(sd, cc.version, registry)
+                    if untrusted_mp == "seller_is_marketplace":
+                        out.pop("confirmed_marketplace", None)
+                        found.append(_signal(
+                            "seller_controls_sale_marketplace", "critical",
+                            "HONEYPOT / FRONT-RUN РИСК: продавец указал свой же кошелёк как marketplace контракта продажи — "
+                            "в Getgems v4r1/v3r3 это даёт продавцу админ-опкод (0x0000022b), позволяющий заблокировать "
+                            "Teleitem NFT скрытым аукционом (exit=214 при покупке) или вывести NFT без возврата средств",
+                            contract=addr, marketplace=sd.marketplace, owner=sd.owner, version=cc.version,
+                        ))
+                    elif untrusted_mp == "untrusted_zero_fee_marketplace":
+                        out.pop("confirmed_marketplace", None)
+                        found.append(_signal(
+                            "untrusted_sale_marketplace", "critical",
+                            "неподтверждённый администратор marketplace в прямом контракте продажи (0% комиссия): "
+                            "неизвестный адрес marketplace обладает админ-правами (вкл. опкод 0x0000022b в v4r1) и может "
+                            "заблокировать передачу NFT при покупке",
+                            contract=addr, marketplace=sd.marketplace, owner=sd.owner, version=cc.version,
+                        ))
+                    elif (
+                        cc.version == "v4r1"
+                        and sd.marketplace
+                        and sd.marketplace not in registry.factories
+                        and sd.marketplace not in registry.fee_wallets
+                    ):
+                        out.pop("confirmed_marketplace", None)
+                        found.append(_signal(
+                            "untrusted_v4r1_marketplace", "high",
+                            "неизвестный адрес marketplace в контракте v4r1 (не входит в реестр площадок): "
+                            "этот адрес обладает админ-опкодом 0x0000022b и может управлять NFT внутри контракта",
+                            contract=addr, marketplace=sd.marketplace, owner=sd.owner, version=cc.version,
+                        ))
                 if sp.complete:
                     found.append(_signal(
                         "sale_already_complete", "critical",
@@ -1030,6 +1062,7 @@ def _check_nfts(
     checks.append(f"пакетная проверка владения и подлинности NFT ({len(all_nfts)} шт.)")
     batch = bundle.get("nft_batch") or {}
     sbt_flags = bundle.get("sbt_flags") or {}
+    nft_acc_states = bundle.get("nft_account_states") or {}
     deep = bundle.get("deep_nfts") or {}
     floors = bundle.get("gift_floors") or {}
     if sbt_flags:
@@ -1080,6 +1113,24 @@ def _check_nfts(
                 "NFT является Soulbound-токеном (SBT, TEP-85) — его нельзя передать или обменять",
                 nft=addr, side=side_key,
             ))
+
+        # Honeypot check: on a fixprice_sale of a Fragment Teleitem NFT, an active on-NFT auction causes
+        # the NFT transfer (0x5fcc3d14) to bounce with exit=214 AFTER the sale contract pays out GRAM!
+        if offer.get("kind") == "sale" and (contract_summary or {}).get("kind") == "fixprice_sale":
+            nst = nft_acc_states.get(addr) or {}
+            ncc = registry.contract_codes.get(nst.get("code_hash")) if nst.get("code_hash") else None
+            if ncc is not None and ncc.type == "telemint" and nst.get("data_boc"):
+                td_nft = fragment_data.details(nst["data_boc"])
+                if td_nft is not None and td_nft.has_auction:
+                    entry_out["auction_locked"] = True
+                    found.append(_signal(
+                        "nft_auction_locked", "critical",
+                        "HONEYPOT (exit=214): на самом Teleitem NFT прямо сейчас запущен активный аукцион Fragment! "
+                        "При покупке этого fixprice_sale деньги уйдут продавцу, а передача NFT будет отклонена "
+                        "с ошибкой 214 (err::forbidden_auction) без возврата средств",
+                        nft=addr, side=side_key,
+                        auction_end=iso_time(td_nft.end_time) if td_nft.end_time else None,
+                    ))
 
         # 1. Ownership check (skip if contract is already deployed and currently holds the NFT)
         contract_addr = (offer.get("contract") or {}).get("address")

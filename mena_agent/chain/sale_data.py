@@ -180,6 +180,35 @@ def details(data_boc: str, version: str) -> SaleDetails | None:
         return None
 
 
+def is_untrusted_marketplace(sd: SaleDetails, version: str, registry) -> str | None:
+    """Detect self-deployed / untrusted-admin fixprice sale contracts (Teleitem auction-lock honeypot).
+
+    In Getgems `v4r1` (and `v3r3`), the `marketplace` address holds admin privileges — notably
+    `v4r1` opcode `0x0000022b` can send arbitrary messages from the sale contract, letting a
+    malicious seller start a hidden Fragment Teleitem auction (`0x487a8e81`) on the escrowed NFT
+    so buyer purchases pay out GRAM to the seller while the NFT transfer bounces with exit=214.
+
+    Returns:
+      - `"seller_is_marketplace"` when `sd.marketplace == sd.owner` (direct self-admin honeypot risk),
+      - `"untrusted_zero_fee_marketplace"` when a v3r3/v4r1 contract has an unverified marketplace
+        address (not in registry factories/fee_wallets) combined with 0% marketplace fee,
+      - `None` otherwise (e.g. Fragment `gift_v1` where no `marketplace` admin exists, or verified
+        Getgems/Marketapp sales).
+    """
+    if version not in ("v3r3", "v4r1"):
+        return None
+    mp = sd.marketplace
+    if not mp:
+        return None
+    if sd.owner and mp == sd.owner:
+        return "seller_is_marketplace"
+    if registry is not None:
+        known_mp = (mp in registry.factories) or (mp in registry.fee_wallets)
+        if not known_mp and sd.fee_percent is not None and sd.fee_percent == 0:
+            return "untrusted_zero_fee_marketplace"
+    return None
+
+
 def price(data_boc: str, version: str) -> SalePrice | None:
     """None for an unknown version, broken/uninitialized contract, or data that does not parse."""
     sd = details(data_boc, version)

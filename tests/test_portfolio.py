@@ -31,11 +31,14 @@ def reg():
     return load_registry()
 
 
+GETGEMS_MP = "0:584ee61b2dff0837116d0fcb5078d93964bcbe9c05fd6a141b1bfca5d6a43e18"
+
+
 def _v3r3_sale_boc(price_nano: int, nft: str, seller: str) -> str:
     c = begin_cell()
     c.store_bit(0)
     c.store_uint(1_760_000_000, 32)
-    c.store_address(Address(seller))
+    c.store_address(Address(GETGEMS_MP))
     c.store_address(Address(nft))
     c.store_address(Address(seller))
     c.store_coins(price_nano)

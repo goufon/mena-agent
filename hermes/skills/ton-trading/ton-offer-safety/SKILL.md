@@ -46,6 +46,8 @@ Both tools emit structured `signals` with `code`, `severity` (critical/warning),
 
 ### Critical — Automatic Abort (Pre-Trade) / Confirmed Manipulation (Post-Trade)
 - `contract_invalid_workchain` — Contract address field (`fee_wallet`, `royalty_address`, `owner`, `marketplace`) points to a non-existent TON workchain (outside `0` and `-1`). On-chain execution/payout fails in TVM; purchase is broken.
+- `nft_auction_locked` — **HONEYPOT (`exit=214`):** A Fragment Teleitem NFT listed inside a `fixprice_sale` currently has an active on-NFT auction (`teleitem_start_auction`). Buying pays GRAM to the seller while the NFT transfer bounces with `exit=214 (err::forbidden_auction)` — buyer loses 100% of funds and gets no NFT!
+- `seller_controls_sale_marketplace` / `untrusted_sale_marketplace` / `untrusted_v4r1_marketplace` — **HONEYPOT / FRONT-RUN:** The seller set their own wallet (or an unverified address outside registry factories/fee_wallets) as `marketplace` on Getgems `v4r1`/`v3r3`, granting them admin opcode `0x0000022b` to lock the NFT with a hidden auction or drain it before/during purchase. NEVER buy!
 - `escrow_already_finalized` — Contract phase `DONE`/`COMPLETE`/`CANCELLED`/`EXPIRED`. No further deposits possible. Post-trade: deal is closed, analysis is forensic.
 - `nft_not_owned_by_side` — Declared NFT currently owned by a DIFFERENT wallet than the side. Pre-trade: seller cannot deliver. Post-trade: side never held the asset; likely deposited by a third wallet (phantom deposit) or moved after execution.
 - `sbt_trap` — Non-transferable TEP-85 token offered in a swap/sale. Asset cannot leave escrow.
