@@ -11,12 +11,13 @@ Produces a plain JSON-serializable bundle; nothing here interprets the chain.
 from __future__ import annotations
 
 import time
+from fractions import Fraction
 from pathlib import Path
 from typing import Callable
 
 import httpx
 
-from mena_agent.chain import auction_data, sale_data
+from mena_agent.chain import auction_data, getgems_swap_data, marketapp_data, sale_data
 from mena_agent.chain import toncenter as tc
 from mena_agent.chain.bundle_fetch import batched, raw_upper
 from mena_agent.registry import Registry
@@ -343,6 +344,132 @@ LIQUIDITY_TRANSFER_SAMPLE = 100
 TRAIT_SALES_WINDOW_DAYS = 30
 TRAIT_SALES_SAMPLE = 90
 TRAIT_SALES_CHUNK = 18
+INSTANT_SELL_FLOOR_PAGES = 3
+INSTANT_SELL_FLOOR_PAGE_SIZE = 100
+INSTANT_SELL_ARB_GAS_NANO = 350_000_000  # 0.35 GRAM claim + Instant Sell accept gas
+
+
+def _collection_instant_sell_floor(
+    client: ToncenterClient,
+    registry: Registry,
+    collection_addr: str,
+    *,
+    now_ts: int,
+    cache: dict | None = None,
+) -> dict | None:
+    """Discover the best active non-trait-filtered on-chain Instant Sell bid for `collection_addr`.
+
+    Used on auctions to identify a guaranteed instant-exit floor (even in illiquid/low-volatility
+    collections). Best-effort: swallows Toncenter errors cleanly so it never breaks offer analysis.
+    """
+    if cache is not None and collection_addr in cache:
+        return cache[collection_addr]
+    ce = registry.collection(collection_addr)
+    if ce is None or not ce.name:
+        if cache is not None:
+            cache[collection_addr] = None
+        return None
+
+    bh = getgems_swap_data.collection_offer_body_hash(ce.name)
+    candidates: list[str] = []
+    seen: set[str] = set()
+    for page in range(INSTANT_SELL_FLOOR_PAGES):
+        try:
+            ans = client.get(
+                "/messages",
+                [
+                    ("body_hash", bh),
+                    ("direction", "in"),
+                    ("sort", "desc"),
+                    ("limit", INSTANT_SELL_FLOOR_PAGE_SIZE),
+                    ("offset", page * INSTANT_SELL_FLOOR_PAGE_SIZE),
+                ],
+            )
+        except ToncenterError:
+            break
+        msgs = ans.get("messages") or []
+        for m in msgs:
+            dst = tc.raw(m.get("destination"))
+            if dst and dst not in seen:
+                seen.add(dst)
+                candidates.append(dst)
+        if len(msgs) < INSTANT_SELL_FLOOR_PAGE_SIZE:
+            break
+
+    if not candidates:
+        if cache is not None:
+            cache[collection_addr] = None
+        return None
+
+    b: dict = {"errors": []}
+    states_upper, _ = batched(
+        client,
+        "/accountStates",
+        "accounts",
+        [raw_upper(a) for a in candidates],
+        b,
+        extra=[("include_boc", "true")],
+    )
+    active_bids: list[dict] = []
+    for k, st in states_upper.items():
+        caddr = tc.raw(k)
+        if not caddr or not st or not st.get("data_boc"):
+            continue
+        cc = registry.contract_codes.get(st.get("code_hash"))
+        if cc is None or cc.type != "collection_offer":
+            continue
+        if cc.version == "marketapp_v1":
+            co = marketapp_data.collection_offer_details(st["data_boc"])
+            mp_fallback = "Marketapp"
+        else:
+            co = getgems_swap_data.collection_offer_details(st["data_boc"], cc.version or "v1")
+            mp_fallback = "Getgems"
+        if co is None or co.collection != collection_addr or co.price_per_item_nano <= 0:
+            continue
+        if co.complete or (co.finish_at and co.finish_at <= now_ts):
+            continue
+        # Only collection-wide Instant Sell bids guarantee exit for any NFT in the collection
+        if getattr(co, "whitelist_url", None) or getattr(co, "attributes", ()):
+            continue
+        p_nano = int(co.price_per_item_nano)
+        fee_pct = co.fee_percent if co.fee_percent is not None else Fraction(2)
+        roy_pct = co.royalty_percent if co.royalty_percent is not None else Fraction(0)
+        net_factor = max(Fraction(0), Fraction(1) - (fee_pct + roy_pct) / Fraction(100))
+        net_nano = max(0, int(Fraction(p_nano) * net_factor) - INSTANT_SELL_ARB_GAS_NANO)
+        filled = int(co.filled_count or 0)
+        tot = co.total_count
+        rem = (int(tot) - filled) if tot is not None else None
+        if rem is not None and rem <= 0:
+            continue
+        fw = registry.fee_wallets.get(co.fee_wallet) if co.fee_wallet else None
+        mp = (fw.marketplace if fw else None) or co.marketplace or mp_fallback
+        active_bids.append({
+            "marketplace": mp,
+            "contract": caddr,
+            "buyer": co.buyer,
+            "top_bid_nano": p_nano,
+            "instant_net_nano": net_nano,
+            "fee_percent": f"{float(fee_pct):g}",
+            "royalty_percent": f"{float(roy_pct):g}",
+            "filled_count": filled,
+            "total_count": int(tot) if tot is not None else None,
+            "remaining_slots": rem,
+            "finish_at": int(co.finish_at) if co.finish_at else None,
+        })
+
+    if not active_bids:
+        if cache is not None:
+            cache[collection_addr] = None
+        return None
+
+    active_bids.sort(key=lambda x: (-x["instant_net_nano"], -x["top_bid_nano"]))
+    best = dict(active_bids[0])
+    best["active_bids_count"] = len(active_bids)
+    if len(active_bids) >= 2:
+        best["second_bid_nano"] = active_bids[1]["top_bid_nano"]
+    if cache is not None:
+        cache[collection_addr] = best
+    return best
 TRAIT_SALES_CACHE_TTL_S = 6 * 3600.0
 _RARE_BACKDROPS_30D = frozenset({"black", "onyx black", "midnight blue"})
 
@@ -948,6 +1075,8 @@ def collect(
                 coll_floor_cache: dict = {}
                 coll_liq_cache: dict = {}
                 trait_sales_cache: dict = {}
+                instant_floor_cache: dict = {}
+                is_auction_offer = offer.get("kind") == "auction"
                 for addr in all_nfts:
                     if count >= MAX_GIFT_FLOORS:
                         break
@@ -972,6 +1101,12 @@ def collect(
                                 )
                                 if ts30 is not None:
                                     guide["driver_sales_30d"] = ts30
+                            if is_auction_offer:
+                                isf = _collection_instant_sell_floor(
+                                    client, registry, coll_addr, now_ts=ts, cache=instant_floor_cache,
+                                )
+                                if isf is not None:
+                                    guide["instant_sell_floor"] = isf
                             gift_floors[addr] = guide
                             count += 1
         finally:

@@ -151,10 +151,22 @@ def _summary_lessons(items: list[dict]) -> str:
 
 
 _PLACEHOLDER_THESES = frozenset({"test", "skip", "ok", "none", "null", "n/a", "-", "пропуск"})
+_RARE_PATTERN_WORDS = (
+    "palindrome",
+    "палиндром",
+    "repdigit",
+    "репдиджит",
+    "single_digit",
+    "double_digit",
+    "#1–#9",
+    "#1-#9",
+    "#10–#99",
+    "#10-#99",
+)
 
 
 def _validate_mcp_record_args(args: dict) -> None:
-    """Guard MCP `paper_record_decision` against malformed LLM calls (empty asset or placeholder thesis)."""
+    """Guard MCP `paper_record_decision` against malformed LLM calls and strategy/ceiling bugs."""
     thesis = str(args.get("thesis") or "").strip()
     if len(thesis) < 15 or thesis.lower() in _PLACEHOLDER_THESES:
         raise ValueError(
@@ -164,6 +176,42 @@ def _validate_mcp_record_args(args: dict) -> None:
         raise ValueError("asset_address обязателен: укажи полный TON-адрес NFT (EQ…/UQ… или 0:…)")
     if not str(args.get("collection") or "").strip():
         raise ValueError("collection обязательна: укажи название коллекции (например, Hex Pots)")
+
+    action = str(args.get("action") or "").strip()
+    strategy = args.get("strategy")
+    entry_raw = args.get("entry_gram")
+    target_raw = args.get("target_exit_gram")
+    if action == "watch_auction":
+        if target_raw is None:
+            raise ValueError("для watch_auction обязателен target_exit_gram (консервативный ориентир выхода)")
+        try:
+            e_val = float(entry_raw)
+            t_val = float(target_raw)
+        except (TypeError, ValueError):
+            return
+        if e_val <= 0:
+            raise ValueError("для watch_auction укажи положительный entry_gram (жёсткий потолок max_bid)")
+        if t_val <= e_val:
+            raise ValueError(
+                f"watch_auction: target_exit_gram ({target_raw}) должен быть строго выше потолка max_bid entry_gram ({entry_raw})"
+            )
+    elif action == "buy" and strategy == "fast_flip" and entry_raw is not None and target_raw is not None:
+        try:
+            e_val = float(entry_raw)
+            t_val = float(target_raw)
+        except (TypeError, ValueError):
+            return
+        if e_val > 0 and t_val >= e_val * 1.60:
+            pct = round((t_val - e_val) / e_val * 100)
+            raise ValueError(
+                f"цель +{pct}% ({entry_raw} → {target_raw} GRAM) слишком велика для strategy='fast_flip' (+15–35%, Time-Stop 7д): "
+                "используй strategy='rare_hold' или снизь target_exit_gram"
+            )
+        t_low = thesis.lower()
+        if e_val > 0 and t_val >= e_val * 1.40 and any(w in t_low for w in _RARE_PATTERN_WORDS):
+            raise ValueError(
+                "редкий номер/паттерн с целью ≥ +40% относится к strategy='rare_hold' (21д), а не к 'fast_flip' (7д)"
+            )
 
 
 def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
@@ -268,7 +316,7 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
                 "type": "object",
                 "properties": {
                     "action": {"type": "string", "enum": list(ACTIONS), "description": "buy | bid | watch_auction | make_offer | collection_bid | swap | list_for_sale | sell_offer | skip"},
-                    "strategy": {"type": ["string", "null"], "enum": [*STRATEGIES, None], "description": "Тег стратегии: fast_flip | rare_hold | auction_late | instant_sell | p2p_arb (если null — определится автоматически)."},
+                    "strategy": {"type": ["string", "null"], "enum": [*STRATEGIES, None], "description": "Тег стратегии: fast_flip | rare_hold | auction_late | auction_instant_arb | instant_sell | p2p_arb (если null — определится автоматически)."},
                     "entry_gram": {"type": "number", "description": "Сумма входа (для bid/watch_auction — жёсткий потолок max_bid) или оценки в GRAM (>= 0)."},
                     "thesis": {"type": "string", "description": "Короткое обоснование решения на основе данных TON-тулзов."},
                     "asset_address": {"type": ["string", "null"], "description": "Адрес NFT/подарка или null."},

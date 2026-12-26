@@ -233,12 +233,22 @@ def _render_portfolio_card(ev) -> str:
             body.append(marketplace_links(caddr, marketplace=d.get("marketplace"), slug=d.get("fragment_slug"), is_collection=True))
             body.append(f"<code>{ec}</code>")
     elif ev.kind == "WATCH_AUCTION_WINDOW":
-        head = f"👀 <b>Окно входа (Watchlist) · {did} {coll}</b>"
+        is_arb = d.get("strategy") == "auction_instant_arb"
+        head = (
+            f"🎯 <b>Окно арбитража (Аукцион → Instant Sell) · {did} {coll}</b>"
+            if is_arb
+            else f"👀 <b>Окно входа (Watchlist) · {did} {coll}</b>"
+        )
         anti = f" · антиснайп {d['anti_snipe_min']} мин" if d.get("anti_snipe_min") else ""
+        hint = (
+            "перепроверь живой Instant Sell бид (активен/слоты/срок) прямо перед ставкой!"
+            if is_arb
+            else "пересчитай по свежему флору!"
+        )
         body = [
             f"⏳ Осталось: <b>~{_esc(d.get('minutes_left', '?'))} мин</b>{_esc(anti)}",
             f"💰 Текущая: <b>{_short_price(d.get('last_bid_gram'))}</b> · мин. след.: <b>{_short_price(d.get('min_next_gram'))} GRAM</b>",
-            f"🎯 Плановый потолок: <b>{_short_price(d.get('max_bid_gram'))} GRAM</b> — <i>пересчитай по свежему флору!</i>",
+            f"🎯 Плановый потолок: <b>{_short_price(d.get('max_bid_gram'))} GRAM</b> — <i>{hint}</i>",
         ]
     elif ev.kind == "POSITION_TIME_STOP":
         head = f"⏳ <b>Time-Stop висяка · {did} {coll}</b>"
