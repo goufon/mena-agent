@@ -4,14 +4,12 @@ Usage:
     .venv/bin/python scripts/watch_shadow.py --once --scan-market
     .venv/bin/python scripts/watch_shadow.py --once --auto-settle --scan-market
     .venv/bin/python scripts/watch_shadow.py --loop --interval 300 --market-interval 900 --auto-settle
-    .venv/bin/python scripts/watch_shadow.py --loop --interval 300 --auto-settle --wake-hermes
+    .venv/bin/python scripts/watch_shadow.py --loop --interval 300 --market-interval 900 --auto-settle --auto-hermes
 """
 
 from __future__ import annotations
 
 import argparse
-import shutil
-import subprocess
 import time
 from pathlib import Path
 
@@ -19,8 +17,12 @@ from dotenv import load_dotenv
 
 from mena_agent.monitor import (
     DEFAULT_EVENTS_PATH,
+    DEFAULT_HERMES_MODEL,
+    DispatcherConfig,
     MonitorConfig,
     append_events,
+    dispatch_if_needed,
+    format_dispatch_telegram,
     format_report,
     format_telegram_messages,
     poll_telegram_until,
@@ -31,20 +33,6 @@ from mena_agent.monitor import (
 )
 
 _ROOT = Path(__file__).resolve().parents[1]
-
-
-def _wake_hermes(events_text: str, model: str | None) -> int:
-    hermes_bin = shutil.which("hermes") or str(Path.home() / ".local" / "bin" / "hermes")
-    prompt = (
-        "Фоновый монитор Shadow Mode зафиксировал события по портфелю и/или рынку (реальные средства НЕ тратятся).\n"
-        "Проверь ТОЛЬКО перечисленные ниже события через ton_check_offer / ton_nft_history, прими решения и запиши их в журнал.\n\n"
-        + events_text
-    )
-    cmd = [hermes_bin, "chat", "--query", prompt, "--oneshot"]
-    if model:
-        cmd += ["--model", model]
-    done = subprocess.run(cmd, check=False)
-    return done.returncode
 
 
 def main() -> None:
@@ -59,8 +47,20 @@ def main() -> None:
     ap.add_argument("--auto-settle", action="store_true", help="Automatically settle finished/outbid auctions in paper_journal.sqlite")
     ap.add_argument("--budget", type=float, default=45.0, help="Max price in GRAM for new snipe alerts (default 45)")
     ap.add_argument("--ending-soon-min", type=int, default=30, help="Alert threshold in minutes before auction end (default 30)")
-    ap.add_argument("--wake-hermes", action="store_true", help="Invoke a lean one-shot Hermes session ONLY when actionable events occur")
-    ap.add_argument("--hermes-model", default=None, help="Optional Hermes model override for --wake-hermes")
+    ap.add_argument(
+        "--auto-hermes", "--wake-hermes", dest="auto_hermes", action="store_true",
+        help="Event-driven auto-dispatch of focused short Hermes sessions with quotas, logs & Telegram summaries",
+    )
+    ap.add_argument("--hermes-model", default=DEFAULT_HERMES_MODEL, help=f"Hermes model for --auto-hermes (default {DEFAULT_HERMES_MODEL})")
+    ap.add_argument("--hermes-cooldown", type=int, default=900, help="Minimum seconds between non-urgent auto-Hermes runs (default 900 = 15m)")
+    ap.add_argument("--hermes-max-hour", type=int, default=3, help="Max auto-Hermes runs per rolling hour (default 3)")
+    ap.add_argument("--hermes-max-day", type=int, default=18, help="Max auto-Hermes runs per 24h (default 18)")
+    ap.add_argument("--hermes-max-turns", type=int, default=16, help="Max turns per auto-Hermes session (default 16)")
+    ap.add_argument("--hermes-timeout", type=int, default=600, help="Hard timeout in seconds per auto-Hermes session (default 600 = 10m)")
+    ap.add_argument(
+        "--hermes-periodic-hours", type=float, default=0.0,
+        help="Optional periodic auction/Instant Sell scan every N hours when no events fired (default 0 = disabled)",
+    )
     ap.add_argument("--no-telegram", action="store_true", help="Disable Telegram notifications even if TELEGRAM_BOT_TOKEN/CHAT_ID are set")
     ap.add_argument("--no-bot", action="store_true", help="Disable interactive Telegram slash commands (/portfolio, /buys, ...) during --loop")
     ap.add_argument("--bot-only", action="store_true", help="Run ONLY interactive Telegram bot commands (no market scanning)")
@@ -80,7 +80,7 @@ def main() -> None:
     if bot_active and (a.loop or a.bot_only):
         reg_ok, reg_err = register_bot_commands()
         if reg_ok:
-            print("🤖 Команды Telegram-бота зарегистрированы (/portfolio, /stats, /buys, /auctions, /instant, /p2p, /closed).", flush=True)
+            print("🤖 Команды Telegram-бота зарегистрированы (/portfolio, /stats, /buys, /auctions, /instant, /p2p, /closed, /runs).", flush=True)
         elif reg_err:
             print(f"⚠ Не удалось зарегистрировать команды бота: {reg_err}", flush=True)
 
@@ -94,6 +94,23 @@ def main() -> None:
 
     if not a.once and not a.loop:
         a.once = True
+
+    disp_cfg = DispatcherConfig(
+        model=a.hermes_model,
+        max_turns=max(4, a.hermes_max_turns),
+        timeout_s=max(60, a.hermes_timeout),
+        cooldown_s=max(0.0, float(a.hermes_cooldown)),
+        max_runs_per_hour=max(1, a.hermes_max_hour),
+        max_runs_per_day=max(1, a.hermes_max_day),
+        periodic_interval_s=max(0.0, float(a.hermes_periodic_hours) * 3600.0),
+    )
+    if a.auto_hermes:
+        per_s = f", плановый скан каждые {a.hermes_periodic_hours:g}ч" if a.hermes_periodic_hours > 0 else ""
+        print(
+            f"⚡ Авто-диспетчер Hermes включён ({disp_cfg.model}; cooldown {int(disp_cfg.cooldown_s)}с, "
+            f"лимит {disp_cfg.max_runs_per_hour}/ч, {disp_cfg.max_runs_per_day}/д{per_s}).",
+            flush=True,
+        )
 
     last_market_ts = 0.0
     while True:
@@ -122,9 +139,24 @@ def main() -> None:
                     print(f"→ Уведомление {idx}/{len(tg_msgs)} отправлено в Telegram.", flush=True)
                 elif tg_err:
                     print(f"⚠ Telegram не доставил ({idx}/{len(tg_msgs)}): {tg_err}", flush=True)
-        if a.wake_hermes and actionable:
-            print(f"→ Бужу Hermes по {len(actionable)} событиям...", flush=True)
-            _wake_hermes(report, a.hermes_model)
+
+        if a.auto_hermes:
+            disp_res, skip_reason = dispatch_if_needed(res["events"], config=disp_cfg)
+            if disp_res is not None:
+                print(
+                    f"→ Авто-Hermes [{disp_res.mode}] завершён за {disp_res.duration_s:.1f}с "
+                    f"(exit={disp_res.exit_code}, новых={len(disp_res.new_decisions)}, "
+                    f"закрыто={len(disp_res.closed_decisions)}, лог={disp_res.log_file}).",
+                    flush=True,
+                )
+                if not a.no_telegram and telegram_configured():
+                    sent, tg_err = send_telegram_alert(format_dispatch_telegram(disp_res), parse_mode="HTML")
+                    if sent:
+                        print("→ Сводка авто-Hermes отправлена в Telegram.", flush=True)
+                    elif tg_err:
+                        print(f"⚠ Telegram не доставил сводку авто-Hermes: {tg_err}", flush=True)
+            elif skip_reason and skip_reason != "no_events":
+                print(f"→ Авто-Hermes пропущен: {skip_reason}.", flush=True)
 
         if a.once:
             break

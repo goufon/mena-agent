@@ -22,6 +22,7 @@ from mena_agent.ton.address import AddressError, to_friendly
 from mena_agent.tools.gifts.store import DEFAULT_PATH as DEFAULT_GIFTS_PATH
 from mena_agent.tools.gifts.store import GiftStore
 
+from .dispatcher import DEFAULT_RUNS_LOG_PATH, format_runs_telegram, recent_runs
 from .notify import (
     TELEGRAM_MAX_LEN,
     _esc,
@@ -40,6 +41,7 @@ BOT_COMMANDS: tuple[tuple[str, str], ...] = (
     ("instant", "Instant Sell биды и kill-switch"),
     ("p2p", "P2P-предложения и обмены"),
     ("closed", "Закрытые сделки и PnL"),
+    ("runs", "Последние авто-запуски Hermes"),
     ("help", "Список команд и быстрое меню"),
 )
 
@@ -477,11 +479,13 @@ def handle_bot_command(
             ), kb
         if cmd in ("closed", "history", "pnl"):
             return _format_closed(j, reg), kb
+        if cmd in ("runs", "hermes", "auto"):
+            return format_runs_telegram(recent_runs(DEFAULT_RUNS_LOG_PATH, limit=5)), kb
 
         return [
             f"Неизвестная команда <code>/{_esc(cmd)}</code>.\nДоступно: "
-            "<code>/portfolio</code>, <code>/buys</code>, <code>/auctions</code>, "
-            "<code>/instant</code>, <code>/p2p</code>, <code>/closed</code>, <code>/help</code>."
+            "<code>/portfolio</code>, <code>/stats</code>, <code>/buys</code>, <code>/auctions</code>, "
+            "<code>/instant</code>, <code>/p2p</code>, <code>/closed</code>, <code>/runs</code>, <code>/help</code>."
         ], kb
     finally:
         if own_j:
