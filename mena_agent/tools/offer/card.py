@@ -227,6 +227,27 @@ def card(result: dict, labels: Labels) -> list[str]:
                     l_parts.append(f"волатильность 7д {liq['floor_volatility_7d_pct']}%")
                 if l_parts:
                     lines.append(f"  Динамика коллекции {gf['collection']}: " + "; ".join(l_parts))
+            if isf := gf.get("instant_sell_floor"):
+                slots_s = (
+                    f"{isf['filled_count']}/{isf['total_count']}"
+                    if isf.get("total_count") is not None
+                    else f"{isf.get('filled_count', 0)}/∞"
+                )
+                fin_s = f", до {isf['finish_at'][:10]}" if isf.get("finish_at") else ""
+                c_s = f", контракт {labels.tag(isf['contract'])}" if isf.get("contract") else ""
+                b2_s = f", 2-й бид {isf['second_bid_gram']} GRAM" if isf.get("second_bid_gram") else ""
+                mp_s = isf.get("marketplace") or "Getgems"
+                if isf.get("arb_viable"):
+                    verdict_s = f" → ✅ арбитраж аукциона до ~{isf['safe_max_bid_gram']} GRAM (перепроверь бид в финальном окне!)"
+                elif isf.get("covers_auction_end") is False:
+                    verdict_s = " → истекает раньше конца аукциона (+2ч запас не выполнен)"
+                else:
+                    verdict_s = f" → безопасный потолок ~{isf['safe_max_bid_gram']} GRAM (не покрывает текущую ставку)"
+                lines.append(
+                    f"  Instant Sell пол {gf['collection']} ({mp_s}): топ {isf['top_bid_gram']} GRAM "
+                    f"(нетто ~{isf['instant_net_gram']} GRAM после {isf.get('fee_percent', '2')}%+{isf.get('royalty_percent', '0')}% и 0.35 газа, "
+                    f"исполнено {slots_s}{fin_s}{b2_s}{c_s}){verdict_s}"
+                )
         if n.get("listing_age_days") is not None:
             since = f" (с {n['listed_since']})" if n.get("listed_since") else ""
             lines.append(f"  Возраст текущего выставления NFT {labels.tag(n['address'])}: ~{n['listing_age_days']} дн{since}")

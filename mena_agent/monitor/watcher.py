@@ -1058,11 +1058,17 @@ def run_watch_cycle(
                 mins = max(1, (end_ts - ts) // 60)
                 anti_min = max(1, anti_s // 60) if anti_s > 0 else None
                 mp = "Fragment" if auc["kind"] == "fragment" else (pos.get("marketplace") or "Getgems")
+                strat = pos.get("strategy") or "auction_late"
+                recheck_hint = (
+                    "перепроверь живой Instant Sell бид (активен/слоты/срок) прямо перед ставкой!"
+                    if strat == "auction_instant_arb"
+                    else "пересчитай max_bid по свежему флору!"
+                )
                 events.append(MonitorEvent(
                     "WATCH_AUCTION_WINDOW", "critical",
                     f"Окно входа Watchlist #{did} ({coll}, {nft_eq}): до конца ~{mins} мин"
                     + (f" (антиснайп {anti_min} мин)" if anti_min else "")
-                    + f", мин. ставка {_gram(min_next)} <= план {_gram(planned_max_nano)} GRAM — пересчитай max_bid по свежему флору!",
+                    + f", мин. ставка {_gram(min_next)} <= план {_gram(planned_max_nano)} GRAM — {recheck_hint}",
                     decision_id=did, nft=nft_eq, collection=coll,
                     data={
                         "minutes_left": mins,
@@ -1072,6 +1078,7 @@ def run_watch_cycle(
                         "max_bid_gram": _gram(planned_max_nano),
                         "marketplace": mp,
                         "fragment_slug": slug,
+                        "strategy": strat,
                     },
                 ))
                 watch_alerted[str(did)] = ts

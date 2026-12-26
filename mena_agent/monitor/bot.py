@@ -57,6 +57,7 @@ _STRATEGY_RU = {
     "fast_flip": "⚡ Быстрые флипы",
     "rare_hold": "💎 Редкие / комбо",
     "auction_late": "🔨 Аукционы",
+    "auction_instant_arb": "🎯 Аукцион → Instant Sell",
     "instant_sell": "🧲 Instant Sell",
     "p2p_arb": "🤝 P2P / обмены",
 }

@@ -975,12 +975,54 @@ def format_gift_price_guide(gf: dict) -> dict:
         if ds30.get("last_sale_ts"):
             d30_out["last_sale_date"] = iso_time(int(ds30["last_sale_ts"]))[:10]
         guide_out["driver_sales_30d"] = d30_out
+    if isf := gf.get("instant_sell_floor"):
+        top_nano = int(isf["top_bid_nano"])
+        net_nano = int(isf["instant_net_nano"])
+        # Min margin for instant arbitrage: max(0.5 GRAM, 5% of net)
+        min_profit_nano = max(500_000_000, net_nano // 20)
+        safe_max_nano = max(0, net_nano - min_profit_nano)
+        isf_out: dict = {
+            "marketplace": isf.get("marketplace"),
+            "contract": isf.get("contract"),
+            "buyer": isf.get("buyer"),
+            "top_bid_gram": _gram(top_nano),
+            "instant_net_gram": _gram(net_nano),
+            "safe_max_bid_gram": _gram(safe_max_nano),
+            "fee_percent": isf.get("fee_percent"),
+            "royalty_percent": isf.get("royalty_percent"),
+            "filled_count": int(isf.get("filled_count") or 0),
+            "total_count": isf.get("total_count"),
+            "remaining_slots": isf.get("remaining_slots"),
+            "active_bids_count": int(isf.get("active_bids_count") or 1),
+        }
+        if isf.get("finish_at"):
+            isf_out["finish_at"] = iso_time(int(isf["finish_at"]))
+        if isf.get("second_bid_nano") is not None:
+            isf_out["second_bid_gram"] = _gram(int(isf["second_bid_nano"]))
+        guide_out["instant_sell_floor"] = isf_out
     if gf.get("patterns"):
         guide_out["patterns"] = list(gf["patterns"])
     return guide_out
 
 
-def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: list[str]) -> tuple[list[dict], list[str]]:
+def _parse_iso_ts(val: str | None) -> int | None:
+    if not val:
+        return None
+    try:
+        from datetime import datetime
+        return int(datetime.fromisoformat(val.replace("Z", "+00:00")).timestamp())
+    except ValueError:
+        return None
+
+
+def _check_nfts(
+    bundle: dict,
+    registry: Registry,
+    found: list[dict],
+    checks: list[str],
+    *,
+    contract_summary: dict | None = None,
+) -> tuple[list[dict], list[str]]:
     offer = bundle["offer"]
     all_nfts = bundle.get("nft_order") or []
     if not all_nfts:
@@ -1160,15 +1202,54 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
         if addr in floors:
             guide = format_gift_price_guide(floors[addr])
             entry_out["gift_price_guide"] = guide
+            # Evaluate Instant Sell instant-exit floor for auctions (even in low-liquidity collections!)
+            isf_raw = floors[addr].get("instant_sell_floor")
+            isf_out = guide.get("instant_sell_floor")
+            if isf_raw and isf_out and offer.get("kind") == "auction":
+                auc_blk = (contract_summary or {}).get("auction") or {}
+                auc_end_ts = _parse_iso_ts(auc_blk.get("end_time") or offer.get("expires_at"))
+                fin_ts = int(isf_raw["finish_at"]) if isf_raw.get("finish_at") else None
+                # Require >= 2h buffer after auction end so winner has time to claim and accept Instant Sell
+                covers_end = (fin_ts is None) or (auc_end_ts is None) or (fin_ts >= auc_end_ts + 7200)
+                cur_bid_nano: int | None = None
+                for key_g in ("min_bid_gram", "last_bid_gram"):
+                    if auc_blk.get(key_g):
+                        try:
+                            cur_bid_nano = int(Fraction(str(auc_blk[key_g])) * 10**GRAM_DECIMALS)
+                            break
+                        except (ValueError, ZeroDivisionError):
+                            pass
+                if cur_bid_nano is None and offer["sides"]["side2"].get("gram_nano"):
+                    cur_bid_nano = int(offer["sides"]["side2"]["gram_nano"])
+                net_nano = int(isf_raw["instant_net_nano"])
+                safe_max_nano = max(0, net_nano - max(500_000_000, net_nano // 20))
+                rem_slots = isf_out.get("remaining_slots")
+                slots_ok = (rem_slots is None) or (int(rem_slots) >= 1)
+                arb_viable = bool(
+                    covers_end
+                    and slots_ok
+                    and safe_max_nano > 0
+                    and (cur_bid_nano is None or cur_bid_nano <= safe_max_nano)
+                )
+                isf_out["covers_auction_end"] = covers_end
+                isf_out["arb_viable"] = arb_viable
             liq = guide.get("collection_liquidity") or {}
             if liq.get("liquidity_tier") == "low":
+                arb_note = ""
+                if isf_out and isf_out.get("arb_viable"):
+                    arb_note = (
+                        f" — НО есть живой Instant Sell пол {isf_out['top_bid_gram']} GRAM "
+                        f"(нетто ~{isf_out['instant_net_gram']} GRAM): арбитраж аукциона до ~{isf_out['safe_max_bid_gram']} GRAM "
+                        "возможен даже без ликвидности витрины (перепроверь бид в финальном окне!)"
+                    )
                 found.append(_signal(
                     "low_collection_liquidity", "warning",
                     f"низкая ликвидность и динамика покупок коллекции {guide['collection']}: "
                     f"~{liq['sales_per_day']} покупок/день, ~{liq['transfers_per_day']} передач/день — "
-                    "высокий риск зависнуть без покупателя",
+                    f"высокий риск зависнуть без покупателя{arb_note}",
                     nft=addr, collection=guide["collection"],
                     sales_per_day=liq["sales_per_day"], transfers_per_day=liq["transfers_per_day"],
+                    instant_sell_arb_viable=bool(isf_out and isf_out.get("arb_viable")),
                 ))
             # Asking-floor vs real-sales reality check
             raw_liq = (floors[addr].get("collection_liquidity") or {})
@@ -1208,6 +1289,7 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
                     ask_nano = 0
                 t_ru = {"model": "модель", "backdrop": "фон", "symbol": "символ", "pattern": "паттерн"}.get(d_trait, d_trait)
                 sales_n = int(ds30_out.get("sales_count") or 0)
+                min_30d_nano = ds30_raw.get("min_nano")
                 max_30d_nano = ds30_raw.get("max_nano")
                 med_30d_nano = ds30_raw.get("median_nano")
                 nft_bg = (
@@ -1247,6 +1329,36 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
                     ))
                 elif (
                     ask_nano > 0
+                    and sales_n == 2
+                    and min_30d_nano
+                    and max_30d_nano
+                    and int(min_30d_nano) > 0
+                    and int(max_30d_nano) >= int(min_30d_nano) * 2
+                    and int(min_30d_nano) * 100 < ask_nano * 75
+                ):
+                    last_s = f", последняя {ds30_out['last_sale_date']}" if ds30_out.get("last_sale_date") else ""
+                    mf = guide.get("model_floor") or {}
+                    model_hint = (
+                        f" и цену обычной модели {mf['model']} (от {mf['min_gram']} GRAM) как нижнюю страховку"
+                        if d_trait == "pattern" and mf.get("model") and mf.get("min_gram")
+                        else ""
+                    )
+                    found.append(_signal(
+                        "unproven_trait_asking_wall", "warning",
+                        f"витрина драйвера ({t_ru} {d_val}, от {ask_gram} GRAM) опирается всего на 2 продажи с большим разбросом "
+                        f"({ds30_out['min_gram']} и {ds30_out['max_gram']} GRAM; медиана {ds30_out['median_gram']} — просто среднее с выбросом{last_s}) — "
+                        f"для оценки риска опирайся на нижнюю продажу {ds30_out['min_gram']} GRAM{model_hint} (для редкого паттерна используй rare_hold, не fast_flip)",
+                        nft=addr, collection=guide["collection"],
+                        trait=d_trait, value=d_val,
+                        reason="two_sample_spread",
+                        driver_floor_gram=ask_gram,
+                        sales_30d_count=2,
+                        sales_30d_min_gram=ds30_out["min_gram"],
+                        sales_30d_median_gram=ds30_out["median_gram"],
+                        sales_30d_max_gram=ds30_out["max_gram"],
+                    ))
+                elif (
+                    ask_nano > 0
                     and sales_n >= 3
                     and med_30d_nano
                     and int(med_30d_nano) * 100 < ask_nano * 65
@@ -1260,7 +1372,8 @@ def _check_nfts(bundle: dict, registry: Registry, found: list[dict], checks: lis
                         f"витрина драйвера ({t_ru} {d_val}, от {ask_gram} GRAM) сильно выше медианы покупок за 30д: "
                         f"медиана {ds30_out['median_gram']} GRAM{p75_s} по {sales_n} сделкам "
                         f"(максимум {ds30_out['max_gram']} GRAM — вероятно единичный выброс редкого фона/номера{last_s}) — "
-                        f"для обычного экземпляра ориентируйся на медиану {ds30_out['median_gram']} GRAM, а не на max",
+                        f"для обычного экземпляра ориентируйся на медиану {ds30_out['median_gram']} GRAM, а не на max "
+                        f"(если цена входа/ставки ниже медианы с запасом ≥ 15% после 5% + 0.25 газа — вход/Watchlist возможен по медиане)",
                         nft=addr, collection=guide["collection"],
                         trait=d_trait, value=d_val,
                         reason="median_outlier",
@@ -1813,7 +1926,9 @@ def analyze(bundle: dict, registry: Registry) -> dict:
     contract_summary = _check_contract(
         offer, bundle.get("contract_state"), registry, found, checks, now_ts=bundle.get("fetched_at")
     )
-    nft_summaries, omitted_nfts = _check_nfts(bundle, registry, found, checks)
+    nft_summaries, omitted_nfts = _check_nfts(
+        bundle, registry, found, checks, contract_summary=contract_summary
+    )
     jetton_summaries, omitted_jettons = _check_jettons(bundle, registry, found, checks)
     wallet_summary = _check_wallets(
         bundle, found, checks, contract_summary=contract_summary, jetton_summaries=jetton_summaries
@@ -1836,6 +1951,11 @@ def analyze(bundle: dict, registry: Registry) -> dict:
             roles.setdefault("кошелёк", []).append(w)
     if offer.get("contract"):
         roles.setdefault("контракт сделки", []).append(offer["contract"]["address"])
+    for n in nft_summaries:
+        isf = (n.get("gift_price_guide") or {}).get("instant_sell_floor")
+        if isf and isf.get("contract"):
+            if isf["contract"] not in roles.get("коллекционный оффер", []):
+                roles.setdefault("коллекционный оффер", []).append(isf["contract"])
 
     errors = list(bundle.get("errors") or [])
     sides_out = {}

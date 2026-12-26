@@ -229,3 +229,81 @@ def test_compact_portfolio_report_shows_all_open_and_paper_list_decisions_filter
         _, full_one = tools["paper_list_decisions"].handler({"decision_id": 1, "include_full_thesis": True})
         assert full_one["count"] == 1
         assert len(full_one["decisions"][0]["thesis"]) > 400
+
+
+def test_auction_instant_arb_strategy_and_mcp_record_guards(reg, tmp_path):
+    """Run #11 regressions:
+    1) `auction_instant_arb` strategy works in journal, `/stats`, and `WATCH_AUCTION_WINDOW` alerts.
+    2) MCP guards block broken `watch_auction` ceilings (`target <= entry`) and mislabeled `+115% fast_flip`.
+    """
+    from mena_agent.journal import build_journal_tools
+
+    telemint_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "telemint")
+    nft_arb = "0:" + "8" * 64
+    boc_arb = _make_fragment_auction_boc(last_bid_nano=10 * 10**9, min_bid_nano=11 * 10**9, end_time=NOW + 3900, min_extend_time=3600)
+
+    class _FakeTC:
+        def get(self, path: str, params=None):
+            if path == "/accountStates":
+                return {"accounts": [{"address": nft_arb.upper(), "code_hash": telemint_hash, "data_boc": boc_arb}]}
+            return {}
+
+    with PaperJournal(tmp_path / "j.sqlite", starting_bankroll_gram=200) as j:
+        tools = build_journal_tools(j)
+        rec = tools["paper_record_decision"].handler
+
+        # Guard 1: watch_auction without target_exit or target <= entry must fail
+        with pytest.raises(ValueError, match="target_exit_gram"):
+            rec({
+                "action": "watch_auction", "strategy": "auction_late",
+                "asset_address": nft_arb, "collection": "Evil Eyes",
+                "entry_gram": 20, "target_exit_gram": 18,
+                "thesis": "Bad watch_auction ceiling above target",
+            })
+
+        # Guard 2: fast_flip with +115% target (Run #11 #111 regression!) must fail
+        with pytest.raises(ValueError, match="rare_hold"):
+            rec({
+                "action": "buy", "strategy": "fast_flip",
+                "asset_address": nft_arb, "collection": "Record Players",
+                "entry_gram": 23, "target_exit_gram": 49.5,
+                "thesis": "Record Players #878 palindrome mislabeled as fast_flip",
+            })
+
+        # Valid rare_hold with same numbers passes cleanly
+        _, d_rare = rec({
+            "action": "buy", "strategy": "rare_hold",
+            "asset_address": "0:" + "9" * 64, "collection": "Record Players",
+            "entry_gram": 23, "target_exit_gram": 49.5, "est_fee_gram": 2.725, "offer_checked": True,
+            "thesis": "Record Players #878 palindrome properly tagged as rare_hold",
+        })
+        assert d_rare["strategy"] == "rare_hold"
+
+        # Valid auction_instant_arb Watchlist (+8% instant margin — no thin-margin warning!)
+        _, d_arb = rec({
+            "action": "watch_auction", "strategy": "auction_instant_arb",
+            "asset_address": nft_arb, "contract_address": nft_arb,
+            "collection": "Evil Eyes", "marketplace": "Fragment",
+            "entry_gram": 12.5, "target_exit_gram": 14.1, "est_fee_gram": 0.63, "offer_checked": True,
+            "thesis": "Evil Eyes auction arb into live 14.1 GRAM Instant Sell floor (net 13.47)",
+        })
+        assert d_arb["strategy"] == "auction_instant_arb"
+        assert not d_arb.get("warnings")
+
+        # Telegram /stats renders the new strategy label
+        stats_msgs, _ = handle_bot_command("/stats", journal=j, registry=reg)
+        assert "Аукцион → Instant Sell" in stats_msgs[0]
+
+        # Watchlist alert in final window reminds to re-verify live Instant Sell bid!
+        res = run_watch_cycle(
+            client=_FakeTC(), journal=j, registry=reg,
+            config=MonitorConfig(auto_settle=True, scan_market=False),
+            state_path=tmp_path / "state.json",
+            now=lambda: float(NOW),
+        )
+        ev = next(e for e in res["events"] if e.kind == "WATCH_AUCTION_WINDOW")
+        assert ev.data["strategy"] == "auction_instant_arb"
+        assert "Instant Sell" in ev.message
+        tg_msgs = format_telegram_messages(res)
+        assert "Окно арбитража (Аукцион → Instant Sell)" in tg_msgs[0]
+        assert "перепроверь живой Instant Sell бид" in tg_msgs[0]

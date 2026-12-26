@@ -395,3 +395,196 @@ def test_instant_sell_collection_scan_paginates_past_first_100_messages(reg, tmp
         store.close()
     assert offsets_seen == [0, 100, 200]
     assert res["scanned_contracts"] == 224
+
+
+def test_two_sample_spread_guard_and_median_outlier_entry_hint(reg):
+    """Run #11 regressions:
+    1) 2-sale outlier spread (e.g. Record Players palindrome [17.94, 149.99], median=83.965)
+       must raise `two_sample_spread` with ordinary model fallback hint.
+    2) `median_outlier` text must clarify that entries >= 15% below median remain viable (e.g. #108 Pixel Bloom).
+    """
+    nft = f"0:{1:064x}"
+    bundle_2s = _make_offer_bundle(
+        nft,
+        driver_sales_30d={
+            "trait": "pattern",
+            "value": "palindrome",
+            "window_days": 30,
+            "total": 53,
+            "checked": 53,
+            "sampled": False,
+            "transfers_30d": 12,
+            "sales_count": 2,
+            "min_nano": 17_940_000_000,
+            "median_nano": 83_965_000_000,
+            "max_nano": 149_990_000_000,
+            "last_sale_ts": NOW - 86400,
+        },
+    )
+    bundle_2s["gift_floors"][nft]["pattern_floor"] = {
+        "pattern": "palindrome",
+        "checked": 53,
+        "total": 53,
+        "sampled": False,
+        "on_sale_priced": 17,
+        "min_nano": 50_000_000_000,
+        "median_nano": 119_000_000_000,
+    }
+    res_2s = analyze_offer(bundle_2s, reg)
+    sigs_2s = [s for s in res_2s["signals"] if s["code"] == "unproven_trait_asking_wall"]
+    assert len(sigs_2s) == 1
+    assert sigs_2s[0]["evidence"]["reason"] == "two_sample_spread"
+    assert "17.94" in sigs_2s[0]["text"] and "149.99" in sigs_2s[0]["text"]
+    assert "Purple Lilac" in sigs_2s[0]["text"] and "rare_hold" in sigs_2s[0]["text"]
+
+    # Tight 2-sale range ([28, 32] vs asking 29.9) must NOT trigger two_sample_spread
+    res_tight = analyze_offer(
+        _make_offer_bundle(
+            nft,
+            driver_sales_30d={
+                "trait": "model",
+                "value": "Purple Lilac",
+                "window_days": 30,
+                "total": 108,
+                "checked": 108,
+                "sampled": False,
+                "transfers_30d": 10,
+                "sales_count": 2,
+                "min_nano": 28_000_000_000,
+                "median_nano": 30_000_000_000,
+                "max_nano": 32_000_000_000,
+                "last_sale_ts": NOW - 86400,
+            },
+        ),
+        reg,
+    )
+    assert "unproven_trait_asking_wall" not in {s["code"] for s in res_tight["signals"]}
+
+    # median_outlier hint clarifies entries below median remain allowed (Run #11 #108 Pixel Bloom)
+    res_med = analyze_offer(
+        _make_offer_bundle(
+            nft,
+            driver_sales_30d={
+                "trait": "model",
+                "value": "Purple Lilac",
+                "window_days": 30,
+                "total": 95,
+                "checked": 90,
+                "sampled": True,
+                "transfers_30d": 15,
+                "sales_count": 3,
+                "min_nano": 14_000_000_000,
+                "median_nano": 14_000_000_000,
+                "max_nano": 48_000_000_000,
+                "last_sale_ts": NOW - 86400,
+            },
+        ),
+        reg,
+    )
+    med_sigs = [s for s in res_med["signals"] if s["code"] == "unproven_trait_asking_wall"]
+    assert len(med_sigs) == 1 and med_sigs[0]["evidence"]["reason"] == "median_outlier"
+    assert "вход/Watchlist возможен по медиане" in med_sigs[0]["text"]
+
+
+def test_auction_instant_sell_floor_enables_arb_even_in_low_liquidity(reg):
+    """Owner strategy: an auction priced below a live collection-wide Instant Sell bid (with +2h expiry
+    buffer & open slots) has a guaranteed instant exit even in low-liquidity / low-volatility collections."""
+    from mena_agent.tools.offer.fetch import _collection_instant_sell_floor
+
+    sd = reg.collection_by_name("Evil Eyes")
+    assert sd is not None
+    gg_v1_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "collection_offer" and cc.version == "v1")
+    gg_mp = "0:584ee61b2dff0837116d0fcb5078d93964bcbe9c05fd6a141b1bfca5d6a43e18"
+    fee_gg = "0:bee7a3d7b8c06f9552032c3880a56a74b702ad8b224f42bfb1ac1c33bd719080"
+
+    def _gg_boc(price_nano: int, *, filled: int, total: int, complete: bool, finish_at: int) -> str:
+        addrs = begin_cell().store_address(Address(gg_mp)).store_address(Address(BUYER)).store_address(Address(sd.address)).end_cell()
+        fees = (
+            begin_cell()
+            .store_address(Address(fee_gg)).store_uint(2, 32).store_uint(100, 32)
+            .store_address(Address(SELLER)).store_uint(0, 32).store_uint(100, 32)
+            .end_cell()
+        )
+        empty = begin_cell().end_cell()
+        root = (
+            begin_cell()
+            .store_uint(1 if complete else 0, 1)
+            .store_uint(NOW - 3600, 32)
+            .store_uint(finish_at, 32)
+            .store_ref(addrs)
+            .store_coins(price_nano)
+            .store_ref(fees)
+            .store_ref(empty)
+            .store_uint(1, 256)
+            .store_ref(empty)
+            .store_coins(price_nano * total)
+            .store_uint(filled, 64)
+            .store_uint(total, 64)
+            .end_cell()
+        )
+        return base64.b64encode(root.to_boc()).decode()
+
+    c_top = "0:" + "e" * 64
+    c_sec = "0:" + "f" * 64
+    c_done = "0:" + "9" * 64
+    auc_end = NOW + 4 * 3600
+
+    class _FakeTC:
+        def get(self, path: str, params=None):
+            if path == "/messages":
+                return {"messages": [{"destination": c_top.upper()}, {"destination": c_sec.upper()}, {"destination": c_done.upper()}]}
+            if path == "/accountStates":
+                return {
+                    "accounts": [
+                        {"address": c_top.upper(), "code_hash": gg_v1_hash, "data_boc": _gg_boc(14 * 10**9, filled=1, total=4, complete=False, finish_at=auc_end + 86400)},
+                        {"address": c_sec.upper(), "code_hash": gg_v1_hash, "data_boc": _gg_boc(12 * 10**9, filled=0, total=2, complete=False, finish_at=auc_end + 86400)},
+                        {"address": c_done.upper(), "code_hash": gg_v1_hash, "data_boc": _gg_boc(25 * 10**9, filled=1, total=1, complete=True, finish_at=auc_end + 86400)},
+                    ]
+                }
+            return {}
+
+    isf = _collection_instant_sell_floor(_FakeTC(), reg, sd.address, now_ts=NOW)
+    assert isf is not None
+    assert isf["contract"] == c_top
+    assert isf["top_bid_nano"] == 14 * 10**9
+    # 14 * 0.98 - 0.35 = 13.37 GRAM
+    assert isf["instant_net_nano"] == 13_370_000_000
+    assert isf["second_bid_nano"] == 12 * 10**9
+    assert isf["remaining_slots"] == 3 and isf["active_bids_count"] == 2
+
+    # Feed into low-liquidity auction at 10 GRAM (< safe_max_bid ~12.70 GRAM)
+    nft = f"0:{7:064x}"
+    auc_offer = adapters.from_auction(nft, str(10 * 10**9), seller=SELLER, platform="fragment")
+    auc_offer["expires_at"] = "2026-12-26T20:00:00Z"
+    bundle = _make_offer_bundle(nft, driver_sales_30d=None)
+    bundle["offer"] = auc_offer
+    bundle["gift_floors"][nft]["collection"] = "Evil Eyes"
+    bundle["gift_floors"][nft]["collection_liquidity"] = {
+        "sales_per_day": 0.5,
+        "transfers_per_day": 5.0,
+        "confirmed_sales": 1,
+        "cancellations": 0,
+        "new_listings": 2,
+        "span_hours": 48,
+    }
+    bundle["gift_floors"][nft]["instant_sell_floor"] = isf
+    # Ensure finish_at covers auc_offer expires_at (+2h)
+    isf["finish_at"] = 1_800_000_000
+    res = analyze_offer(bundle, reg)
+    g_isf = res["nfts"][0]["gift_price_guide"]["instant_sell_floor"]
+    assert g_isf["covers_auction_end"] is True
+    assert g_isf["arb_viable"] is True
+    assert g_isf["instant_net_gram"] == "13.37"
+    assert c_top in res["roles"].get("коллекционный оффер", [])
+    liq_sig = next(s for s in res["signals"] if s["code"] == "low_collection_liquidity")
+    assert liq_sig["evidence"]["instant_sell_arb_viable"] is True
+    assert "арбитраж аукциона" in liq_sig["text"]
+    txt = "\n".join(offer_card(res, Labels()))
+    assert "Instant Sell пол Evil Eyes" in txt and "арбитраж аукциона до" in txt
+
+    # If Instant Sell expires BEFORE auction_end + 2h -> NOT arb_viable!
+    isf_short = dict(isf, finish_at=1_798_315_200)  # earlier than 2026-12-26T20:00Z + 2h
+    bundle["gift_floors"][nft]["instant_sell_floor"] = isf_short
+    res_short = analyze_offer(bundle, reg)
+    g_short = res_short["nfts"][0]["gift_price_guide"]["instant_sell_floor"]
+    assert g_short["covers_auction_end"] is False and g_short["arb_viable"] is False

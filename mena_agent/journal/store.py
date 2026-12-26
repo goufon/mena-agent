@@ -33,12 +33,13 @@ ACTIONS = (
     "skip",
 )
 CAPITAL_RESERVE_ACTIONS = frozenset({"buy", "bid", "make_offer", "collection_bid"})
-STRATEGIES = ("fast_flip", "rare_hold", "auction_late", "instant_sell", "p2p_arb")
+STRATEGIES = ("fast_flip", "rare_hold", "auction_late", "auction_instant_arb", "instant_sell", "p2p_arb")
 # (markdown_days, hard_time_stop_days) per strategy
 STRATEGY_TIME_STOP_DAYS: dict[str, tuple[int, int]] = {
     "fast_flip": (3, 7),
     "rare_hold": (7, 21),
     "auction_late": (3, 7),
+    "auction_instant_arb": (1, 2),
     "instant_sell": (3, 7),
     "p2p_arb": (5, 14),
 }
@@ -339,6 +340,15 @@ class PaperJournal:
             w = "сделка записана без предварительной проверки ton_check_offer"
             sigs.append(w)
             warnings.append(w)
+        if action == "watch_auction":
+            if fee_nano == 0:
+                warnings.append("watch_auction записан с est_fee_gram=0 — не забудь комиссию выхода (5% + 0.25 газа или комиссию Instant Sell)")
+            if target_nano is not None and entry_nano > 0 and strat_clean != "auction_instant_arb":
+                net_nano = target_nano - entry_nano - fee_nano
+                if net_nano * 100 < entry_nano * 15:
+                    warnings.append(
+                        f"узкая маржа watch_auction: нетто {_gram(net_nano)} GRAM к max_bid {_gram(entry_nano)} GRAM (< 15% ROI)"
+                    )
 
         status = "skipped" if action == "skip" else "open"
         if action in CAPITAL_RESERVE_ACTIONS:
