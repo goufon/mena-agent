@@ -114,11 +114,14 @@ def _mena_escrow_boc(
     return base64.b64encode(c.end_cell().to_boc()).decode()
 
 
+GETGEMS_MP = "0:584ee61b2dff0837116d0fcb5078d93964bcbe9c05fd6a141b1bfca5d6a43e18"
+
+
 def _v3r3_sale_boc(price_nano: int, *, complete: bool = False) -> str:
     c = begin_cell()
     c.store_bit(1 if complete else 0)
     c.store_uint(1_700_000_000, 32)
-    c.store_address(Address(W1))
+    c.store_address(Address(GETGEMS_MP))
     c.store_address(Address(NFT1))
     c.store_address(Address(W1))
     c.store_coins(price_nano)

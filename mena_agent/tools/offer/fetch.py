@@ -95,6 +95,24 @@ def _batch_nft_items(client: ToncenterClient, addresses: list[str], errors: list
     return out
 
 
+def _batch_nft_account_states(client: ToncenterClient, addresses: list[str], errors: list[str]) -> dict[str, dict]:
+    """Fetch code_hash + data_boc of NFT contracts themselves (used on fixprice_sale offers to detect
+    Teleitem auction-lock honeypots where a hidden Fragment auction causes transfer bounce exit=214)."""
+    if not addresses:
+        return {}
+    out: dict[str, dict] = {}
+    b: dict = {"errors": []}
+    states_upper, _ = batched(
+        client, "/accountStates", "accounts", [raw_upper(a) for a in addresses], b,
+        extra=[("include_boc", "true")],
+    )
+    for k, v in states_upper.items():
+        rk = tc.raw(k)
+        if rk and isinstance(v, dict):
+            out[rk] = {"code_hash": v.get("code_hash"), "data_boc": v.get("data_boc"), "status": v.get("status")}
+    return out
+
+
 def _batch_sbt_flags(client: ToncenterClient, addresses: list[str], errors: list[str]) -> dict[str, bool | None]:
     """Check whether NFTs are Soulbound Tokens (TEP-85) via `get_authority_address` (method 84760).
 
@@ -1035,10 +1053,15 @@ def collect(
     }
     errors += list(wallets.get("errors") or [])
 
-    # 2. Batch check 100% of NFTs in the offer (+ TEP-85 SBT check)
+    # 2. Batch check 100% of NFTs in the offer (+ TEP-85 SBT check; + NFT BOC on fixprice sales for auction-lock check)
     all_nfts = _prioritized_nfts(offer)
     nft_batch = _batch_nft_items(client, all_nfts, errors) if all_nfts else {}
     sbt_flags = _batch_sbt_flags(client, all_nfts, errors) if all_nfts else {}
+    nft_account_states = (
+        _batch_nft_account_states(client, all_nfts[:MAX_DEEP_NFTS], errors)
+        if (all_nfts and offer.get("kind") == "sale")
+        else {}
+    )
 
     # 3. Deep history for up to `max_deep_nfts` NFTs
     deep_nfts: dict[str, dict] = {}
@@ -1120,6 +1143,7 @@ def collect(
         "nft_order": all_nfts,
         "nft_batch": nft_batch,
         "sbt_flags": sbt_flags,
+        "nft_account_states": nft_account_states,
         "deep_nfts": deep_nfts,
         "jetton_order": all_jettons,
         "jettons": jettons,
