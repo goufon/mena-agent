@@ -48,6 +48,7 @@ class SalePrice(NamedTuple):
     complete: bool  # sold or cancelled: no longer on sale
     jettons: dict[str, int]  # the contract's jetton wallet ("0:…") -> price in the jetton's units
     auction_end_ts: int | None = None  # unix end_time for live auctions (None for fixed sales or unstarted)
+    listing_kind: str = "fixed_sale"  # "fixed_sale" | "auction"
 
 
 class SaleDetails(NamedTuple):

@@ -36,7 +36,8 @@ def main() -> None:
     ap.add_argument("--only", default=None, help="One gift collection by name")
     ap.add_argument("--quick", action="store_true", help="Incremental update (sort_by_last_transaction_lt) for indexed collections")
     ap.add_argument("--older", type=float, default=None, help="Re-index collections whose listing index is older than DAYS")
-    ap.add_argument("--backfill-auction-ends", action="store_true", help="Populate auction_end_ts for indexed teleitem listings")
+    ap.add_argument("--backfill-auction-ends", action="store_true", help="Populate auction_end_ts & listing_kind for indexed teleitem listings")
+    ap.add_argument("--prune-snapshots", action="store_true", help="Prune unused per-model and >14d floor_snapshot rows + WAL checkpoint")
     ap.add_argument("--liquidity", action="store_true", help="Measure & cache live collection_liquidity and recent real sale prices")
     ap.add_argument("--models", action="store_true", help="Print per-model floor map after syncing")
     a = ap.parse_args()
@@ -53,6 +54,16 @@ def main() -> None:
     store = GiftStore()
     failed: list[str] = []
     try:
+        if a.prune_snapshots:
+            started = time.time()
+            res = store.prune_floor_snapshots(max_age_days=14)
+            dt = time.time() - started
+            print(
+                f"prune floor_snapshot: удалено per-model {res['deleted_model_rows']}, "
+                f"старше 14д {res['deleted_old_rows']} за {dt:.1f} с",
+                flush=True,
+            )
+            return
         with ToncenterClient() as client:
             if a.backfill_auction_ends:
                 started = time.time()

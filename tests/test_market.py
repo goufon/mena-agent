@@ -263,7 +263,7 @@ def _seed_underpriced_store(tmp_path, reg):
                 (raw, cid, i, m_common, b_plain, s_star),
             )
             store._db.execute(
-                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (raw, cid, sale, (10 + (i % 5)) * 10**9, "priced", ts - 120, None),
             )
 
@@ -276,7 +276,7 @@ def _seed_underpriced_store(tmp_path, reg):
             (target_raw, cid, 777, m_rare, b_black, s_star),
         )
         store._db.execute(
-            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (target_raw, cid, target_sale, 20 * 10**9, "priced", ts - 120, None),
         )
         for j in range(1, 12):
@@ -287,7 +287,7 @@ def _seed_underpriced_store(tmp_path, reg):
                 (raw, cid, 800 + j, m_rare, b_black, s_star),
             )
             store._db.execute(
-                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (raw, cid, sale, (50 + j * 5) * 10**9, "priced", ts - 120, None),
             )
 
@@ -300,7 +300,7 @@ def _seed_underpriced_store(tmp_path, reg):
             (auc_raw, cid, 999, m_rare, b_plain, s_star),
         )
         store._db.execute(
-            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (auc_raw, cid, None, 40 * 10**9, "priced", ts - 120, NOW + 120 * 86_400),
         )
 
@@ -312,7 +312,7 @@ def _seed_underpriced_store(tmp_path, reg):
             (auc_deal, cid, 250, m_common, b_purple, s_star),
         )
         store._db.execute(
-            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (auc_deal, cid, None, 12 * 10**9, "priced", ts - 120, NOW + 24 * 3600),
         )
         for p in range(1, 12):
@@ -322,7 +322,7 @@ def _seed_underpriced_store(tmp_path, reg):
                 (raw, cid, 250 + p, m_common, b_purple, s_star),
             )
             store._db.execute(
-                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (raw, cid, f"0:{(2500 + p):064x}", (45 + p * 5) * 10**9, "priced", ts - 120, None),
             )
 
@@ -333,7 +333,7 @@ def _seed_underpriced_store(tmp_path, reg):
             (ww_raw, cid, 300, m_whale, b_plain, s_star),
         )
         store._db.execute(
-            "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (ww_raw, cid, f"0:{3000:064x}", 15 * 10**9, "priced", ts - 120, None),
         )
         for k in range(1, 13):
@@ -343,7 +343,7 @@ def _seed_underpriced_store(tmp_path, reg):
                 (raw, cid, 300 + k, m_whale, b_plain, s_star),
             )
             store._db.execute(
-                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (raw, cid, f"0:{(3000 + k):064x}", 500 * 10**9, "priced", ts - 120, None),
             )
 
@@ -504,7 +504,7 @@ def test_pattern_floor_dynamics_and_underpriced_number_driver(tmp_path, reg):
                 raw = bytes.fromhex(f"{(5000 + i):064x}")
                 store._db.execute("INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)", (raw, cid, 5000 + i, m_plain, b_plain, s_star))
                 store._db.execute(
-                    "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (raw, cid, f"0:{(6000 + i):064x}", (10 + (i % 4)) * 10**9, "priced", ts - 60, None),
                 )
 
@@ -512,7 +512,7 @@ def test_pattern_floor_dynamics_and_underpriced_number_driver(tmp_path, reg):
             cheap_42 = bytes.fromhex(f"{42:064x}")
             store._db.execute("INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)", (cheap_42, cid, 42, m_plain, b_plain, s_star))
             store._db.execute(
-                "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (cheap_42, cid, f"0:{7042:064x}", 15 * 10**9, "priced", ts - 60, None),
             )
             for j in range(1, 8):
@@ -520,7 +520,7 @@ def test_pattern_floor_dynamics_and_underpriced_number_driver(tmp_path, reg):
                 raw = bytes.fromhex(f"{num:064x}")
                 store._db.execute("INSERT INTO gift VALUES (?, ?, ?, ?, ?, ?)", (raw, cid, num, m_plain, b_plain, s_star))
                 store._db.execute(
-                    "INSERT INTO listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (raw, cid, f"0:{(7000 + num):064x}", (40 + j * 5) * 10**9, "priced", ts - 60, None),
                 )
 
