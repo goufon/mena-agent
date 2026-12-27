@@ -10,9 +10,11 @@ transcripts in `.cache/hermes_logs/`, and renders compact HTML summaries for Tel
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
 import subprocess
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -24,9 +26,13 @@ from mena_agent.journal import DEFAULT_PATH as DEFAULT_JOURNAL_PATH
 from mena_agent.journal import PaperJournal
 from mena_agent.journal.store import CRITICAL_SIGNAL_CODES, _extract_signal_tokens
 from mena_agent.redact import redact_secrets, scrub_subprocess_env
+from mena_agent.sqlite_util import read_tx
 
 from .notify import _esc, _fmt_msk, _short_price
+from .runtime import atomic_write_json, prune_old_files
 from .watcher import MonitorEvent
+
+_LOG = logging.getLogger("mena_agent.monitor.dispatcher")
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _CACHE_DIR = _REPO_ROOT / ".cache"
@@ -44,6 +50,7 @@ _URGENT_EVENT_KINDS = frozenset({
 })
 _PORTFOLIO_EVENT_KINDS = frozenset({
     "BUY_LISTING_SOLD",
+    "SYNTHETIC_EXIT_REACHED",
     "POSITION_TIME_STOP",
     "COLLECTION_BID_FILLED",
     "AUCTION_OUTBID",
@@ -156,8 +163,7 @@ def _load_dispatch_state(path: Path | None) -> dict:
 def _save_dispatch_state(path: Path | None, state: dict) -> None:
     if path is None:
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_write_json(path, state)
 
 
 def _format_event_bullet(ev: MonitorEvent) -> str:
@@ -216,8 +222,9 @@ def build_focused_prompt(mode: str, events: tuple[MonitorEvent, ...]) -> str:
             + bullets
             + "\n\nПлан:\n"
             "1. Для `BUY_LISTING_SOLD`: проверь `ton_nft_history`. Если есть повторная ончейн-перепродажа дороже/дешевле входа → `sold` по реальной цене (`actual_fee = 5% + 0.25`); если выкуплен ровно по цене входа и ушёл в кошелёк/Telegram-шлюз без перепродажи → `cancelled` (`actual_fee = 0`, без фейкового PnL).\n"
-            "2. Для `POSITION_TIME_STOP`: проверь `ton_nft_history` и живой флор коллекции — при отсутствии перепродажи закрой честно `mark_to_market` по фикс-флору или предложи уценку/`sell_offer`.\n"
-            "3. Для `COLLECTION_BID_FILLED` / `AUCTION_OUTBID` → обнови статус позиции честно через `paper_close_position`.\n"
+            "2. Для `SYNTHETIC_EXIT_REACHED`: фикс-флор ликвидной коллекции достиг или превысил `target_exit_gram` — проверь актуальный рынок и закрой позицию как `sold` по `target_exit_gram` с честной комиссией `5% + 0.25` (или обоснуй удержание).\n"
+            "3. Для `POSITION_TIME_STOP`: проверь `ton_nft_history` и живой флор коллекции — при отсутствии перепродажи закрой честно `mark_to_market` по фикс-флору или предложи уценку/`sell_offer`.\n"
+            "4. Для `COLLECTION_BID_FILLED` / `AUCTION_OUTBID` → обнови статус позиции честно через `paper_close_position`.\n"
             "В конце дай короткий отчёт по фактам с полными `EQ…` адресами и новым балансом."
         )
     if mode == "snipes":
@@ -328,42 +335,58 @@ def plan_dispatch(
     return None, "no_events"
 
 
-def _default_runner(cmd: list[str], *, cwd: Path, timeout_s: int, log_path: Path) -> tuple[int, bool, str]:
-    """Run Hermes subprocess with strict timeout, scrubbed env, and redacted log output."""
+def _default_runner(
+    cmd: list[str],
+    *,
+    cwd: Path,
+    timeout_s: int,
+    log_path: Path,
+    proc_slot: list[subprocess.Popen] | None = None,
+) -> tuple[int, bool, str]:
+    """Run Hermes subprocess with strict timeout, scrubbed env, clean cancellation, and redacted logs."""
     clean_env = scrub_subprocess_env()
+    proc: subprocess.Popen | None = None
     try:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             cmd,
             cwd=str(cwd),
             env=clean_env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            timeout=timeout_s,
-            check=False,
         )
-        out = redact_secrets(proc.stdout or "")
+        if proc_slot is not None:
+            proc_slot.append(proc)
+        try:
+            raw_out, _ = proc.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired as exc:
+            proc.kill()
+            tail, _ = proc.communicate()
+            head = ""
+            if exc.stdout:
+                head = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else str(exc.stdout)
+            out = redact_secrets(head + (tail or "") + f"\n[AUTO-DISPATCH TIMEOUT after {timeout_s}s]\n")
+            log_path.write_text(out, encoding="utf-8")
+            return 124, True, out
+        out = redact_secrets(raw_out or "")
         log_path.write_text(out, encoding="utf-8")
-        return proc.returncode, False, out
-    except subprocess.TimeoutExpired as exc:
-        out = ""
-        if exc.stdout:
-            out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else str(exc.stdout)
-        out = redact_secrets(out + f"\n[AUTO-DISPATCH TIMEOUT after {timeout_s}s]\n")
-        log_path.write_text(out, encoding="utf-8")
-        return 124, True, out
+        return int(proc.returncode or 0), False, out
     except OSError as exc:
         out = redact_secrets(f"[AUTO-DISPATCH OS ERROR: {exc}]\n")
         log_path.write_text(out, encoding="utf-8")
         return 127, False, out
+    finally:
+        if proc_slot is not None and proc is not None:
+            try:
+                proc_slot.remove(proc)
+            except ValueError:
+                pass
 
 
 def _snapshot_journal(j: PaperJournal) -> tuple[int, set[int], dict[int, str]]:
-    rows = j.list_decisions(limit=500)
-    max_id = max((int(r["id"]) for r in rows), default=0)
-    closed_ids = {int(r["id"]) for r in rows if r["status"] == "closed"}
-    open_actions = {int(r["id"]): str(r["action"]) for r in rows if r["status"] == "open"}
-    return max_id, closed_ids, open_actions
+    """Consistent exact SQL journal snapshot inside a single read transaction (M3)."""
+    with read_tx(j._db):
+        return j.max_decision_id(), j.closed_decision_ids(), j.open_actions_map()
 
 
 def _append_run_record(path: Path, record: dict) -> None:
@@ -384,7 +407,7 @@ def execute_dispatch(
     """Execute one planned Hermes session, compute journal diff, persist audit log & dispatcher state."""
     start_ts = float(now())
     ts_iso = iso_time(int(start_ts))
-    stamp = datetime.fromtimestamp(int(start_ts), tz=timezone.utc).strftime("%Y%m%d_%H%M%S")
+    stamp = datetime.fromtimestamp(start_ts, tz=timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
 
     config.logs_dir.mkdir(parents=True, exist_ok=True)
     prompt_path = config.logs_dir / f"{stamp}_{plan.mode}.prompt.txt"
@@ -429,25 +452,21 @@ def execute_dispatch(
         m_sess = _SESSION_RE.search(raw_out or "")
         session_id = m_sess.group(1) if m_sess else None
 
-        # After-run journal diff + lightweight automatic audit
-        all_after = j.list_decisions(limit=500)
-        new_decisions = sorted(
-            [
-                r for r in all_after
-                if int(r["id"]) > prev_max_id
-                or (
-                    r["status"] == "open"
-                    and int(r["id"]) in prev_open_actions
-                    and str(r["action"]) != prev_open_actions[int(r["id"])]
-                )
-            ],
-            key=lambda x: int(x["id"]),
-        )
-        closed_decisions = sorted(
-            [r for r in all_after if r["status"] == "closed" and int(r["id"]) not in prev_closed_ids],
-            key=lambda x: int(x["id"]),
-        )
-        rep = j.portfolio_report(compact=True, now_ts=int(now()))
+        # After-run consistent exact SQL journal diff + lightweight automatic audit (no 500-row cap)
+        with read_tx(j._db):
+            created_after = j.decisions_since(prev_max_id)
+            open_after = j.list_decisions(status="open", limit=None)
+            after_closed_ids = j.closed_decision_ids()
+            newly_closed_ids = sorted(after_closed_ids - prev_closed_ids)
+            closed_decisions = sorted(j.decisions_by_ids(newly_closed_ids), key=lambda x: int(x["id"]))
+            rep = j.portfolio_report(compact=True, now_ts=int(now()))
+        promoted_open = [
+            r for r in open_after
+            if int(r["id"]) <= prev_max_id
+            and int(r["id"]) in prev_open_actions
+            and str(r["action"]) != prev_open_actions[int(r["id"])]
+        ]
+        new_decisions = sorted([*created_after, *promoted_open], key=lambda x: int(x["id"]))
 
         audit_warnings: list[str] = []
         if exit_code == 0 and plan.events and not new_decisions and not closed_decisions:
@@ -497,6 +516,7 @@ def execute_dispatch(
             st["last_periodic_ts"] = end_ts
         _save_dispatch_state(config.state_path, st)
         _append_run_record(config.runs_log_path, result.to_log_dict())
+        prune_old_files(config.logs_dir, max_age_days=14, max_files=200, now_ts=end_ts)
         return result
     finally:
         if own_j:
@@ -527,6 +547,156 @@ def dispatch_if_needed(
         now=now,
     )
     return res, None
+
+
+class BackgroundDispatcher:
+    """Non-blocking single-worker runner for autonomous Hermes sessions (H5 / §4.1).
+
+    Prevents 10-minute Hermes runs from freezing the Telegram interactive bot or urgent monitor cycles.
+    Uses a strictly lock-protected `_active` flag (zero thread-exit race), deduplicates urgent events
+    already in-flight or queued, and supports graceful `shutdown()` terminating active child processes
+    before the daemon releases its `ProcessLock`.
+    """
+
+    def __init__(
+        self,
+        *,
+        config: DispatcherConfig,
+        journal_path: Path | str = DEFAULT_JOURNAL_PATH,
+        runner: Callable[..., tuple[int, bool, str]] | None = None,
+        on_complete: Callable[[DispatchResult], None] | None = None,
+        now: Callable[[], float] = time.time,
+    ) -> None:
+        self._config = config
+        self._journal_path = journal_path
+        self._runner = runner
+        self._on_complete = on_complete
+        self._now = now
+        self._lock = threading.Lock()
+        self._active = False
+        self._stopping = False
+        self._thread: threading.Thread | None = None
+        self._pending_events: list[MonitorEvent] = []
+        self._active_event_keys: set[tuple[str, int | None, str | None]] = set()
+        self._active_procs: list[subprocess.Popen] = []
+
+    @staticmethod
+    def _event_key(ev: MonitorEvent) -> tuple[str, int | None, str | None]:
+        return (ev.kind, ev.decision_id, ev.nft)
+
+    @property
+    def is_running(self) -> bool:
+        with self._lock:
+            return self._active
+
+    def submit(self, events: list[MonitorEvent]) -> tuple[bool, str | None]:
+        """Plan and start a background Hermes run if allowed. Returns `(started, reason)`."""
+        with self._lock:
+            if self._stopping:
+                return False, "shutting_down"
+            if self._active:
+                queued_keys = {self._event_key(e) for e in self._pending_events}
+                urgent_new: list[MonitorEvent] = []
+                for e in events:
+                    if e.severity not in ("action", "critical") or e.kind not in _URGENT_EVENT_KINDS:
+                        continue
+                    ek = self._event_key(e)
+                    if ek in self._active_event_keys or ek in queued_keys:
+                        continue
+                    queued_keys.add(ek)
+                    urgent_new.append(e)
+                if urgent_new:
+                    self._pending_events.extend(urgent_new)
+                    return False, "busy (срочные события поставлены в очередь)"
+                return False, "busy (уже выполняется авто-Hermes)"
+
+            st = _load_dispatch_state(self._config.state_path)
+            plan, skip_reason = plan_dispatch(events, config=self._config, state=st, now_ts=float(self._now()))
+            if plan is None:
+                return False, skip_reason
+
+            self._active = True
+            self._active_event_keys = {self._event_key(e) for e in plan.events}
+            t = threading.Thread(target=self._run_loop, args=(plan,), name="hermes-dispatcher", daemon=False)
+            self._thread = t
+            t.start()
+            return True, f"запущен в фоне ({plan.mode}: {plan.reason})"
+
+    def _wrapped_runner(self, cmd: list[str], *, cwd: Path, timeout_s: int, log_path: Path) -> tuple[int, bool, str]:
+        if self._runner is not None:
+            return self._runner(cmd, cwd=cwd, timeout_s=timeout_s, log_path=log_path)
+        return _default_runner(cmd, cwd=cwd, timeout_s=timeout_s, log_path=log_path, proc_slot=self._active_procs)
+
+    def _run_loop(self, initial_plan: DispatchPlan) -> None:
+        plan: DispatchPlan | None = initial_plan
+        try:
+            while plan is not None:
+                try:
+                    res = execute_dispatch(
+                        plan,
+                        config=self._config,
+                        journal_path=self._journal_path,
+                        runner=self._wrapped_runner,
+                        now=self._now,
+                    )
+                    if self._on_complete is not None and not self._stopping:
+                        try:
+                            self._on_complete(res)
+                        except Exception:
+                            _LOG.exception("on_complete callback failed after Hermes run")
+                except Exception:
+                    _LOG.exception("Background Hermes dispatch failed")
+
+                with self._lock:
+                    if self._stopping or not self._pending_events:
+                        self._pending_events.clear()
+                        self._active_event_keys.clear()
+                        self._active = False
+                        return
+                    queued = list(self._pending_events)
+                    self._pending_events.clear()
+                    st = _load_dispatch_state(self._config.state_path)
+                    next_plan, _ = plan_dispatch(queued, config=self._config, state=st, now_ts=float(self._now()))
+                    if next_plan is None:
+                        self._active_event_keys.clear()
+                        self._active = False
+                        return
+                    self._active_event_keys = {self._event_key(e) for e in next_plan.events}
+                    plan = next_plan
+        finally:
+            with self._lock:
+                self._active_event_keys.clear()
+                self._active = False
+
+    def wait_idle(self, timeout: float | None = None) -> bool:
+        with self._lock:
+            t = self._thread
+        if t is None:
+            return True
+        t.join(timeout=timeout)
+        return not t.is_alive()
+
+    def shutdown(self, timeout: float = 5.0) -> None:
+        """Stop queuing new runs, terminate any active Hermes subprocess, and join the worker thread."""
+        with self._lock:
+            self._stopping = True
+            self._pending_events.clear()
+            procs = list(self._active_procs)
+            t = self._thread
+        for p in procs:
+            try:
+                p.terminate()
+            except OSError:
+                pass
+        if t is not None and t.is_alive():
+            t.join(timeout=timeout)
+            if t.is_alive():
+                for p in list(self._active_procs):
+                    try:
+                        p.kill()
+                    except OSError:
+                        pass
+                t.join(timeout=2.0)
 
 
 def format_dispatch_telegram(result: DispatchResult) -> str:

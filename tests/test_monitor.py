@@ -180,11 +180,13 @@ def test_monitor_detects_ending_soon_outbid_won_buy_sold_and_p2p_change(reg, tmp
         assert kinds == {"AUCTION_ENDING_SOON", "AUCTION_OUTBID", "AUCTION_WON", "BUY_LISTING_SOLD"}
         assert res["settled_count"] == 2  # b_outbid closed + b_won converted to open buy
 
-        # Verify journal accounting: b_outbid closed as outbid, b_won converted to open buy at 14 GRAM!
+        # Verify journal accounting: b_outbid closed as outbid, b_won converted to open buy at conservative +5% step (14 -> 14.7 GRAM)!
         all_rows = {d["id"]: d for d in j.list_decisions(limit=20)}
         assert all_rows[b_outbid["id"]]["status"] == "closed" and all_rows[b_outbid["id"]]["outcome"] == "outbid"
         assert all_rows[b_won["id"]]["status"] == "open" and all_rows[b_won["id"]]["action"] == "buy"
-        assert all_rows[b_won["id"]]["entry_gram"] == "14"
+        assert all_rows[b_won["id"]]["entry_gram"] == "14.7"
+        ev_won = next(ev for ev in res["events"] if ev.kind == "AUCTION_WON")
+        assert ev_won.data["market_close_gram"] == "14" and ev_won.data["win_gram"] == "14.7"
         assert j.portfolio_report()["realized_pnl_gram"] == "0"  # zero fake loss!
 
         # Pass 2: P2P owner changes W1 -> W3 and BUY_LISTING_SOLD is NOT duplicated
@@ -225,7 +227,10 @@ def test_monitor_market_snipe_deduplicates_open_skipped_and_cooldown(reg, tmp_pa
         with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=200) as j:
             state_file = tmp_path / "state.json"
             fake = _FakeToncenter({}, {})
-            cfg = MonitorConfig(scan_market=True, refresh_stale=False, max_price_gram=40, min_sale_score=40.0)
+            cfg = MonitorConfig(
+                scan_market=True, refresh_stale=False, verify_live_snipes=False,
+                max_price_gram=40, min_sale_score=40.0,
+            )
             r1 = run_watch_cycle(client=fake, journal=j, store=store, registry=reg, config=cfg, state_path=state_file, now=lambda: ts)
             assert r1["snipes_found"] == 1 and r1["events"][0].kind == "NEW_SNIPE_SALE"
 

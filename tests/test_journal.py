@@ -272,7 +272,7 @@ def test_bid_won_converts_to_open_buy_releases_unused_ceiling_and_blocks_fake_lo
         with pytest.raises(ValueError, match="outbid"):
             j.close_position(b["id"], outcome="bid_won", actual_entry_gram="18")
 
-        # Proper auction win without resale yet: converts bid -> open buy at 12 GRAM, releases 4.8 GRAM to cash, 0 PnL!
+        # Proper auction win without resale yet: converts bid -> open buy at 12 GRAM + 0.6 fee, releases net 5 GRAM to cash, 0 PnL!
         summary, settled = close_fn({
             "decision_id": b["id"],
             "outcome": "bid_won",
@@ -281,7 +281,7 @@ def test_bid_won_converts_to_open_buy_releases_unused_ceiling_and_blocks_fake_lo
             "notes": "Won at 12 GRAM on Fragment",
         })
         assert settled["status"] == "open" and settled["action"] == "buy"
-        assert settled["entry_gram"] == "12" and settled["released_gram"] == "4.8"
+        assert settled["entry_gram"] == "12" and settled["released_gram"] == "5"
         assert settled["available_cash_gram"] == "87.4"  # 100 - (12 + 0.6)
         assert "переведён в открытую покупку" in summary
         assert j.portfolio_report()["realized_pnl_gram"] == "0"
