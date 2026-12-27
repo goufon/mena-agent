@@ -17,6 +17,7 @@ from mena_agent.agent.labels import Labels
 from mena_agent.agent.tools import TOOLS, Tool
 from mena_agent.journal import DEFAULT_PATH as DEFAULT_JOURNAL_PATH
 from mena_agent.journal import PaperJournal, build_journal_tools
+from mena_agent.redact import redact_secrets
 
 SERVER_NAME = "mena-agent"
 SERVER_VERSION = "0.1.0"
@@ -133,10 +134,16 @@ class McpServer:
             try:
                 outcome = fn(checked)
             except Exception as exc:  # never crash the MCP server loop
+                msg = redact_secrets(f"Сбой инструмента {name}: {type(exc).__name__}: {exc}")
                 return {
-                    "content": [{"type": "text", "text": f"Сбой инструмента {name}: {type(exc).__name__}: {exc}"}],
+                    "content": [{"type": "text", "text": msg}],
                     "isError": True,
                 }, True
+            if isinstance(outcome, dict) and isinstance(outcome.get("errors"), list):
+                outcome["errors"] = [
+                    redact_secrets(e) if isinstance(e, str) else e
+                    for e in outcome["errors"]
+                ]
             text, structured = _format_ton_output(tool, outcome)
             return {
                 "content": [{"type": "text", "text": text}],
@@ -162,13 +169,15 @@ class McpServer:
             try:
                 summary, payload = jspec.handler(args)
             except (ValueError, TypeError) as exc:
+                msg = redact_secrets(f"Ошибка аргументов ({name}): {exc}")
                 return {
-                    "content": [{"type": "text", "text": f"Ошибка аргументов ({name}): {exc}"}],
+                    "content": [{"type": "text", "text": msg}],
                     "isError": True,
                 }, True
             except Exception as exc:
+                msg = redact_secrets(f"Сбой журнала ({name}): {type(exc).__name__}: {exc}")
                 return {
-                    "content": [{"type": "text", "text": f"Сбой журнала ({name}): {type(exc).__name__}: {exc}"}],
+                    "content": [{"type": "text", "text": msg}],
                     "isError": True,
                 }, True
             # `paper_portfolio_report` already renders every open position, strategy stat,

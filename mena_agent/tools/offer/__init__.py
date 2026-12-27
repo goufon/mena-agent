@@ -98,6 +98,7 @@ def _offer_from_contract_state(
                 expected_contract_kind=expected_kind,
                 escrow_variant=variant,
                 status=escrow_data.PHASES.get(parsed.phase) if parsed.phase is not None else None,
+                allow_empty=True,
             )
         return build_offer(
             kind="swap",
@@ -107,6 +108,7 @@ def _offer_from_contract_state(
             contract_address=contract_addr,
             expected_contract_kind=expected_kind,
             escrow_variant=variant,
+            allow_empty=True,
         )
 
     if escrow and escrow.data_layout in marketapp_data.SWAP_LAYOUTS:
@@ -137,6 +139,7 @@ def _offer_from_contract_state(
                 expected_contract_kind=escrow.data_layout,
                 expires_at=iso_time(ms.expires_at) if ms.expires_at else None,
                 status=ms.status_name,
+                allow_empty=True,
             )
         return build_offer(
             kind="swap",
@@ -145,6 +148,7 @@ def _offer_from_contract_state(
             side2={"wallet": None, "gram_nano": 0, "nfts": [], "jettons": []},
             contract_address=contract_addr,
             expected_contract_kind=escrow.data_layout,
+            allow_empty=True,
         )
 
     # 2. Known fixed-price sale, auction, or NftOffer (Getgems / Marketapp open code)
@@ -152,7 +156,11 @@ def _offer_from_contract_state(
     if cc and cc.type == "fixprice_sale":
         sd = sale_data.details(data_boc, cc.version) if (cc.version in sale_data.VERSIONS and data_boc) else None
         if sd and sd.nft:
-            platform = _detect_platform(registry, sd.fee_wallet, sd.marketplace)
+            platform = (
+                "direct"
+                if sale_data.is_untrusted_marketplace(sd, cc.version, registry)
+                else _detect_platform(registry, sd.fee_wallet, sd.marketplace)
+            )
             jettons = _resolve_jetton_wallets(client, sd.jettons) if sd.jettons else []
             return adapters.from_sale(
                 sd.nft,
@@ -170,6 +178,7 @@ def _offer_from_contract_state(
             side2={"wallet": None, "gram_nano": 0, "nfts": [], "jettons": []},
             contract_address=contract_addr,
             expected_contract_kind="fixprice_sale",
+            allow_empty=True,
         )
 
     if cc and cc.type == "auction":
@@ -198,6 +207,7 @@ def _offer_from_contract_state(
             side2={"wallet": None, "gram_nano": 0, "nfts": [], "jettons": []},
             contract_address=contract_addr,
             expected_contract_kind="auction",
+            allow_empty=True,
         )
 
     if cc and cc.type == "offer":
@@ -220,6 +230,7 @@ def _offer_from_contract_state(
             side2={"wallet": None, "gram_nano": 0, "nfts": [], "jettons": []},
             contract_address=contract_addr,
             expected_contract_kind="offer",
+            allow_empty=True,
         )
 
     if cc and cc.type == "telemint":
@@ -291,6 +302,7 @@ def _offer_from_contract_state(
                 expected_contract_kind="bundle_sale",
                 expires_at=iso_time(bd.expires_at) if bd.expires_at else None,
                 status=bd.state_name,
+                allow_empty=True,
             )
         return build_offer(
             kind="sale",
@@ -299,6 +311,7 @@ def _offer_from_contract_state(
             side2={"wallet": None, "gram_nano": 0, "nfts": [], "jettons": []},
             contract_address=contract_addr,
             expected_contract_kind="bundle_sale",
+            allow_empty=True,
         )
 
     if cc and cc.type == "nft_swap":
@@ -323,6 +336,7 @@ def _offer_from_contract_state(
                 contract_address=contract_addr,
                 expected_contract_kind="nft_swap",
                 status=gs.state_name,
+                allow_empty=True,
             )
         return build_offer(
             kind="swap",
@@ -331,6 +345,7 @@ def _offer_from_contract_state(
             side2={"wallet": None, "gram_nano": 0, "nfts": [], "jettons": []},
             contract_address=contract_addr,
             expected_contract_kind="nft_swap",
+            allow_empty=True,
         )
 
     if cc and cc.type == "collection_offer":
@@ -349,6 +364,7 @@ def _offer_from_contract_state(
                 expected_contract_kind="collection_offer",
                 expires_at=iso_time(co.finish_at) if co.finish_at else None,
                 status="COMPLETE" if co.complete else "ACTIVE",
+                allow_empty=True,
             )
         return build_offer(
             kind="offer",
@@ -357,6 +373,7 @@ def _offer_from_contract_state(
             side2={"wallet": None, "gram_nano": 0, "nfts": [], "jettons": []},
             contract_address=contract_addr,
             expected_contract_kind="collection_offer",
+            allow_empty=True,
         )
 
     # 3. Unknown active contract: still return an Offer so analyze() flags unknown_contract_code honestly
@@ -366,6 +383,7 @@ def _offer_from_contract_state(
         side1={"wallet": None, "gram_nano": 0, "nfts": [], "jettons": []},
         side2={"wallet": None, "gram_nano": 0, "nfts": [], "jettons": []},
         contract_address=contract_addr,
+        allow_empty=True,
     )
 
 

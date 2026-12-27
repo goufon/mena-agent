@@ -114,6 +114,7 @@ class MarketappCollectionOfferDetails(NamedTuple):
     royalty_percent: Fraction | None
     merkle_root_hex: str | None = None
     whitelist_url: str | None = None
+    trait_filtered: bool = False
 
 
 def _raw(address) -> str | None:
@@ -296,14 +297,34 @@ def collection_offer_details(data_boc: str | None) -> MarketappCollectionOfferDe
         r2 = r2_cell.begin_parse()
         collection = _raw(r2.load_address())
         whitelist_url: str | None = None
+        unparsed_whitelist_ref = False
         if r2_cell.refs:
-            raw_bytes = r2_cell.refs[0].bits.tobytes()
-            if raw_bytes[:1] == b"\x01":
-                whitelist_url = raw_bytes[1:].decode("utf-8", errors="ignore").strip() or None
+            chunks: list[bytes] = []
+            cur = r2_cell.refs[0]
+            depth = 0
+            while cur is not None and depth < 16:
+                if len(cur.refs) > 1 or (cur.bits and len(cur.bits) % 8 != 0):
+                    unparsed_whitelist_ref = True
+                    break
+                if cur.bits:
+                    chunks.append(cur.bits.tobytes())
+                cur = cur.refs[0] if cur.refs else None
+                depth += 1
+            if cur is not None:
+                unparsed_whitelist_ref = True
+            raw_bytes = b"".join(chunks)
+            if not unparsed_whitelist_ref and raw_bytes[:1] == b"\x01":
+                try:
+                    whitelist_url = raw_bytes[1:].decode("utf-8", errors="strict").strip() or None
+                except UnicodeDecodeError:
+                    unparsed_whitelist_ref = True
+            elif raw_bytes:
+                unparsed_whitelist_ref = True
 
         filled = (accumulated_fee // fee_per_item) if fee_per_item > 0 else 0
         fee_pct = _pct(fee_per_item, price_per_item) if price_per_item > 0 else None
         roy_pct = _pct(royalty_per_item, price_per_item) if price_per_item > 0 else None
+        merkle_hex = f"{merkle_root:064x}" if merkle_root else None
         return MarketappCollectionOfferDetails(
             state=state,
             state_name=COLLECTION_OFFER_STATES.get(state, f"UNKNOWN_{state}"),
@@ -323,8 +344,9 @@ def collection_offer_details(data_boc: str | None) -> MarketappCollectionOfferDe
             royalty_address=royalty_addr,
             royalty_per_item_nano=royalty_per_item,
             royalty_percent=roy_pct,
-            merkle_root_hex=f"{merkle_root:064x}" if merkle_root else None,
+            merkle_root_hex=merkle_hex,
             whitelist_url=whitelist_url,
+            trait_filtered=bool(merkle_hex or whitelist_url or unparsed_whitelist_ref),
         )
     except Exception:
         return None

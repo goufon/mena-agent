@@ -84,6 +84,7 @@ class CollectionOfferDetails(NamedTuple):
     royalty_address: str | None
     royalty_percent: Fraction | None
     attributes: tuple[dict, ...] = ()
+    trait_filtered: bool = False
 
 
 def collection_offer_body_hash(collection_name: str) -> str:
@@ -160,24 +161,59 @@ def swap_details(data_boc: str | None) -> GetgemsSwapDetails | None:
         return None
 
 
-def _parse_v2_attributes(cell: Cell | None) -> tuple[dict, ...]:
+def _read_snake_bytes(cell: Cell | None, *, max_depth: int = 16) -> bytes:
+    """Walk a TON snake-cell chain (`refs[0]`) to reconstruct UTF-8/JSON payloads > 127 bytes.
+
+    Fails closed (raises ValueError) on branching refs, non-byte-aligned bits, or chains deeper
+    than `max_depth` so hidden trait filters can never silently collapse to empty bytes.
+    """
+    chunks: list[bytes] = []
+    cur = cell
+    depth = 0
+    while cur is not None and depth < max_depth:
+        if len(cur.refs) > 1:
+            raise ValueError("snake cell has multiple refs")
+        if cur.bits:
+            if len(cur.bits) % 8 != 0:
+                raise ValueError("snake cell bits not byte-aligned")
+            chunks.append(cur.bits.tobytes())
+        cur = cur.refs[0] if cur.refs else None
+        depth += 1
+    if cur is not None:
+        raise ValueError("snake cell exceeds max_depth")
+    return b"".join(chunks)
+
+
+def _parse_v2_attributes(cell: Cell | None) -> tuple[tuple[dict, ...], bool]:
+    """Decode Getgems v2 attributes filter cell.
+
+    Returns `(attributes, unparsed_nonempty)`. Fail-closed: if a non-empty filter cell cannot be
+    parsed as `[]` or valid trait dicts (e.g. truncated/corrupted snake-cell), sets
+    `unparsed_nonempty=True` so callers treat the offer as `trait_filtered=True` rather than
+    misclassifying it as a collection-wide Instant Sell floor.
+    """
     if cell is None:
-        return ()
+        return (), False
     try:
-        raw = cell.bits.tobytes().decode("utf-8", errors="ignore").strip()
+        raw_bytes = _read_snake_bytes(cell)
+        raw = raw_bytes.decode("utf-8", errors="strict").strip()
         if not raw or raw == "[]":
-            return ()
+            return (), False
         parsed = json.loads(raw)
         if not isinstance(parsed, list):
-            return ()
+            return (), True
+        if not parsed:
+            return (), False
         out: list[dict] = []
         for item in parsed:
             if isinstance(item, dict) and item.get("trait") and item.get("values"):
                 vals = item["values"] if isinstance(item["values"], list) else [item["values"]]
                 out.append({"trait": str(item["trait"]), "values": [str(v) for v in vals]})
-        return tuple(out)
+        if not out:
+            return (), True
+        return tuple(out), False
     except Exception:
-        return ()
+        return (), True
 
 
 def collection_offer_v2_details(data_boc: str | None) -> CollectionOfferDetails | None:
@@ -224,7 +260,7 @@ def collection_offer_v2_details(data_boc: str | None) -> CollectionOfferDetails 
         collection = _raw(meta.load_address())
         if meta.remaining_bits or not collection:
             return None
-        attrs = _parse_v2_attributes(meta_cell.refs[0] if meta_cell.refs else None)
+        attrs, unparsed_filter = _parse_v2_attributes(meta_cell.refs[0] if meta_cell.refs else None)
 
         return CollectionOfferDetails(
             complete=complete,
@@ -242,6 +278,7 @@ def collection_offer_v2_details(data_boc: str | None) -> CollectionOfferDetails 
             royalty_address=royalty_addr,
             royalty_percent=_pct(roy_factor, roy_base),
             attributes=attrs,
+            trait_filtered=bool(attrs) or unparsed_filter,
         )
     except Exception:
         return None

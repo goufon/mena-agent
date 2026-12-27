@@ -819,7 +819,18 @@ def analyze_instant_sell(
         if not coll:
             continue
         finish_at = api_o.get("finish_at")
-        active = bool(api_o.get("active", True)) and (not finish_at or finish_at > ts)
+        filled_n = int(api_o.get("filled_count") or 0)
+        total_n = api_o.get("total_count")
+        slots_open = (total_n is None) or (filled_n < int(total_n))
+        underfunded = False
+        if caddr and caddr in states and not api_o.get("is_offchain"):
+            bal_raw = (states.get(caddr) or {}).get("balance")
+            if bal_raw is not None:
+                try:
+                    underfunded = int(bal_raw) < int(api_o["price_nano"])
+                except (TypeError, ValueError):
+                    underfunded = False
+        active = bool(api_o.get("active", True)) and slots_open and (not finish_at or finish_at > ts) and (not underfunded)
         raw_offers.append({
             "marketplace": "Getgems",
             "source": "getgems_api",
@@ -852,8 +863,22 @@ def analyze_instant_sell(
         if co is None or not co.collection or co.price_per_item_nano <= 0:
             continue
         mp = _confirmed_marketplace(registry, co.fee_wallet, co.marketplace) or mp_fallback
-        active = (not co.complete) and (not co.finish_at or co.finish_at > ts)
+        bal_raw = st.get("balance")
+        underfunded = False
+        if bal_raw is not None:
+            try:
+                underfunded = int(bal_raw) < int(co.price_per_item_nano)
+            except (TypeError, ValueError):
+                underfunded = False
+        slots_open = (co.total_count is None) or (int(co.filled_count or 0) < int(co.total_count))
+        active = (not co.complete) and slots_open and (not co.finish_at or co.finish_at > ts) and (not underfunded)
         attrs = list(getattr(co, "attributes", ()) or ())
+        is_filtered = bool(
+            getattr(co, "trait_filtered", False)
+            or getattr(co, "merkle_root_hex", None)
+            or getattr(co, "whitelist_url", None)
+            or attrs
+        )
         seen_contracts.add(caddr)
         raw_offers.append({
             "marketplace": mp,
@@ -867,7 +892,7 @@ def analyze_instant_sell(
             "finish_at": co.finish_at or None,
             "active": active,
             "is_offchain": False,
-            "trait_filtered": bool(getattr(co, "whitelist_url", None) or attrs),
+            "trait_filtered": is_filtered,
             "attributes": attrs,
         })
 
