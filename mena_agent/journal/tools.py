@@ -86,6 +86,12 @@ def _summary_report(rep: dict) -> str:
         f"открыто: {c['open']}, закрыто: {c['closed']} (плюс {c['wins']}, минус {c['losses']}, ноль {c['breakeven']}{wr}), "
         f"пропущено: {c['skipped']}; активных уроков L2: {c['active_lessons']}",
     ]
+    if rep.get("mtm_equity_gram") and rep.get("mtm_priced_count"):
+        tot_b = int(rep["mtm_priced_count"]) + int(rep.get("mtm_unpriced_count") or 0)
+        lines.append(
+            f"  Mark-to-Market (по фикс-флору, оценено {rep['mtm_priced_count']}/{tot_b} покупок): "
+            f"нереализ. PnL {rep['unrealized_mtm_gram']} GRAM, MTM-капитал {rep['mtm_equity_gram']} GRAM"
+        )
     for pos in rep.get("open_positions") or []:
         addr = pos.get("asset_address") or ""
         try:
@@ -110,9 +116,10 @@ def _summary_report(rep: dict) -> str:
             rpd_s = f", {st['roi_per_day_pct']:+.1f}%/дн" if st.get("roi_per_day_pct") is not None else ""
             stale_s = f", висяков {st['stale_open']}" if st.get("stale_open") else ""
             w_s = f", watch {st['watch_count']}" if st.get("watch_count") else ""
+            stat_s = f" [{st['stat_note']}]" if st.get("stat_note") else ""
             lines.append(
                 f"  - [{st['strategy']}] откр {st['open_count']}{w_s}, закр {st['closed_count']}, "
-                f"резерв {st['reserved_gram']} GRAM, PnL {st['realized_pnl_gram']} GRAM{wr_s}{rpd_s}{stale_s}"
+                f"резерв {st['reserved_gram']} GRAM, PnL {st['realized_pnl_gram']} GRAM{wr_s}{rpd_s}{stale_s}{stat_s}"
             )
     if stale := rep.get("stale_positions"):
         lines.append("  Висяки (уценка / Time-Stop):")
@@ -214,8 +221,40 @@ def _validate_mcp_record_args(args: dict) -> None:
             )
 
 
-def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
-    """Bind the 5 Shadow Mode paper-trading journal tools to a PaperJournal instance."""
+def _default_collection_floors() -> dict[str, int] | None:
+    """Best-effort local read of live fixed collection floors from gifts.sqlite for MTM reporting."""
+    try:
+        from mena_agent.registry import load as load_registry
+        from mena_agent.tools.gifts.store import DEFAULT_PATH as DEFAULT_GIFTS_PATH
+        from mena_agent.tools.gifts.store import GiftStore
+
+        if not DEFAULT_GIFTS_PATH.exists():
+            return None
+        reg = load_registry()
+        with GiftStore(DEFAULT_GIFTS_PATH) as store:
+            raw_floors = store.fixed_collection_floors()
+        out: dict[str, int] = {}
+        for addr, info in raw_floors.items():
+            fl = int(info.get("floor_nano") or 0)
+            if fl <= 0:
+                continue
+            out[addr.lower()] = fl
+            ce = reg.collection(addr)
+            if ce and ce.name:
+                out[ce.name.strip().lower()] = fl
+            if ce and ce.alias:
+                out[ce.alias.strip().lower()] = fl
+        return out or None
+    except Exception:
+        return None
+
+
+def build_journal_tools(
+    journal: PaperJournal,
+    *,
+    floor_provider: Callable[[], dict[str, int] | None] | None = None,
+) -> dict[str, JournalToolSpec]:
+    """Bind the Shadow Mode paper-trading journal tools to a PaperJournal instance."""
 
     def h_record(args: dict) -> tuple[str, dict]:
         _validate_mcp_record_args(args)
@@ -232,6 +271,7 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
             offer_checked=bool(args.get("offer_checked", False)),
             signals=args.get("signals"),
             strategy=args.get("strategy"),
+            enforce_risk_caps=True,
         )
         return _summary_decision(d), d
 
@@ -248,7 +288,8 @@ def build_journal_tools(journal: PaperJournal) -> dict[str, JournalToolSpec]:
         return _summary_close(d), d
 
     def h_report(_args: dict) -> tuple[str, dict]:
-        rep = journal.portfolio_report(compact=True)
+        floors = floor_provider() if floor_provider is not None else _default_collection_floors()
+        rep = journal.portfolio_report(compact=True, floor_by_collection=floors)
         return _summary_report(rep), rep
 
     def h_list(args: dict) -> tuple[str, dict]:

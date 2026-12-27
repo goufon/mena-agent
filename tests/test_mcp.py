@@ -108,8 +108,49 @@ def test_mcp_calls_ton_tool_renders_fact_card_and_validates_args(tmp_path):
 
 def test_mcp_paper_journal_full_shadow_mode_flow(tmp_path):
     friendly_nft = to_friendly(NFT1)
-    with McpServer(include_journal=True, journal_path=tmp_path / "shadow.sqlite") as srv:
+    sale_addr = "0:" + "b" * 64
+    friendly_sale = to_friendly(sale_addr)
+
+    def fake_check_offer(args: dict) -> dict:
+        return {
+            "as_of": "2026-12-14T00:00:00Z",
+            "complete": True,
+            "errors": [],
+            "offer": {
+                "kind": "sale",
+                "platform": "getgems",
+                "contract": {"address": sale_addr},
+                "side1": {"wallet": WALLET, "gram": "0", "nfts": [NFT1], "jettons": []},
+                "side2": {"wallet": None, "gram": "80", "nfts": [], "jettons": []},
+            },
+            "sides": {
+                "side1": {"wallet": WALLET, "gram": "0", "nfts_count": 1, "jettons_count": 0},
+                "side2": {"wallet": None, "gram": "80", "nfts_count": 0, "jettons_count": 0},
+            },
+            "valuation": None,
+            "contract": {"address": sale_addr, "deployed": True, "status": "active", "kind": "fixprice_sale"},
+            "wallets": [],
+            "nfts": [{"address": NFT1, "side": "side1", "found": True, "burned": False, "is_sbt": False}],
+            "jettons": [],
+            "signals": [],
+            "signals_summary": {"critical": 0, "warning": 0, "total": 0},
+            "notes": [],
+            "checks_run": ["проверка контракта сделки"],
+            "omitted": {},
+            "untrusted": {},
+            "roles": {"контракт сделки": [sale_addr], "NFT": [NFT1]},
+        }
+
+    with McpServer(
+        include_journal=True,
+        journal_path=tmp_path / "shadow.sqlite",
+        ton_calls={"ton_check_offer": fake_check_offer},
+    ) as srv:
         resps = _run_stdio(srv, [
+            {"jsonrpc": "2.0", "id": 0, "method": "tools/call", "params": {
+                "name": "ton_check_offer",
+                "arguments": {"address": friendly_sale},
+            }},
             {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
                 "name": "paper_record_decision",
                 "arguments": {
@@ -118,6 +159,7 @@ def test_mcp_paper_journal_full_shadow_mode_flow(tmp_path):
                     "est_fee_gram": 4,
                     "target_exit_gram": 110,
                     "asset_address": friendly_nft,
+                    "contract_address": friendly_sale,
                     "collection": "Plush Pepes",
                     "marketplace": "Getgems",
                     "offer_checked": True,
@@ -143,13 +185,13 @@ def test_mcp_paper_journal_full_shadow_mode_flow(tmp_path):
         ])
 
     assert all(r["result"]["isError"] is False for r in resps)
-    assert resps[0]["result"]["structuredContent"]["id"] == 1
-    assert resps[1]["result"]["structuredContent"]["pnl_gram"] == "20"
-    assert resps[2]["result"]["structuredContent"]["id"] == 1
-    assert resps[3]["result"]["structuredContent"]["count"] == 1
-    rep = resps[4]["result"]["structuredContent"]
+    assert resps[1]["result"]["structuredContent"]["id"] == 1
+    assert resps[2]["result"]["structuredContent"]["pnl_gram"] == "20"
+    assert resps[3]["result"]["structuredContent"]["id"] == 1
+    assert resps[4]["result"]["structuredContent"]["count"] == 1
+    rep = resps[5]["result"]["structuredContent"]
     assert rep["realized_pnl_gram"] == "20" and rep["available_cash_gram"] == "520"
-    rep_text = resps[4]["result"]["content"][0]["text"]
+    rep_text = resps[5]["result"]["content"][0]["text"]
     assert "Shadow Mode" in rep_text
     assert "\n\nJSON:\n" not in rep_text  # avoids 60KB Hermes spillover duplication
 

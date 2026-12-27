@@ -14,9 +14,11 @@ import time
 import unicodedata
 from datetime import datetime
 from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
 
 from mena_agent.chain.units import GRAM_DECIMALS, fmt, iso_time
+from mena_agent.registry import load as load_registry
 from mena_agent.sqlite_util import get_user_version, open_sqlite, read_tx, set_user_version, write_tx
 from mena_agent.ton.address import AddressError, normalize
 from mena_agent.untrusted import clean as clean_untrusted, looks_like_instruction
@@ -68,6 +70,11 @@ _RARE_THESIS_HINTS = (
 OUTCOMES = ("sold", "bid_won", "filled", "outbid", "offer_accepted", "offer_rejected", "expired", "cancelled", "mark_to_market")
 LESSON_CATEGORIES = ("pricing", "liquidity", "pattern", "risk", "execution", "marketplace")
 CONFIDENCES = ("hypothesis", "validated", "retired")
+MIN_STAT_SAMPLE = 15
+DEFAULT_MAX_POSITION_PCT = 30
+DEFAULT_MAX_COLLECTION_PCT = 40
+DEFAULT_MAX_COLLECTION_OPEN = 2
+DEFAULT_MIN_FREE_CASH_PCT = 25
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -220,6 +227,38 @@ def _opt_address(addr: str | None, label: str) -> str | None:
         return normalize(str(addr).strip())
     except AddressError as exc:
         raise ValueError(f"неверный адрес TON ({label}): {addr}") from exc
+
+
+@lru_cache(maxsize=1)
+def _cached_registry():
+    try:
+        return load_registry()
+    except Exception:
+        return None
+
+
+def _canonical_collection(collection: str | None) -> str | None:
+    """Normalize collection name/alias/address to canonical registry name (prevents cap & MTM bypass)."""
+    if collection is None:
+        return None
+    clean = " ".join(str(collection).strip().split())
+    if not clean:
+        return None
+    reg = _cached_registry()
+    if reg is None:
+        return clean
+    try:
+        norm_addr = normalize(clean)
+    except AddressError:
+        norm_addr = None
+    if norm_addr:
+        ce = reg.collection(norm_addr)
+        if ce and ce.name:
+            return ce.name
+    ce_by_name = reg.collection_by_name(clean)
+    if ce_by_name and ce_by_name.name:
+        return ce_by_name.name
+    return clean
 
 
 def infer_strategy(
@@ -384,6 +423,40 @@ class PaperJournal:
         starting, reserved, realized = self._cash_state()
         return starting + realized - reserved
 
+    # --- Exact SQL snapshot / delta helpers (M3: no 500-row truncation) ---
+
+    def max_decision_id(self) -> int:
+        row = self._db.execute("SELECT COALESCE(MAX(id), 0) AS m FROM decisions").fetchone()
+        return int(row["m"]) if row else 0
+
+    def closed_decision_ids(self) -> set[int]:
+        rows = self._db.execute("SELECT id FROM decisions WHERE status = 'closed'").fetchall()
+        return {int(r["id"]) for r in rows}
+
+    def open_actions_map(self) -> dict[int, str]:
+        rows = self._db.execute("SELECT id, action FROM decisions WHERE status = 'open'").fetchall()
+        return {int(r["id"]): str(r["action"]) for r in rows}
+
+    def decisions_since(self, min_id: int) -> list[dict]:
+        rows = self._db.execute(
+            "SELECT * FROM decisions WHERE id > ? ORDER BY id ASC",
+            (int(min_id),),
+        ).fetchall()
+        return [_row_to_decision(r) for r in rows]
+
+    def decisions_by_ids(self, ids: list[int] | set[int]) -> list[dict]:
+        uniq = sorted({int(i) for i in ids})
+        if not uniq:
+            return []
+        rows: list[sqlite3.Row] = []
+        for start in range(0, len(uniq), 400):
+            chunk = uniq[start : start + 400]
+            ph = ", ".join("?" for _ in chunk)
+            rows.extend(
+                self._db.execute(f"SELECT * FROM decisions WHERE id IN ({ph}) ORDER BY id ASC", chunk).fetchall()
+            )
+        return [_row_to_decision(r) for r in rows]
+
     # --- L1: raw trade / offer / skip decisions ---
 
     def record_decision(
@@ -402,6 +475,11 @@ class PaperJournal:
         signals: list[str] | None = None,
         strategy: str | None = None,
         now_ts: int | None = None,
+        enforce_risk_caps: bool = False,
+        max_position_pct: int = DEFAULT_MAX_POSITION_PCT,
+        max_collection_pct: int = DEFAULT_MAX_COLLECTION_PCT,
+        max_collection_open: int = DEFAULT_MAX_COLLECTION_OPEN,
+        min_free_cash_pct: int = DEFAULT_MIN_FREE_CASH_PCT,
     ) -> dict:
         if action not in ACTIONS:
             raise ValueError(f"action должен быть одним из {ACTIONS}")
@@ -418,6 +496,7 @@ class PaperJournal:
         fee_nano = _to_nano(est_fee_gram)
         asset_norm = _opt_address(asset_address, "asset_address")
         contract_norm = _opt_address(contract_address, "contract_address")
+        coll_canon = _canonical_collection(collection)
         strat_clean = strategy or infer_strategy(
             action, thesis=thesis_clean, entry_nano=entry_nano, target_exit_nano=target_nano,
         )
@@ -462,13 +541,64 @@ class PaperJournal:
                         raise ValueError(
                             f"по этому NFT уже открыта позиция #{dup['id']} ({dup['action']}) — сначала закрой её или не дублируй вход"
                         )
-            if action in CAPITAL_RESERVE_ACTIONS:
-                need = entry_nano + fee_nano
-                avail = self.available_cash_nano()
-                if need > avail:
+            starting_cur, reserved_cur, realized_cur = self._cash_state()
+            equity_cur = starting_cur + realized_cur
+            avail_cur = equity_cur - reserved_cur
+            pos_cost = entry_nano + fee_nano
+
+            if action in CAPITAL_RESERVE_ACTIONS and pos_cost > avail_cur:
+                raise ValueError(
+                    f"недостаточно виртуального баланса: нужно {_gram(pos_cost)} GRAM, доступно {_gram(avail_cur)} GRAM"
+                )
+
+            # Deterministic Policy Engine caps (§1.2): enforced atomically inside write_tx
+            if enforce_risk_caps and action in (CAPITAL_RESERVE_ACTIONS | {"watch_auction", "swap"}):
+                if equity_cur <= 0 or pos_cost * 100 > equity_cur * max_position_pct:
                     raise ValueError(
-                        f"недостаточно виртуального баланса: нужно {_gram(need)} GRAM, доступно {_gram(avail)} GRAM"
+                        f"Policy Engine: размер позиции {_gram(pos_cost)} GRAM превышает лимит "
+                        f"{max_position_pct}% капитала ({_gram(equity_cur)} GRAM)"
                     )
+                if action in CAPITAL_RESERVE_ACTIONS:
+                    avail_next = avail_cur - pos_cost
+                    if equity_cur <= 0 or avail_next * 100 < equity_cur * min_free_cash_pct:
+                        raise ValueError(
+                            f"Policy Engine: свободный кэш упадёт до {_gram(avail_next)} GRAM "
+                            f"(< {min_free_cash_pct}% от капитала {_gram(equity_cur)} GRAM)"
+                        )
+                if action in (CAPITAL_RESERVE_ACTIONS | {"swap"}):
+                    eff_coll = coll_canon or (
+                        _canonical_collection(promoted_row["collection"])
+                        if (promoted_row is not None and promoted_row["collection"])
+                        else None
+                    )
+                    if eff_coll:
+                        eff_key = eff_coll.lower()
+                        cap_acts = tuple(sorted(CAPITAL_RESERVE_ACTIONS | {"swap"}))
+                        ph = ", ".join("?" for _ in cap_acts)
+                        open_cap_rows = self._db.execute(
+                            f"SELECT id, collection, entry_nano, est_fee_nano FROM decisions "
+                            f"WHERE status = 'open' AND action IN ({ph})",
+                            cap_acts,
+                        ).fetchall()
+                        coll_cnt = 0
+                        coll_exp = 0
+                        for r_open in open_cap_rows:
+                            if promoted_row is not None and int(r_open["id"]) == int(promoted_row["id"]):
+                                continue
+                            rc = _canonical_collection(r_open["collection"])
+                            if rc and rc.lower() == eff_key:
+                                coll_cnt += 1
+                                coll_exp += int(r_open["entry_nano"] or 0) + int(r_open["est_fee_nano"] or 0)
+                        if coll_cnt + 1 > max_collection_open:
+                            raise ValueError(
+                                f"Policy Engine: уже открыто {coll_cnt} позиций в коллекции {eff_coll} "
+                                f"(лимит {max_collection_open})"
+                            )
+                        if (coll_exp + pos_cost) * 100 > equity_cur * max_collection_pct:
+                            raise ValueError(
+                                f"Policy Engine: экспозиция в коллекции {eff_coll} ({_gram(coll_exp + pos_cost)} GRAM) "
+                                f"превысит лимит {max_collection_pct}% капитала ({_gram(equity_cur)} GRAM)"
+                            )
             if promoted_row is not None:
                 prev_thesis = promoted_row["thesis"]
                 merged_thesis = (
@@ -494,7 +624,7 @@ class PaperJournal:
                            strategy = ?
                        WHERE id = ?""",
                     (
-                        (collection or "").strip() or None,
+                        coll_canon,
                         (marketplace or "").strip() or None,
                         contract_norm,
                         entry_nano,
@@ -517,7 +647,7 @@ class PaperJournal:
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         ts, action, status, asset_norm,
-                        (collection or "").strip() or None,
+                        coll_canon,
                         (marketplace or "").strip() or None,
                         contract_norm, entry_nano, target_nano, fee_nano,
                         1 if offer_checked else 0, thesis_clean, json.dumps(sigs, ensure_ascii=False), strat_clean,
@@ -581,6 +711,13 @@ class PaperJournal:
                         "в таком случае используй outcome='outbid'"
                     )
                 new_fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
+                old_total = int(row["entry_nano"]) + int(row["est_fee_nano"])
+                new_total = actual_entry_nano + new_fee_nano
+                extra_needed = new_total - old_total
+                if extra_needed > 0 and extra_needed > self.available_cash_nano():
+                    raise ValueError(
+                        f"недостаточно виртуального баланса для увеличения комиссии (+{_gram(extra_needed)} GRAM)"
+                    )
                 note_clean = (notes or "").strip()
                 updated_thesis = row["thesis"]
                 if note_clean:
@@ -597,7 +734,7 @@ class PaperJournal:
                 avail_after = self.available_cash_nano()
                 out = _row_to_decision(updated)
                 out["settled_auction"] = True
-                out["released_gram"] = _gram(max(0, int(row["entry_nano"]) - actual_entry_nano))
+                out["released_gram"] = _gram(max(0, old_total - new_total))
                 out["available_cash_gram"] = _gram(avail_after)
                 return out
 
@@ -612,6 +749,13 @@ class PaperJournal:
                         f"actual_entry_gram ({_gram(fill_nano)}) выше цены collection_bid ({_gram(row['entry_nano'])})"
                     )
                 new_fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
+                old_total = int(row["entry_nano"]) + int(row["est_fee_nano"])
+                new_total = fill_nano + new_fee_nano
+                extra_needed = new_total - old_total
+                if extra_needed > 0 and extra_needed > self.available_cash_nano():
+                    raise ValueError(
+                        f"недостаточно виртуального баланса для увеличения комиссии (+{_gram(extra_needed)} GRAM)"
+                    )
                 filled_asset = asset_norm_opt or row["asset_address"]
                 if filled_asset and filled_asset != row["asset_address"]:
                     dup = self._db.execute(
@@ -639,7 +783,7 @@ class PaperJournal:
                 avail_after = self.available_cash_nano()
                 out = _row_to_decision(updated)
                 out["settled_collection_bid"] = True
-                out["released_gram"] = _gram(max(0, int(row["entry_nano"]) - fill_nano))
+                out["released_gram"] = _gram(max(0, old_total - new_total))
                 out["available_cash_gram"] = _gram(avail_after)
                 return out
 
@@ -687,7 +831,7 @@ class PaperJournal:
         strategy: str | None = None,
         collection: str | None = None,
         decision_id: int | None = None,
-        limit: int = 20,
+        limit: int | None = 20,
     ) -> list[dict]:
         clauses, params = [], []
         if decision_id is not None:
@@ -704,10 +848,16 @@ class PaperJournal:
         if strategy and strategy not in STRATEGIES:
             raise ValueError(f"strategy должен быть одним из {STRATEGIES}")
         if collection:
-            clauses.append("LOWER(collection) = LOWER(?)")
-            params.append(collection.strip())
+            raw_c = collection.strip()
+            canon_c = _canonical_collection(raw_c) or raw_c
+            if canon_c.lower() != raw_c.lower():
+                clauses.append("(LOWER(collection) = LOWER(?) OR LOWER(collection) = LOWER(?))")
+                params.extend([canon_c, raw_c])
+            else:
+                clauses.append("LOWER(collection) = LOWER(?)")
+                params.append(canon_c)
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
-        cap = max(1, min(limit, 500))
+        cap = None if limit is None else max(1, min(int(limit), 500))
         if strategy:
             rows = self._db.execute(f"SELECT * FROM decisions {where} ORDER BY id DESC", params).fetchall()
             out = []
@@ -715,13 +865,16 @@ class PaperJournal:
                 d = _row_to_decision(r)
                 if d["strategy"] == strategy:
                     out.append(d)
-                    if len(out) >= cap:
+                    if cap is not None and len(out) >= cap:
                         break
             return out
-        rows = self._db.execute(
-            f"SELECT * FROM decisions {where} ORDER BY id DESC LIMIT ?",
-            (*params, cap),
-        ).fetchall()
+        if cap is None:
+            rows = self._db.execute(f"SELECT * FROM decisions {where} ORDER BY id DESC", params).fetchall()
+        else:
+            rows = self._db.execute(
+                f"SELECT * FROM decisions {where} ORDER BY id DESC LIMIT ?",
+                (*params, cap),
+            ).fetchall()
         return [_row_to_decision(r) for r in rows]
 
     def strategy_analytics(self, *, now_ts: int | None = None) -> tuple[list[dict], list[dict]]:
@@ -812,6 +965,8 @@ class PaperJournal:
             if b["open_count"] == 0 and b["watch_count"] == 0 and b["closed_count"] == 0:
                 continue
             settled = b["wins"] + b["losses"]
+            sample_ok = settled >= MIN_STAT_SAMPLE
+            stat_note = None if sample_ok else f"мало данных (N={settled}<{MIN_STAT_SAMPLE})"
             wr = fmt(Fraction(round((b["wins"] / settled) * 1000), 10)) + "%" if settled else None
             avg_roi = round(b["roi_sum_pct"] / b["roi_n"], 1) if b["roi_n"] else None
             avg_hold = round(b["hold_days_sum"] / b["hold_n"], 2) if b["hold_n"] else None
@@ -821,6 +976,9 @@ class PaperJournal:
                 "open_count": b["open_count"],
                 "watch_count": b["watch_count"],
                 "closed_count": b["closed_count"],
+                "settled_count": settled,
+                "sample_sufficient": sample_ok,
+                "stat_note": stat_note,
                 "wins": b["wins"],
                 "losses": b["losses"],
                 "breakeven": b["breakeven"],
@@ -833,11 +991,24 @@ class PaperJournal:
                 "stale_open": b["stale_open"],
                 "timestop_open": b["timestop_open"],
             })
-        by_strategy.sort(key=lambda x: (-(x["roi_per_day_pct"] if x["roi_per_day_pct"] is not None else -9999.0), -x["open_count"], x["strategy"]))
+        by_strategy.sort(
+            key=lambda x: (
+                not x["sample_sufficient"],
+                -(x["roi_per_day_pct"] if x["roi_per_day_pct"] is not None else -9999.0),
+                -x["open_count"],
+                x["strategy"],
+            )
+        )
         stale_positions.sort(key=lambda x: (x["stage"] != "time_stop", -x["age_days"]))
         return by_strategy, stale_positions
 
-    def portfolio_report(self, *, now_ts: int | None = None, compact: bool = False) -> dict:
+    def portfolio_report(
+        self,
+        *,
+        now_ts: int | None = None,
+        compact: bool = False,
+        floor_by_collection: dict[str, int] | None = None,
+    ) -> dict:
         with read_tx(self._db):
             starting, reserved, realized = self._cash_state()
             available = starting + realized - reserved
@@ -898,6 +1069,40 @@ class PaperJournal:
         win_rate = fmt(Fraction(round((wins / settled) * 1000), 10)) + "%" if settled else None
         roi_pct = fmt(Fraction(round((realized / starting) * 1000), 10)) + "%" if starting > 0 else None
 
+        mtm_fields: dict = {}
+        if floor_by_collection is not None:
+            fl_norm: dict[str, int] = {}
+            for k, v in floor_by_collection.items():
+                if not k or v is None or int(v) <= 0:
+                    continue
+                iv = int(v)
+                fl_norm[str(k).strip().lower()] = iv
+                ck = _canonical_collection(str(k))
+                if ck:
+                    fl_norm[ck.lower()] = iv
+            mtm_priced = 0
+            mtm_unpriced = 0
+            unrealized_mtm_nano = 0
+            for r in open_rows:
+                if r["action"] != "buy":
+                    continue
+                raw_coll = (r["collection"] or "").strip()
+                canon_coll = _canonical_collection(raw_coll) or raw_coll
+                fl_nano = fl_norm.get(canon_coll.lower()) or fl_norm.get(raw_coll.lower())
+                if fl_nano is not None:
+                    # Conservative net liquidation at live fixed floor (5% marketplace fee + 0.25 GRAM gas)
+                    net_liq_nano = max(0, fl_nano - (fl_nano * 5) // 100 - 250_000_000)
+                    unrealized_mtm_nano += net_liq_nano - int(r["entry_nano"])
+                    mtm_priced += 1
+                else:
+                    mtm_unpriced += 1
+            mtm_fields = {
+                "unrealized_mtm_gram": _gram(unrealized_mtm_nano) if mtm_priced else None,
+                "mtm_equity_gram": _gram(equity + unrealized_mtm_nano) if mtm_priced else None,
+                "mtm_priced_count": mtm_priced,
+                "mtm_unpriced_count": mtm_unpriced,
+            }
+
         return {
             "mode": "shadow_paper_trading",
             "real_funds_at_risk": False,
@@ -907,6 +1112,7 @@ class PaperJournal:
             "realized_pnl_gram": _gram(realized),
             "realized_roi_pct": roi_pct,
             "virtual_equity_gram": _gram(equity),
+            **mtm_fields,
             "counts": {
                 "open": len(open_rows),
                 "closed": len(closed_rows),
@@ -919,7 +1125,7 @@ class PaperJournal:
             "win_rate_pct": win_rate,
             "open_positions": [
                 _compact_decision(_row_to_decision(r), thesis_max=80) if compact else _row_to_decision(r)
-                for r in open_rows[:200]
+                for r in open_rows
             ],
             "recent_closed": [
                 _compact_decision(_row_to_decision(r), thesis_max=60) if compact else _row_to_decision(r)

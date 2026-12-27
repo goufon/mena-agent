@@ -19,6 +19,7 @@ from mena_agent.chain.bundle_fetch import batched, raw_upper
 from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time
 from mena_agent.journal import PaperJournal
 from mena_agent.monitor.notify import fragment_slug
+from mena_agent.monitor.runtime import atomic_write_json
 from mena_agent.registry import Registry, load as load_registry
 from mena_agent.ton.address import AddressError, to_friendly
 from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
@@ -29,6 +30,7 @@ _CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache"
 DEFAULT_STATE_PATH = _CACHE_DIR / "monitor_state.json"
 DEFAULT_EVENTS_PATH = _CACHE_DIR / "monitor_events.jsonl"
 _UNIT = 10**GRAM_DECIMALS
+_AUCTION_END_GRACE_S = 90  # clock-skew / anti-snipe landing grace before declaring auction ended by wall-clock
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,9 @@ class MonitorConfig:
     max_listing_age_days: int = 14
     require_realistic_sales: bool = True
     verify_live_snipes: bool = True
+    verify_live_auctions: bool = True
+    conservative_auction_fill: bool = True
+    check_synthetic_exits: bool = True
     stale_snipe_cooldown_s: float = 7 * 86400.0
     portfolio_floor_drop_pct: float = 10.0
     market_floor_drop_pct: float = 18.0
@@ -107,7 +112,9 @@ def _load_state(path: Path | None) -> dict:
         "floor_baseline": {},
         "floor_alerted": {},
         "watch_alerted": {},
+        "ending_soon_alerted": {},
         "timestop_alerted": {},
+        "synthetic_exit_alerted": {},
     }
     if path is None or not path.exists():
         return empty
@@ -125,8 +132,7 @@ def _load_state(path: Path | None) -> dict:
 def _save_state(path: Path | None, state: dict) -> None:
     if path is None:
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_write_json(path, state)
 
 
 def append_events(events: list[MonitorEvent], *, ts_iso: str, path: Path = DEFAULT_EVENTS_PATH) -> None:
@@ -167,6 +173,65 @@ def _extract_last_gram_sale(history: dict | None) -> tuple[int | None, str | Non
     return None, None, None
 
 
+def _compute_min_next_bid_nano(
+    *,
+    last_bid_nano: int,
+    min_bid_nano: int,
+    max_bid_nano: int,
+    min_step: int,
+    min_step_is_percent: bool,
+    is_fragment: bool,
+) -> int:
+    """Compute the true live minimum next bid in nanoGRAM for Fragment and Getgems auctions (C4)."""
+    if is_fragment:
+        if min_bid_nano > 0 and (last_bid_nano <= 0 or min_bid_nano > last_bid_nano):
+            return min_bid_nano
+        if last_bid_nano > 0:
+            pct = max(1, int(min_step or 5))
+            nxt = last_bid_nano + max(1, (last_bid_nano * pct + 99) // 100)
+            if max_bid_nano > 0 and nxt > max_bid_nano:
+                return max_bid_nano
+            return max(min_bid_nano, nxt)
+        return max(0, min_bid_nano)
+
+    # Getgems NftAuction: `min_bid_nano` in constant_cell is static and never updates after bids!
+    if last_bid_nano <= 0:
+        return max(0, min_bid_nano)
+    if min_step_is_percent:
+        pct = max(1, int(min_step or 5))
+        step = max(1, (last_bid_nano * pct + 99) // 100)
+    else:
+        step = max(1, int(min_step or 0))
+    nxt = last_bid_nano + step
+    if max_bid_nano > 0 and nxt > max_bid_nano:
+        nxt = max_bid_nano
+    return max(min_bid_nano, nxt)
+
+
+def _conservative_win_nano(market_close_nano: int, auc: dict, *, conservative: bool) -> int:
+    """Simulate realistic clearing price in Shadow Mode by adding one auction bid step (§3.2).
+
+    Our paper bid was not on-chain, so winning against the historical top bidder would have
+    required outbidding them by at least one step (capped by auction `max_bid` if set).
+    """
+    if not conservative or market_close_nano <= 0:
+        return market_close_nano
+    if auc.get("min_step_is_percent", True):
+        pct = int(auc.get("min_step") or 5)
+        if pct <= 0:
+            pct = 5
+        step = max(1, (market_close_nano * pct + 99) // 100)
+    else:
+        step = int(auc.get("min_step") or 0)
+        if step <= 0:
+            step = max(1, (market_close_nano * 5 + 99) // 100)
+    fill = market_close_nano + step
+    max_b = int(auc.get("max_bid_nano") or 0)
+    if max_b > 0 and fill > max_b:
+        fill = max_b
+    return fill
+
+
 def _decode_auction_state(
     state: dict | None,
     registry: Registry,
@@ -181,33 +246,91 @@ def _decode_auction_state(
         td = fragment_data.details(state["data_boc"])
         if td is None:
             return None
+        end_t = int(td.end_time or 0)
+        step_pct = int(td.min_bid_step_percent or 5)
+        min_next = _compute_min_next_bid_nano(
+            last_bid_nano=int(td.last_bid_nano or 0),
+            min_bid_nano=int(td.min_bid_nano or td.initial_min_bid_nano or 0),
+            max_bid_nano=int(td.max_bid_nano or 0),
+            min_step=step_pct,
+            min_step_is_percent=True,
+            is_fragment=True,
+        )
+        confirmed_frag = fragment_data.is_confirmed_fragment(td, registry)
+        extreme_fees = bool(td.royalty_percent is not None and td.royalty_percent >= 50)
         return {
             "kind": "fragment",
             "active": bool(td.has_auction),
             "ended": not td.has_auction,
             "canceled": False,
+            "is_buy_now": bool(td.is_buy_now),
             "last_bid_nano": int(td.last_bid_nano or 0),
             "min_bid_nano": int(td.min_bid_nano or 0),
+            "min_next_nano": min_next,
             "max_bid_nano": int(td.max_bid_nano or 0),
-            "end_time": int(td.end_time or 0),
+            "min_step": step_pct,
+            "min_step_is_percent": True,
+            "end_time": end_t,
+            "has_valid_end_time": end_t > 1_000_000_000,
             "anti_snipe_sec": int(td.min_extend_time or 0),
             "last_bidder": td.last_bidder,
+            "marketplace": "Fragment" if confirmed_frag else None,
+            "trusted_marketplace": confirmed_frag,
+            "extreme_fees": extreme_fees,
+            "invalid_wc": any(
+                sale_data.invalid_workchain(a) is not None
+                for a in (td.beneficiary, td.royalty_address, td.owner)
+            ),
         }
     if cc.type == "auction" and cc.version in auction_data.VERSIONS:
         ad = auction_data.details(state["data_boc"], cc.version)
-        if ad is None or ad.is_jetton_mode:
+        if ad is None or ad.is_jetton_mode or ad.is_broken_state:
             return None
+        end_t = int(ad.end_time or 0)
+        min_next = _compute_min_next_bid_nano(
+            last_bid_nano=int(ad.last_bid_nano or 0),
+            min_bid_nano=int(ad.min_bid_nano or 0),
+            max_bid_nano=int(ad.max_bid_nano or 0),
+            min_step=int(ad.min_step or 0),
+            min_step_is_percent=bool(ad.min_step_is_percent),
+            is_fragment=False,
+        )
+        # Never infer marketplace from open-source code hash alone (ADR-0009);
+        # also require `ad.marketplace` (the contract admin) itself to be a confirmed factory/fee wallet!
+        mp = _detect_sale_marketplace(registry, ad.fee_wallet, ad.marketplace)
+        self_deployed = bool(ad.marketplace and ad.owner and ad.marketplace == ad.owner)
+        fac = registry.factories.get(ad.marketplace) if ad.marketplace else None
+        mp_fw = registry.fee_wallets.get(ad.marketplace) if ad.marketplace else None
+        admin_trusted = bool((fac and fac.confirmed) or (mp_fw and mp_fw.confirmed))
+        trusted_mp = bool(mp and admin_trusted and not self_deployed)
+        extreme_fees = bool(
+            (ad.fee_percent is not None and ad.fee_percent >= 50)
+            or (ad.royalty_percent is not None and ad.royalty_percent >= 50)
+        )
         return {
             "kind": "auction",
             "active": bool(ad.activated and not ad.ended and not ad.canceled),
             "ended": bool(ad.ended),
             "canceled": bool(ad.canceled),
+            "is_buy_now": False,
             "last_bid_nano": int(ad.last_bid_nano or 0),
             "min_bid_nano": int(ad.min_bid_nano or 0),
+            "min_next_nano": min_next,
             "max_bid_nano": int(ad.max_bid_nano or 0),
-            "end_time": int(ad.end_time or 0),
+            "min_step": int(ad.min_step or 0),
+            "min_step_is_percent": bool(ad.min_step_is_percent),
+            "end_time": end_t,
+            "has_valid_end_time": end_t > 1_000_000_000,
             "anti_snipe_sec": int(ad.step_time or 0),
             "last_bidder": ad.last_bidder,
+            "marketplace": mp,
+            "trusted_marketplace": trusted_mp,
+            "extreme_fees": extreme_fees,
+            "nft": ad.nft,
+            "invalid_wc": any(
+                sale_data.invalid_workchain(a) is not None
+                for a in (ad.owner, ad.nft, ad.fee_wallet, ad.royalty_address, ad.marketplace)
+            ),
         }
     return None
 
@@ -344,6 +467,8 @@ def _verify_live_sale_candidates(
             td_bn = fragment_data.details(nft_st["data_boc"])
             if td_bn is None or not td_bn.has_auction or not td_bn.is_buy_now:
                 continue
+            if not fragment_data.is_confirmed_fragment(td_bn, registry):
+                continue
             if any(sale_data.invalid_workchain(a) is not None for a in (td_bn.beneficiary, td_bn.royalty_address, td_bn.owner)):
                 continue
             if td_bn.end_time and td_bn.end_time > 1_000_000_000 and ts > td_bn.end_time:
@@ -353,18 +478,39 @@ def _verify_live_sale_candidates(
             verified.append((cand, None, "Fragment"))
             continue
         st = states.get(caddr)
+        # Fail closed (H7): never emit an alert if live contract state is missing or unparseable!
         if not st or not st.get("data_boc"):
-            verified.append((cand, None, None))
             continue
         cc = registry.contract_codes.get(st.get("code_hash"))
-        if not cc or cc.type != "fixprice_sale" or cc.version not in sale_data.VERSIONS:
-            verified.append((cand, None, "Fragment" if (cc and cc.type == "telemint") else None))
+        if not cc:
+            continue
+        if cc.type == "telemint" and cc.version in fragment_data.VERSIONS:
+            td_bn = fragment_data.details(st["data_boc"])
+            if td_bn is None or not td_bn.has_auction or not td_bn.is_buy_now:
+                continue
+            if not fragment_data.is_confirmed_fragment(td_bn, registry):
+                continue
+            if any(sale_data.invalid_workchain(a) is not None for a in (td_bn.beneficiary, td_bn.royalty_address, td_bn.owner)):
+                continue
+            if td_bn.end_time and td_bn.end_time > 1_000_000_000 and ts > td_bn.end_time:
+                continue
+            if td_bn.max_bid_nano <= 0 or td_bn.max_bid_nano > int(cand["price_nano"]) * 105 // 100:
+                continue
+            verified.append((cand, None, "Fragment"))
+            continue
+        if cc.type != "fixprice_sale" or cc.version not in sale_data.VERSIONS:
             continue
         sd = sale_data.details(st["data_boc"], cc.version)
         if sd is None:
-            verified.append((cand, None, None))
             continue
         if sd.complete:
+            continue
+        if cand.get("nft") and sd.nft and sd.nft != cand["nft"]:
+            continue
+        if any(
+            sale_data.invalid_workchain(a) is not None
+            for a in (sd.owner, sd.nft, sd.fee_wallet, sd.royalty_address, sd.marketplace)
+        ):
             continue
         # Drop Teleitem auction-lock & self-deployed marketplace honeypots before alerting!
         if sale_data.is_untrusted_marketplace(sd, cc.version, registry) is not None:
@@ -375,7 +521,7 @@ def _verify_live_sale_candidates(
             td_nft = fragment_data.details(nft_st["data_boc"])
             if td_nft is not None and td_nft.has_auction:
                 continue
-        if sd.nano > 0 and sd.nano > int(cand["price_nano"]) * 105 // 100:
+        if sd.nano <= 0 or sd.nano > int(cand["price_nano"]) * 105 // 100:
             continue
         mp = _detect_sale_marketplace(registry, sd.fee_wallet, sd.marketplace)
         created_ts = sd.created_at
@@ -390,6 +536,179 @@ def _verify_live_sale_candidates(
                 continue
         verified.append((cand, age_days, mp))
     return verified
+
+
+def _verify_live_auction_candidates(
+    client: ToncenterClient,
+    candidates: list[dict],
+    registry: Registry,
+    *,
+    ts: int,
+    errors: list[str],
+    max_price_nano: int | None = None,
+) -> list[tuple[dict, int | None, str | None]]:
+    """Fail-closed live on-chain verification for auction snipe candidates (H7 / C4 / ADR-0009).
+
+    Drops ended, canceled, buy-now, untrusted-marketplace, extreme-fee, Teleitem-locked,
+    broken, invalid-workchain, mismatched-NFT, or >5% bid-up auctions, and propagates the
+    true live minimum next bid (`min_next_nano`) into verified candidates.
+    """
+    if not candidates:
+        return []
+    addrs: list[str] = []
+    for c in candidates:
+        if c.get("contract"):
+            addrs.append(c["contract"])
+        if c.get("nft") and c.get("nft") != c.get("contract"):
+            addrs.append(c["nft"])
+    states = _fetch_account_states(client, list(dict.fromkeys(addrs)), errors) if addrs else {}
+    verified: list[tuple[dict, int | None, str | None]] = []
+    for cand in candidates:
+        caddr = cand.get("contract") or cand.get("nft")
+        if not caddr:
+            continue
+        auc = _decode_auction_state(states.get(caddr), registry)
+        if auc is None or not auc["active"] or auc["ended"] or auc["canceled"] or auc["is_buy_now"]:
+            continue
+        if auc.get("invalid_wc") or auc.get("extreme_fees") or not auc.get("trusted_marketplace"):
+            continue
+        if auc.get("nft") and cand.get("nft") and auc["nft"] != cand["nft"]:
+            continue
+        # Reject external auctions wrapping a Teleitem that already has an internal Fragment auction lock
+        if auc["kind"] == "auction" and cand.get("nft") and cand["nft"] != caddr:
+            nft_st = states.get(cand["nft"]) or {}
+            nft_cc = registry.contract_codes.get(nft_st.get("code_hash")) if nft_st.get("code_hash") else None
+            if nft_cc is not None and nft_cc.type == "telemint" and nft_st.get("data_boc"):
+                td_nft = fragment_data.details(nft_st["data_boc"])
+                if td_nft is not None and td_nft.has_auction:
+                    continue
+        if auc["has_valid_end_time"] and ts > auc["end_time"]:
+            continue
+        live_min = int(auc["min_next_nano"] or 0)
+        if live_min <= 0:
+            continue
+        if max_price_nano is not None and live_min > max_price_nano:
+            continue
+        # GiftStore stores last_bid_nano for active Getgems bids; compare apples-to-apples against cached snapshot
+        cached_nano = int(cand["price_nano"])
+        compare_nano = int(auc["last_bid_nano"]) if (auc["kind"] == "auction" and auc["last_bid_nano"] > 0) else live_min
+        if compare_nano > cached_nano * 105 // 100:
+            continue
+        updated_cand = cand
+        if live_min != cached_nano:
+            updated_cand = {**cand, "price_nano": live_min}
+            drv = cand.get("driver")
+            if isinstance(drv, dict) and drv.get("next_lowest_nano"):
+                nxt_nano = int(drv["next_lowest_nano"])
+                if live_min >= nxt_nano:
+                    continue
+                new_disc = round(float(Fraction(nxt_nano - live_min, nxt_nano) * 100), 1)
+                updated_cand["driver"] = {**drv, "discount_vs_next_pct": new_disc}
+        verified.append((updated_cand, None, auc.get("marketplace")))
+    return verified
+
+
+def evaluate_synthetic_exits(
+    open_buys: list[dict],
+    store: GiftStore | None,
+    registry: Registry,
+    *,
+    state: dict,
+    ts: int,
+    cooldown_s: float = 6 * 3600.0,
+) -> list[MonitorEvent]:
+    """Emit honest synthetic exit signals when live liquid fixed floor reaches our target_exit (§3.1).
+
+    Conservative by design: requires a liquid collection (`liquidity_tier != 'low'`, `priced_count >= 5`)
+    and `fixed_floor >= target_exit` (meaning a real listing at target_exit would sit at the very front
+    of the order book). Pure local read from `GiftStore` — zero network calls.
+    """
+    if not open_buys or store is None:
+        return []
+    floors = store.fixed_collection_floors()
+    if not floors:
+        return []
+    liq_by_cid = store.collection_liquidity_map()
+    cid_to_addr = dict(store._db.execute("SELECT id, address FROM collection").fetchall())
+    liq_by_addr = {cid_to_addr[cid]: lq for cid, lq in liq_by_cid.items() if cid in cid_to_addr}
+
+    alerted = state.setdefault("synthetic_exit_alerted", {})
+    for k in list(alerted):
+        try:
+            if (ts - float(alerted[k])) >= cooldown_s:
+                del alerted[k]
+        except (TypeError, ValueError):
+            del alerted[k]
+
+    events: list[MonitorEvent] = []
+    for pos in open_buys:
+        did = pos["id"]
+        if str(did) in alerted:
+            continue
+        target_s = pos.get("target_exit_gram")
+        if not target_s:
+            continue
+        try:
+            target_nano = int(round(Fraction(str(target_s)) * _UNIT))
+            entry_nano = int(round(Fraction(str(pos["entry_gram"])) * _UNIT))
+        except (ValueError, ZeroDivisionError):
+            continue
+        if target_nano <= 0:
+            continue
+
+        nft_raw = pos.get("asset_address")
+        meta = store.get(nft_raw) if nft_raw else None
+        coll_addr = meta.get("collection") if meta else None
+        if not coll_addr and pos.get("collection"):
+            ce_by_name = registry.collection_by_name(pos["collection"])
+            if ce_by_name:
+                coll_addr = ce_by_name.address
+        if not coll_addr or coll_addr not in floors:
+            continue
+
+        fl_info = floors[coll_addr]
+        fl_nano = int(fl_info["floor_nano"])
+        priced_n = int(fl_info["priced_count"])
+        lq = liq_by_addr.get(coll_addr) or {}
+        tier = (lq.get("liquidity_tier") or "").lower()
+        if priced_n < 5 or tier in ("", "low"):
+            continue
+        if fl_nano < target_nano:
+            continue
+
+        # Conservative net exit proceeds at target_exit (5% marketplace fee + 0.25 GRAM gas)
+        est_fee_nano = (target_nano * 5) // 100 + 250_000_000
+        est_net_nano = max(0, target_nano - est_fee_nano)
+        est_pnl_nano = est_net_nano - entry_nano
+
+        ce = registry.collection(coll_addr)
+        cname = pos.get("collection") or (ce.name if ce else coll_addr)
+        slug = fragment_slug(ce.alias or ce.name) if (ce and ce.gift) else None
+        nft_eq = _friendly(nft_raw)
+        num = meta.get("number") if meta else None
+
+        events.append(MonitorEvent(
+            "SYNTHETIC_EXIT_REACHED", "action",
+            f"Синтетическая цель выхода #{did} ({cname}, {nft_eq}): фикс-флор {_gram(fl_nano)} GRAM "
+            f">= цель {_gram(target_nano)} GRAM (ликв. {tier.upper()}, оценка нетто PnL {_gram(est_pnl_nano)} GRAM)",
+            decision_id=did, nft=nft_eq, collection=cname,
+            data={
+                "entry_gram": _gram(entry_nano),
+                "target_exit_gram": _gram(target_nano),
+                "floor_gram": _gram(fl_nano),
+                "est_net_exit_gram": _gram(est_net_nano),
+                "est_pnl_gram": _gram(est_pnl_nano),
+                "priced_count": priced_n,
+                "liquidity_tier": tier,
+                "sales_per_day": lq.get("sales_per_day"),
+                "source": "collection_floor",
+                "marketplace": pos.get("marketplace"),
+                "fragment_slug": slug,
+                "number": num,
+            },
+        ))
+        alerted[str(did)] = ts
+    return events
 
 
 def _check_floor_drops(
@@ -693,16 +1012,19 @@ def run_watch_cycle(
     }
 
     try:
-        open_positions = j.list_decisions(status="open", limit=100)
+        open_positions = j.list_decisions(status="open", limit=None)
         bids = [p for p in open_positions if p["action"] == "bid" and (p.get("contract_address") or p.get("asset_address"))]
         watch_aucs = [p for p in open_positions if p["action"] == "watch_auction" and (p.get("contract_address") or p.get("asset_address"))]
         buys = [p for p in open_positions if p["action"] == "buy" and p.get("contract_address")]
+        all_open_buys = [p for p in open_positions if p["action"] == "buy"]
         p2ps = [p for p in open_positions if p["action"] in ("make_offer", "swap", "sell_offer") and p.get("asset_address")]
         col_bids = [p for p in open_positions if p["action"] == "collection_bid" and p.get("asset_address")]
-        if col_bids and s is None:
+        if (col_bids or (isinstance(c, ToncenterClient) and cfg.check_synthetic_exits and all_open_buys)) and s is None:
             try:
-                s = GiftStore()
-                own_store = True
+                from mena_agent.tools.gifts.store import DEFAULT_PATH as _DEFAULT_GIFTS_PATH
+                if _DEFAULT_GIFTS_PATH.exists():
+                    s = GiftStore()
+                    own_store = True
             except Exception:
                 s = None
 
@@ -715,6 +1037,13 @@ def run_watch_cycle(
         acc_states = _fetch_account_states(c, contracts_needed, errors)
 
         # --- Check 1: Open Auctions (bid) ---
+        ending_soon_alerted = state.setdefault("ending_soon_alerted", {})
+        for k in list(ending_soon_alerted):
+            try:
+                if (ts - float(ending_soon_alerted[k])) >= 3600.0:
+                    del ending_soon_alerted[k]
+            except (TypeError, ValueError):
+                del ending_soon_alerted[k]
         for pos in bids:
             summary["bids_checked"] += 1
             did = pos["id"]
@@ -729,6 +1058,7 @@ def run_watch_cycle(
                 continue
 
             end_ts = auc["end_time"]
+            has_end = bool(auc.get("has_valid_end_time"))
             if auc["canceled"]:
                 msg = f"Аукцион #{did} ({coll}, {nft_eq}) отменён продавцом"
                 if cfg.auto_settle:
@@ -738,33 +1068,55 @@ def run_watch_cycle(
                 events.append(MonitorEvent("AUCTION_CANCELED", "info", msg, decision_id=did, nft=nft_eq, collection=coll))
                 continue
 
-            if auc["ended"] or (end_ts > 0 and ts > end_ts):
+            if auc["ended"] or auc["is_buy_now"] or (has_end and ts > end_ts + _AUCTION_END_GRACE_S):
                 # Auction finished on-chain -> inspect real final sale price via ton_nft_history
                 hist = None
                 try:
                     hist = history_fn(nft_addr, response_format="concise", client=c)
                 except Exception as exc:
                     errors.append(f"nft_history(#{did}): {exc}")
-                win_nano, win_time, win_mp = _extract_last_gram_sale(hist)
-                if win_nano is None and auc["last_bid_nano"] > 0:
-                    win_nano = auc["last_bid_nano"]
-                if win_nano is None:
+                market_close_nano, win_time, win_mp = _extract_last_gram_sale(hist)
+                # Reject stale historical sales that occurred BEFORE this paper bid was opened (C4)
+                if market_close_nano is not None and win_time and pos.get("created_at"):
+                    st_ts = _parse_iso_ts(str(win_time))
+                    cr_ts = _parse_iso_ts(str(pos["created_at"]))
+                    if st_ts is not None and cr_ts is not None and st_ts < cr_ts - 600:
+                        market_close_nano, win_time, win_mp = None, None, None
+                if market_close_nano is None and auc["last_bid_nano"] > 0:
+                    market_close_nano = auc["last_bid_nano"]
+                if market_close_nano is None:
+                    msg = f"Аукцион #{did} ({coll}, {nft_eq}) завершился без видимой продажи в GRAM"
+                    if cfg.auto_settle:
+                        j.close_position(
+                            did, outcome="expired", actual_fee_gram=0,
+                            notes="Монитор: аукцион завершился без видимой продажи в GRAM (кэш освобождён)",
+                            now_ts=ts,
+                        )
+                        summary["settled_count"] += 1
+                        msg += " [закрыт: expired, кэш возвращён]"
                     events.append(MonitorEvent(
-                        "AUCTION_ENDED_NO_SALE", "info",
-                        f"Аукцион #{did} ({coll}, {nft_eq}) завершился без видимой продажи в GRAM",
+                        "AUCTION_ENDED_NO_SALE", "info", msg,
                         decision_id=did, nft=nft_eq, collection=coll,
+                        data={"auto_settled": cfg.auto_settle},
                     ))
                     continue
 
+                # Honest Shadow Mode fill (§3.2): to beat historical winner we would have needed +1 step
+                win_nano = _conservative_win_nano(market_close_nano, auc, conservative=cfg.conservative_auction_fill)
                 if win_nano > max_bid_nano:
+                    step_note = (
+                        f" (с учётом шага ставки нужно {_gram(win_nano)} GRAM)"
+                        if market_close_nano <= max_bid_nano
+                        else ""
+                    )
                     msg = (
-                        f"Аукцион #{did} ({coll}, {nft_eq}) закрылся за {_gram(win_nano)} GRAM "
+                        f"Аукцион #{did} ({coll}, {nft_eq}) закрылся за {_gram(market_close_nano)} GRAM{step_note} "
                         f"> наш потолок {_gram(max_bid_nano)} GRAM (outbid)"
                     )
                     if cfg.auto_settle:
                         j.close_position(
                             did, outcome="outbid", actual_fee_gram=0,
-                            notes=f"Монитор: реальная цена закрытия {_gram(win_nano)} GRAM > потолка {_gram(max_bid_nano)} GRAM",
+                            notes=f"Монитор: цена закрытия {_gram(market_close_nano)} GRAM (шаг -> {_gram(win_nano)}) > потолка {_gram(max_bid_nano)} GRAM",
                             now_ts=ts,
                         )
                         summary["settled_count"] += 1
@@ -772,18 +1124,24 @@ def run_watch_cycle(
                     events.append(MonitorEvent(
                         "AUCTION_OUTBID", "action", msg,
                         decision_id=did, nft=nft_eq, collection=coll,
-                        data={"final_gram": _gram(win_nano), "max_bid_gram": _gram(max_bid_nano), "time": win_time, "auto_settled": cfg.auto_settle},
+                        data={
+                            "final_gram": _gram(market_close_nano),
+                            "effective_bid_gram": _gram(win_nano),
+                            "max_bid_gram": _gram(max_bid_nano),
+                            "time": win_time,
+                            "auto_settled": cfg.auto_settle,
+                        },
                     ))
                 else:
                     msg = (
                         f"Аукцион #{did} ({coll}, {nft_eq}) выигран за {_gram(win_nano)} GRAM "
-                        f"(<= потолок {_gram(max_bid_nano)} GRAM)"
+                        f"(рынок {_gram(market_close_nano)}, <= потолок {_gram(max_bid_nano)} GRAM)"
                     )
                     released = "0"
                     if cfg.auto_settle:
                         settled = j.close_position(
                             did, outcome="bid_won", actual_entry_gram=Fraction(win_nano, _UNIT),
-                            notes=f"Монитор: аукцион закрылся {win_time or ts_iso} за {_gram(win_nano)} GRAM ({win_mp or 'Fragment'})",
+                            notes=f"Монитор: аукцион закрылся {win_time or ts_iso} за {_gram(market_close_nano)} GRAM (консервативный вход {_gram(win_nano)} GRAM, {win_mp or 'Fragment'})",
                             now_ts=ts,
                         )
                         summary["settled_count"] += 1
@@ -792,12 +1150,19 @@ def run_watch_cycle(
                     events.append(MonitorEvent(
                         "AUCTION_WON", "action", msg,
                         decision_id=did, nft=nft_eq, collection=coll,
-                        data={"win_gram": _gram(win_nano), "max_bid_gram": _gram(max_bid_nano), "released_gram": released, "time": win_time, "auto_settled": cfg.auto_settle},
+                        data={
+                            "win_gram": _gram(win_nano),
+                            "market_close_gram": _gram(market_close_nano),
+                            "max_bid_gram": _gram(max_bid_nano),
+                            "released_gram": released,
+                            "time": win_time,
+                            "auto_settled": cfg.auto_settle,
+                        },
                     ))
                 continue
 
-            # Still active: check live outbid or ending soon
-            min_next = auc["min_bid_nano"] or auc["last_bid_nano"]
+            # Still active: check live outbid or ending soon using exact min_next_nano (C4)
+            min_next = int(auc["min_next_nano"] or 0)
             if min_next > max_bid_nano:
                 msg = (
                     f"Аукцион #{did} ({coll}, {nft_eq}) перебит вживую: мин. ставка {_gram(min_next)} GRAM "
@@ -816,8 +1181,9 @@ def run_watch_cycle(
                     decision_id=did, nft=nft_eq, collection=coll,
                     data={"min_next_gram": _gram(min_next), "max_bid_gram": _gram(max_bid_nano), "auto_settled": cfg.auto_settle},
                 ))
-            elif end_ts > ts and (end_ts - ts) <= cfg.ending_soon_minutes * 60:
+            elif has_end and end_ts > ts and (end_ts - ts) <= cfg.ending_soon_minutes * 60 and str(did) not in ending_soon_alerted:
                 mins = max(1, (end_ts - ts) // 60)
+                ending_soon_alerted[str(did)] = ts
                 events.append(MonitorEvent(
                     "AUCTION_ENDING_SOON", "critical",
                     f"Аукцион #{did} ({coll}, {nft_eq}) заканчивается через ~{mins} мин! "
@@ -985,6 +1351,13 @@ def run_watch_cycle(
                         stale_snipes=stale_snipes,
                         errors=errors,
                     )
+                elif kind == "auction" and cfg.verify_live_snipes and cfg.verify_live_auctions and shortlist:
+                    verified_triples = _verify_live_auction_candidates(
+                        c, shortlist, reg,
+                        ts=ts,
+                        errors=errors,
+                        max_price_nano=max_nano,
+                    )
                 else:
                     verified_triples = [
                         (cand, None, ("Fragment" if not cand.get("contract") else None))
@@ -1076,13 +1449,14 @@ def run_watch_cycle(
             if auc is None:
                 continue
             end_ts = auc["end_time"]
-            if auc["canceled"] or auc["ended"] or (end_ts > 0 and ts > end_ts):
+            has_end = bool(auc.get("has_valid_end_time"))
+            if auc["canceled"] or auc["ended"] or auc["is_buy_now"] or (has_end and ts > end_ts + _AUCTION_END_GRACE_S):
                 if cfg.auto_settle:
                     outc = "cancelled" if auc["canceled"] else "expired"
                     j.close_position(did, outcome=outc, actual_fee_gram=0, notes="Монитор: аукцион из Watchlist завершился без входа", now_ts=ts)
                     summary["settled_count"] += 1
                 continue
-            min_next = auc["min_bid_nano"] or auc["last_bid_nano"]
+            min_next = int(auc["min_next_nano"] or 0)
             if min_next > planned_max_nano:
                 if cfg.auto_settle:
                     j.close_position(
@@ -1095,10 +1469,10 @@ def run_watch_cycle(
             anti_s = int(auc.get("anti_snipe_sec") or 0)
             # Trigger just BEFORE the anti-snipe extension window: ~70m for Fragment 60m, ~10m for Getgems 5m
             window_s = max(600, anti_s + 600) if anti_s > 0 else 4200
-            if end_ts > ts and (end_ts - ts) <= window_s and str(did) not in watch_alerted:
+            if has_end and end_ts > ts and (end_ts - ts) <= window_s and str(did) not in watch_alerted:
                 mins = max(1, (end_ts - ts) // 60)
                 anti_min = max(1, anti_s // 60) if anti_s > 0 else None
-                mp = "Fragment" if auc["kind"] == "fragment" else (pos.get("marketplace") or "Getgems")
+                mp = auc.get("marketplace") or pos.get("marketplace")
                 strat = pos.get("strategy") or "auction_late"
                 recheck_hint = (
                     "перепроверь живой Instant Sell бид (активен/слоты/срок) прямо перед ставкой!"
@@ -1124,7 +1498,13 @@ def run_watch_cycle(
                 ))
                 watch_alerted[str(did)] = ts
 
-        # --- Check 8: Time-Stop / Aging Inventory Alerts ---
+        # --- Check 8: Synthetic Shadow Exit Signal (§3.1) ---
+        if cfg.check_synthetic_exits and all_open_buys and s is not None:
+            syn_evs = evaluate_synthetic_exits(all_open_buys, s, reg, state=state, ts=ts)
+            if syn_evs:
+                events.extend(syn_evs)
+
+        # --- Check 9: Time-Stop / Aging Inventory Alerts ---
         ts_alerted = state["timestop_alerted"]
         for k in list(ts_alerted):
             if (ts - float(ts_alerted[k])) >= 86400.0:

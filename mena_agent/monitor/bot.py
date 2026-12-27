@@ -8,12 +8,16 @@ authorized `TELEGRAM_CHAT_ID`.
 
 from __future__ import annotations
 
+import logging
 import os
 import time
 from fractions import Fraction
 from pathlib import Path
+from typing import Callable
 
 import httpx
+
+_LOG = logging.getLogger("mena_agent.monitor.bot")
 
 from mena_agent.journal import DEFAULT_PATH as DEFAULT_JOURNAL_PATH
 from mena_agent.journal import PaperJournal
@@ -31,6 +35,7 @@ from .notify import (
     fragment_slug,
     marketplace_links,
     send_telegram_alert,
+    split_telegram_html,
 )
 
 BOT_COMMANDS: tuple[tuple[str, str], ...] = (
@@ -127,9 +132,9 @@ def _gift_meta(store: GiftStore | None, raw_addr: str | None) -> dict | None:
 
 
 def _split_html_blocks(header: str, blocks: list[str], *, max_len: int = TELEGRAM_MAX_LEN - 100) -> list[str]:
-    """Pack rendered HTML blocks into Telegram-safe messages without breaking HTML tags."""
+    """Pack rendered HTML blocks into Telegram-safe messages without breaking HTML tags (H6)."""
     if not blocks:
-        return [header]
+        return split_telegram_html(header, max_len=max_len)
     msgs: list[str] = []
     cur = header
     for blk in blocks:
@@ -138,10 +143,15 @@ def _split_html_blocks(header: str, blocks: list[str], *, max_len: int = TELEGRA
             cur = cur + sep + blk
         else:
             if cur:
-                msgs.append(cur)
-            cur = blk if len(blk) <= max_len else blk[:max_len]
+                msgs.extend(split_telegram_html(cur, max_len=max_len))
+            if len(blk) <= max_len:
+                cur = blk
+            else:
+                parts = split_telegram_html(blk, max_len=max_len)
+                msgs.extend(parts[:-1])
+                cur = parts[-1] if parts else ""
     if cur:
-        msgs.append(cur)
+        msgs.extend(split_telegram_html(cur, max_len=max_len))
     return msgs
 
 
@@ -152,9 +162,38 @@ def _short_thesis(thesis: str | None, max_len: int = 135) -> str:
     return txt[: max_len - 1].rstrip() + "…"
 
 
-def _format_portfolio(journal: PaperJournal) -> list[str]:
-    rep = journal.portfolio_report()
-    opens = journal.list_decisions(status="open", limit=500)
+def _floor_map(store: GiftStore | None, registry: Registry | None) -> dict[str, int] | None:
+    if store is None:
+        return None
+    try:
+        raw_floors = store.fixed_collection_floors()
+    except Exception:
+        return None
+    if not raw_floors:
+        return None
+    out: dict[str, int] = {}
+    for addr, info in raw_floors.items():
+        fl = int(info.get("floor_nano") or 0)
+        if fl <= 0:
+            continue
+        out[addr.lower()] = fl
+        if registry is not None:
+            ce = registry.collection(addr)
+            if ce and ce.name:
+                out[ce.name.strip().lower()] = fl
+            if ce and ce.alias:
+                out[ce.alias.strip().lower()] = fl
+    return out or None
+
+
+def _format_portfolio(
+    journal: PaperJournal,
+    *,
+    store: GiftStore | None = None,
+    registry: Registry | None = None,
+) -> list[str]:
+    rep = journal.portfolio_report(floor_by_collection=_floor_map(store, registry))
+    opens = journal.list_decisions(status="open", limit=None)
     counts_by_act: dict[str, int] = {}
     for p in opens:
         a = p["action"]
@@ -172,6 +211,13 @@ def _format_portfolio(journal: PaperJournal) -> list[str]:
     c = rep["counts"]
     roi_txt = f" ({_esc(rep['realized_roi_pct'])})" if rep.get("realized_roi_pct") else ""
     wr_txt = f" · винрейт {_esc(rep['win_rate_pct'])}" if rep.get("win_rate_pct") else ""
+    mtm_line = ""
+    if rep.get("mtm_equity_gram") and rep.get("mtm_priced_count"):
+        tot_b = int(rep["mtm_priced_count"]) + int(rep.get("mtm_unpriced_count") or 0)
+        mtm_line = (
+            f"\n📊 MTM (по флору {rep['mtm_priced_count']}/{tot_b}): "
+            f"<b>{_esc(rep['unrealized_mtm_gram'])} GRAM</b> → капитал <b>{_esc(rep['mtm_equity_gram'])} GRAM</b>"
+        )
     stale_n = len(rep.get("stale_positions") or [])
     watch_tail = f" + Watchlist: <b>{watch_n}</b>" if watch_n else ""
     stale_line = f"\n⏳ <b>Требуют уценки / Time-Stop:</b> {stale_n} (смотри <code>/stats</code>)" if stale_n else ""
@@ -183,7 +229,7 @@ def _format_portfolio(journal: PaperJournal) -> list[str]:
         f"🏦 Капитал: <b>{_esc(rep['virtual_equity_gram'])} GRAM</b> (старт {_esc(rep['starting_bankroll_gram'])})\n"
         f"💵 Свободно: <b>{_esc(rep['available_cash_gram'])} GRAM</b> ({free_pct}%)\n"
         f"🔒 В резерве: <b>{_esc(rep['reserved_in_open_gram'])} GRAM</b>\n"
-        f"📈 Реализ. PnL: <b>{_esc(rep['realized_pnl_gram'])} GRAM</b>{roi_txt}{wr_txt}"
+        f"📈 Реализ. PnL: <b>{_esc(rep['realized_pnl_gram'])} GRAM</b>{roi_txt}{wr_txt}{mtm_line}"
         "</blockquote>",
         "",
         "<b>Открыто позиций:</b> " + str(c["open"]),
@@ -211,12 +257,14 @@ def _format_stats(
 
     rows = [f"{'Стратегия':<13} {'Отк':>3} {'Зак':>3} {'PnL':>6} {'ROI/д':>6}"]
     rows.append("─" * 35)
+    _short_strat = {"auction_instant_arb": "auc_inst_arb"}
     cards: list[str] = []
     for st in by_strat:
         s = st["strategy"]
+        s_col = _short_strat.get(s, s)[:13]
         pnl_s = _short_price(st["realized_pnl_gram"])
         rpd = f"{st['roi_per_day_pct']:+.1f}%" if st.get("roi_per_day_pct") is not None else "—"
-        rows.append(f"{s:<13} {st['open_count']:>3} {st['closed_count']:>3} {pnl_s:>6} {rpd:>6}")
+        rows.append(f"{s_col:<13} {st['open_count']:>3} {st['closed_count']:>3} {pnl_s:>6} {rpd:>6}")
 
         label = _STRATEGY_RU.get(s, s)
         wr = st.get("win_rate_pct") or "—"
@@ -224,13 +272,14 @@ def _format_stats(
         roi = f"{st['avg_roi_pct']:+.1f}%" if st.get("avg_roi_pct") is not None else "—"
         watch_s = f" · 👀 watch: {st['watch_count']}" if st.get("watch_count") else ""
         stale_s = f" · ⏳ висяков: <b>{st['stale_open']}</b>" if st.get("stale_open") else ""
+        stat_line = f"\n⚠️ <i>{_esc(st['stat_note'])}</i>" if st.get("stat_note") else ""
         cards.append(
             "<blockquote>"
             f"<b>{_esc(label)}</b> (<code>{_esc(s)}</code>)\n"
             f"📂 Откр: <b>{st['open_count']}</b>{watch_s} · Закр: <b>{st['closed_count']}</b> "
             f"(+{st['wins']}/−{st['losses']}) · WR: <b>{_esc(wr)}</b>\n"
             f"💰 Резерв: <b>{_short_price(st['reserved_gram'])} GRAM</b> · PnL: <b>{_esc(st['realized_pnl_gram'])} GRAM</b>\n"
-            f"⏱ Сред. ROI: <b>{roi}</b> · срок: <b>{hold}</b> · скорость: <b>{rpd}</b>{stale_s}"
+            f"⏱ Сред. ROI: <b>{roi}</b> · срок: <b>{hold}</b> · скорость: <b>{rpd}</b>{stale_s}{stat_line}"
             "</blockquote>"
         )
 
@@ -397,6 +446,7 @@ def _format_help() -> list[str]:
         "• <code>/instant</code> — Instant Sell биды, флор и kill-switch",
         "• <code>/p2p</code> — P2P-офферы, обмены и предложения продажи",
         "• <code>/closed</code> — закрытые сделки и история PnL",
+        "• <code>/runs</code> — последние авто-запуски Hermes",
         "",
         "<i>Только чтение (Shadow Mode) · нажимай кнопки ниже для быстрого перехода:</i>",
     ]
@@ -437,11 +487,11 @@ def handle_bot_command(
         if cmd in ("", "start", "help", "menu"):
             return _format_help(), kb
         if cmd in ("portfolio", "status", "p", "balance"):
-            return _format_portfolio(j), kb
+            return _format_portfolio(j, store=s, registry=reg), kb
         if cmd in ("stats", "strategies", "strategy", "ab"):
             return _format_stats(j, store=s, registry=reg), kb
 
-        opens = j.list_decisions(status="open", limit=100)
+        opens = j.list_decisions(status="open", limit=None)
         if cmd in ("buys", "buy"):
             buys = [p for p in opens if p["action"] == "buy"]
             return _format_nft_positions(
@@ -595,22 +645,26 @@ def poll_telegram_commands_once(
             if not cmd_text:
                 continue
 
-            reply_msgs, kb = handle_bot_command(
-                cmd_text,
-                journal_path=journal_path,
-                gifts_path=gifts_path,
-                registry=registry,
-            )
-            for idx, rmsg in enumerate(reply_msgs):
-                send_telegram_alert(
-                    rmsg,
-                    parse_mode="HTML",
-                    reply_markup=(kb if idx == len(reply_msgs) - 1 else None),
-                    bot_token=tok,
-                    chat_id=auth_cid,
-                    client=hc,
+            try:
+                reply_msgs, kb = handle_bot_command(
+                    cmd_text,
+                    journal_path=journal_path,
+                    gifts_path=gifts_path,
+                    registry=registry,
                 )
-            handled += 1
+                for idx, rmsg in enumerate(reply_msgs):
+                    send_telegram_alert(
+                        rmsg,
+                        parse_mode="HTML",
+                        reply_markup=(kb if idx == len(reply_msgs) - 1 else None),
+                        bot_token=tok,
+                        chat_id=auth_cid,
+                        client=hc,
+                    )
+                handled += 1
+            except Exception:
+                # Isolate per-update failures so next_offset still advances past poison-pill commands
+                _LOG.exception("Telegram command handler failed for %r", cmd_text)
         return next_offset, handled, None
     except (httpx.HTTPError, ValueError) as exc:
         return next_offset, handled, f"Telegram poll: {type(exc).__name__}"
@@ -628,6 +682,7 @@ def poll_telegram_until(
     journal_path: Path | str = DEFAULT_JOURNAL_PATH,
     gifts_path: Path | str = DEFAULT_GIFTS_PATH,
     registry: Registry | None = None,
+    on_offset: Callable[[int], None] | None = None,
 ) -> int | None:
     """Block until `deadline_monotonic`, answering Telegram commands interactively in real time."""
     reg = registry or load_registry()
@@ -637,6 +692,7 @@ def poll_telegram_until(
             if rem <= 0:
                 return offset
             wait_s = min(15, max(1, int(rem)))
+            prev_offset = offset
             offset, _handled, err = poll_telegram_commands_once(
                 offset=offset,
                 poll_timeout=wait_s,
@@ -647,6 +703,11 @@ def poll_telegram_until(
                 registry=reg,
                 client=hc,
             )
+            if on_offset is not None and offset is not None and offset != prev_offset:
+                try:
+                    on_offset(offset)
+                except Exception:
+                    _LOG.exception("Failed to persist Telegram bot_offset=%s", offset)
             if err:
                 # Brief backoff on transient network hiccup so we never spin CPU
                 time.sleep(min(5.0, max(0.5, deadline_monotonic - time.monotonic())))

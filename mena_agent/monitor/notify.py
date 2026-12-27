@@ -32,6 +32,7 @@ PORTFOLIO_EVENT_KINDS = frozenset({
     "AUCTION_ENDED_NO_SALE",
     "BUY_LISTING_SOLD",
     "BUY_LISTING_DELISTED",
+    "SYNTHETIC_EXIT_REACHED",
     "P2P_OWNER_CHANGED",
     "P2P_NFT_LISTED",
     "PORTFOLIO_FLOOR_DROP",
@@ -41,9 +42,162 @@ PORTFOLIO_EVENT_KINDS = frozenset({
     "POSITION_TIME_STOP",
 })
 
+_HTML_TAG_RE = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>")
+_HTML_ENTITY_RE = re.compile(r"&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
+
+
+def _strip_html(text: str) -> str:
+    """Strip Telegram HTML tags and unescape entities for safe plain-text fallback."""
+    return html.unescape(re.sub(r"<[^>]+>", "", text))
+
+
+def _safe_text_split_pos(seg: str, budget: int) -> int:
+    """Choose a clean split index <= budget in a plain text segment without cutting HTML entities.
+
+    Returns 0 if an entity at index 0 does not fit inside `budget` so the caller can flush first.
+    """
+    if len(seg) <= budget:
+        return len(seg)
+    if budget <= 0:
+        return 0
+    # Avoid cutting inside an HTML entity like &lt; or &#123;
+    cut = budget
+    amp = seg.rfind("&", max(0, cut - 12), cut)
+    if amp != -1:
+        semi = seg.find(";", amp, min(len(seg), amp + 14))
+        if semi == -1 or semi >= cut:
+            cut = amp
+    if cut <= 0:
+        return 0
+    # Prefer natural line or word boundaries when reasonably close to budget
+    min_pref = max(1, cut // 2)
+    for sep in ("\n\n", "\n", " "):
+        idx = seg.rfind(sep, min_pref, cut)
+        if idx > 0:
+            return idx + len(sep)
+    return cut
+
+
+def split_telegram_html(text: str, *, max_len: int = TELEGRAM_MAX_LEN) -> list[str]:
+    """Split a Telegram HTML message into balanced non-empty chunks <= `max_len` without cutting mid-tag."""
+    if not text:
+        return [""]
+    if len(text) <= max_len:
+        return [text]
+
+    # Tokenize into alternating plain-text and HTML-tag pieces
+    tokens: list[tuple[bool, str, str, bool]] = []  # (is_tag, raw, tag_name, is_closing)
+    pos = 0
+    for m in _HTML_TAG_RE.finditer(text):
+        if m.start() > pos:
+            tokens.append((False, text[pos : m.start()], "", False))
+        tokens.append((True, m.group(0), m.group(2).lower(), bool(m.group(1))))
+        pos = m.end()
+    if pos < len(text):
+        tokens.append((False, text[pos:], "", False))
+
+    chunks: list[str] = []
+    stack: list[tuple[str, str]] = []  # (tag_name, open_tag_raw)
+    buf: list[str] = []
+    buf_len = 0
+    has_text = False
+
+    def _close_str(st: list[tuple[str, str]]) -> str:
+        return "".join(f"</{name}>" for name, _ in reversed(st))
+
+    def _open_str(st: list[tuple[str, str]]) -> str:
+        return "".join(raw for _, raw in st)
+
+    def _flush() -> None:
+        nonlocal buf, buf_len, has_text
+        if has_text and buf:
+            body = "".join(buf) + _close_str(stack)
+            if _strip_html(body).strip():
+                chunks.append(body)
+        reopen = _open_str(stack)
+        buf = [reopen] if reopen else []
+        buf_len = len(reopen)
+        has_text = False
+
+    for is_tag, raw, tag_name, is_closing in tokens:
+        if is_tag:
+            if is_closing:
+                # Closing an open stacked tag replaces its planned closer in _close_str(stack),
+                # so total chunk length NEVER grows — never flush prematurely before a closing tag!
+                matched_idx = None
+                for idx in range(len(stack) - 1, -1, -1):
+                    if stack[idx][0] == tag_name:
+                        matched_idx = idx
+                        break
+                if matched_idx is not None:
+                    buf.append(raw)
+                    buf_len += len(raw)
+                    del stack[matched_idx]
+                # Never emit stray unmatched closing tags (e.g. if an oversized opener was skipped)
+            else:
+                next_close_len = len(_close_str(stack)) + len(tag_name) + 3
+                if buf_len + len(raw) + next_close_len > max_len and (has_text or buf_len > len(_open_str(stack))):
+                    _flush()
+                # Guard: if tag wrapper alone would exceed max_len, drop the tag rather than overflowing
+                if buf_len + len(raw) + len(_close_str(stack)) + len(tag_name) + 3 >= max_len:
+                    continue
+                buf.append(raw)
+                buf_len += len(raw)
+                stack.append((tag_name, raw))
+        else:
+            rem = raw
+            while rem:
+                close_len = len(_close_str(stack))
+                avail = max_len - buf_len - close_len
+                if avail <= 0:
+                    if has_text or buf_len > len(_open_str(stack)):
+                        _flush()
+                        avail = max_len - buf_len - len(_close_str(stack))
+                    if avail <= 0:
+                        # Degenerate tag overhead >= max_len: reset stack and emit plain escaped text cleanly
+                        stack.clear()
+                        buf = []
+                        buf_len = 0
+                        has_text = False
+                        avail = max_len
+                if len(rem) <= avail:
+                    buf.append(rem)
+                    buf_len += len(rem)
+                    if rem.strip():
+                        has_text = True
+                    rem = ""
+                else:
+                    cut = _safe_text_split_pos(rem, avail)
+                    if cut <= 0:
+                        if has_text:
+                            _flush()
+                            continue
+                        # Already at chunk start and a single entity still exceeds avail -> hard cut safely
+                        cut = min(len(rem), max(1, avail))
+                    part = rem[:cut]
+                    rem = rem[cut:]
+                    buf.append(part)
+                    buf_len += len(part)
+                    if part.strip():
+                        has_text = True
+                    _flush()
+
+    if has_text and buf:
+        body = "".join(buf) + _close_str(stack)
+        if _strip_html(body).strip():
+            chunks.append(body)
+    if chunks:
+        return chunks
+    plain = _strip_html(text)
+    return [plain[i : i + max_len] for i in range(0, len(plain), max_len)] or [""]
+
 
 def _esc(val: object) -> str:
     return html.escape(str(val) if val is not None else "", quote=False)
+
+
+def _esc_attr(val: object) -> str:
+    return html.escape(str(val) if val is not None else "", quote=True)
 
 
 def _fmt_msk(ts_iso: str | None) -> str:
@@ -99,13 +253,13 @@ def marketplace_links(
     """Build clickable HTML links prioritizing the actual marketplace where the lot/collection trades."""
     if not addr_eq or addr_eq == "—":
         return ""
-    e = _esc(addr_eq)
+    e = _esc_attr(addr_eq)
     mp = (marketplace or "").strip().lower()
 
     if is_collection:
         gg = f'<a href="https://getgems.io/collection/{e}">Getgems</a>'
         ma = f'<a href="https://marketapp.org/collection/{e}">Marketapp</a>'
-        fr = f'<a href="https://fragment.com/gifts/{_esc(slug)}">Fragment</a>' if slug else None
+        fr = f'<a href="https://fragment.com/gifts/{_esc_attr(slug)}">Fragment</a>' if slug else None
         tv = f'<a href="https://tonviewer.com/{e}">Tonviewer</a>'
         if mp == "marketapp":
             order = [ma, gg, fr, tv]
@@ -118,7 +272,7 @@ def marketplace_links(
     gg = f'<a href="https://getgems.io/nft/{e}">Getgems</a>'
     ma = f'<a href="https://marketapp.org/nft/{e}">Marketapp</a>'
     fr = (
-        f'<a href="https://fragment.com/gift/{_esc(slug)}-{_esc(number)}">Fragment</a>'
+        f'<a href="https://fragment.com/gift/{_esc_attr(slug)}-{_esc_attr(number)}">Fragment</a>'
         if slug and number is not None
         else None
     )
@@ -190,6 +344,14 @@ def _render_portfolio_card(ev) -> str:
         ]
         if d.get("sale_time"):
             body.append(f"🕒 {_fmt_msk(d.get('sale_time'))}")
+    elif ev.kind == "SYNTHETIC_EXIT_REACHED":
+        head = f"🎯 <b>Достигнута цель выхода (синтетический сигнал) · {did} {coll}</b>"
+        tier = _esc(str(d.get("liquidity_tier") or "—").upper())
+        body = [
+            f"📈 Фикс-флор коллекции: <b>{_short_price(d.get('floor_gram'))} GRAM</b> ≥ наша цель <b>{_short_price(d.get('target_exit_gram'))} GRAM</b>",
+            f"💰 Вход: <b>{_short_price(d.get('entry_gram'))}</b> → оценка нетто PnL: <b>{_esc(d.get('est_pnl_gram') or '—')} GRAM</b> (ликв. <code>{tier}</code>)",
+            "💡 По реальному флору листинг на цели уже ушёл бы первым — можно зафиксировать выход.",
+        ]
     elif ev.kind == "P2P_OWNER_CHANGED":
         head = f"🤝 <b>Сменился владелец (P2P) · {did} {coll}</b>"
         body = [
@@ -461,8 +623,15 @@ def send_telegram_alert(
         return False, None
 
     url = f"https://api.telegram.org/bot{tok}/sendMessage"
-    # Keep a single HTML payload intact if under Telegram's 4096-char limit; otherwise fall back safely
-    payloads = [text] if len(text) <= TELEGRAM_MAX_LEN else [text[:TELEGRAM_MAX_LEN]]
+    if parse_mode == "HTML":
+        payloads = [c for c in split_telegram_html(text, max_len=TELEGRAM_MAX_LEN) if _strip_html(c).strip()]
+    elif len(text) <= TELEGRAM_MAX_LEN:
+        payloads = [text] if text.strip() else []
+    else:
+        payloads = [text[i : i + TELEGRAM_MAX_LEN] for i in range(0, len(text), TELEGRAM_MAX_LEN) if text[i : i + TELEGRAM_MAX_LEN].strip()]
+    if not payloads:
+        return False, None
+
     own_client = client is None
     hc = client or httpx.Client(timeout=timeout)
     try:
@@ -477,6 +646,16 @@ def send_telegram_alert(
             if reply_markup and idx == len(payloads) - 1:
                 body_json["reply_markup"] = reply_markup
             resp = hc.post(url, json=body_json)
+            # Safe plain-text fallback on Telegram HTML entity parse error (HTTP 400)
+            if resp.status_code == 400 and parse_mode == "HTML":
+                plain_body: dict = {
+                    "chat_id": cid,
+                    "text": _strip_html(chunk)[:TELEGRAM_MAX_LEN],
+                    "disable_web_page_preview": True,
+                }
+                if reply_markup and idx == len(payloads) - 1:
+                    plain_body["reply_markup"] = reply_markup
+                resp = hc.post(url, json=plain_body)
             if resp.status_code != 200:
                 return False, f"Telegram HTTP {resp.status_code}"
             try:

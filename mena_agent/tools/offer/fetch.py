@@ -591,27 +591,51 @@ def _trait_sales_30d(
     since = max(0, int(now_ts) - TRAIT_SALES_WINDOW_DAYS * 86400)
     addr_set = set(addrs)
     valid_trs: list[dict] = []
+    seen_trs: set[tuple] = set()
     got_transfer_schema = False
+    partial = False
     for start in range(0, len(addrs), TRAIT_SALES_CHUNK):
         chunk = addrs[start:start + TRAIT_SALES_CHUNK]
-        params: list[tuple[str, object]] = [("item_address", raw_upper(a)) for a in chunk]
-        params.append(("start_utime", since))
-        params.append(("limit", 100))
-        try:
-            ans = client.get("/nft/transfers", params)
-        except Exception:
-            if cache is not None:
-                cache[ckey] = None
-            return None
-        if not isinstance(ans, dict) or "nft_transfers" not in ans:
-            continue
-        got_transfer_schema = True
-        for tr in ans.get("nft_transfers") or []:
-            if tr.get("transaction_aborted"):
-                continue
-            it = tc.raw(tr.get("nft_address"))
-            if it and it in addr_set:
+        for page_idx in range(3):  # up to 300 transfers per chunk (avoids silent 100-row truncation on busy traits)
+            params: list[tuple[str, object]] = [("item_address", raw_upper(a)) for a in chunk]
+            params.append(("start_utime", since))
+            params.append(("sort", "desc"))
+            params.append(("limit", 100))
+            if page_idx > 0:
+                params.append(("offset", page_idx * 100))
+            try:
+                ans = client.get("/nft/transfers", params)
+            except Exception:
+                if page_idx == 0:
+                    if cache is not None:
+                        cache[ckey] = None
+                    return None
+                partial = True
+                break
+            if not isinstance(ans, dict) or "nft_transfers" not in ans:
+                if page_idx > 0:
+                    partial = True
+                break
+            got_transfer_schema = True
+            page_trs = ans.get("nft_transfers") or []
+            for tr in page_trs:
+                if tr.get("transaction_aborted"):
+                    continue
+                it = tc.raw(tr.get("nft_address"))
+                if not it or it not in addr_set:
+                    continue
+                dedup_k = (
+                    tr.get("transaction_hash") or tr.get("transaction_lt") or int(tr.get("transaction_now") or 0),
+                    it,
+                    tc.raw(tr.get("old_owner")),
+                    tc.raw(tr.get("new_owner")),
+                )
+                if dedup_k in seen_trs:
+                    continue
+                seen_trs.add(dedup_k)
                 valid_trs.append(tr)
+            if len(page_trs) < 100:
+                break
 
     if not got_transfer_schema:
         if cache is not None:
@@ -630,6 +654,7 @@ def _trait_sales_30d(
         try:
             st = client.get("/accountStates", [("address", a) for a in chunk] + [("include_boc", "false")])
         except Exception:
+            partial = True
             break
         for acc in (st.get("accounts") or []) if isinstance(st, dict) else []:
             a_norm = tc.raw(acc.get("address"))
@@ -650,6 +675,8 @@ def _trait_sales_30d(
             sale_exits.append((ut, oo, no, "fixprice_sale", oc.version))
         elif oc.type == "auction" and oc.version in auction_data.VERSIONS:
             sale_exits.append((ut, oo, no, "auction", oc.version))
+        elif oc.type == "collection_offer":
+            sale_exits.append((ut, oo, no, "collection_offer", oc.version or "v1"))
 
     boc_map: dict[str, str | None] = {}
     uniq_exits = list({raw_upper(x[1]) for x in sale_exits})
@@ -658,11 +685,24 @@ def _trait_sales_30d(
         try:
             st = client.get("/accountStates", [("address", a) for a in chunk] + [("include_boc", "true")])
         except Exception:
+            partial = True
             break
         for acc in (st.get("accounts") or []) if isinstance(st, dict) else []:
             a_norm = tc.raw(acc.get("address"))
             if a_norm:
                 boc_map[a_norm] = acc.get("data_boc")
+
+    def _is_trusted_mp(fee_wallet: str | None, mp_addr: str | None, actor: str | None) -> bool:
+        if mp_addr and actor and mp_addr == actor:
+            return False
+        if mp_addr:
+            fac = registry.factories.get(mp_addr)
+            mp_fw = registry.fee_wallets.get(mp_addr)
+            if not ((fac and fac.confirmed) or (mp_fw and mp_fw.confirmed)):
+                return False
+            return True
+        fw = registry.fee_wallets.get(fee_wallet) if fee_wallet else None
+        return bool(fw and fw.confirmed)
 
     sale_prices_nano: list[int] = []
     last_sale_ts: int | None = None
@@ -686,9 +726,36 @@ def _trait_sales_30d(
                 last_sale_ts = ut
         elif ctype == "auction":
             ad = auction_data.details(boc, ver)
-            if ad is None or not ad.owner or no == ad.owner or not ad.last_bid_nano or ad.last_bid_nano < 10**9:
+            if (
+                ad is None
+                or ad.is_jetton_mode
+                or ad.is_broken_state
+                or not ad.owner
+                or no == ad.owner
+                or not ad.last_bid_nano
+                or ad.last_bid_nano < 10**9
+                or not _is_trusted_mp(ad.fee_wallet, ad.marketplace, ad.owner)
+            ):
                 continue
             sale_prices_nano.append(int(ad.last_bid_nano))
+            if ut and (last_sale_ts is None or ut > last_sale_ts):
+                last_sale_ts = ut
+        elif ctype == "collection_offer":
+            co = (
+                marketapp_data.collection_offer_details(boc)
+                if ver == "marketapp_v1"
+                else getgems_swap_data.collection_offer_details(boc, ver)
+            )
+            if (
+                co is None
+                or not co.buyer
+                or no != co.buyer
+                or (co.collection or "").lower() != coll
+                or co.price_per_item_nano < 10**9
+                or not _is_trusted_mp(co.fee_wallet, co.marketplace, co.buyer)
+            ):
+                continue
+            sale_prices_nano.append(int(co.price_per_item_nano))
             if ut and (last_sale_ts is None or ut > last_sale_ts):
                 last_sale_ts = ut
 
@@ -718,11 +785,12 @@ def _trait_sales_30d(
             res["p75_nano"] = sp_sorted[int((len(sp_sorted) - 1) * 0.75)]
         res["max_nano"] = sp_sorted[-1]
 
-    try:
-        store.save_trait_sales_30d(coll, kind, value, res, now=(lambda: float(now_ts)))
-    except Exception:
-        pass
-    if cache is not None:
+    if not partial:
+        try:
+            store.save_trait_sales_30d(coll, kind, value, res, now=(lambda: float(now_ts)))
+        except Exception:
+            pass
+    if cache is not None and not partial:
         cache[ckey] = res
     return res
 
