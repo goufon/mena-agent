@@ -158,6 +158,16 @@
       "checked_by": "Claude (скрипт add_gift_collection), утверждает владелец через PR"
     },
     {
+      "address": "0:1b80e81bc77577d2e9886a348e1456b02111159fe56b116d0340b893a263f841",
+      "name": "Creamy Bowls",
+      "alias": "Creamy Bowl",
+      "gift": true,
+      "primary_market": null,
+      "source": "создана Fragment Gift Minter (0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07); метаданные коллекции https://nft.fragment.com/collection/creamybowl.json; 100/100 первых подарков на https://nft.fragment.com/gift/; имя — из метаданных коллекции (Toncenter)",
+      "checked_at": "2026-12-27",
+      "checked_by": "Antigravity (скрипт add_gift_collection), утверждает владелец через PR"
+    },
+    {
       "address": "0:2d81b8521cea93c63b912cb38069be93eba14f71059335dfc34f7560086d7eb4",
       "name": "Crystal Balls",
       "alias": "Crystal Ball",
@@ -388,6 +398,16 @@
       "checked_by": "Claude (скрипт add_gift_collection), утверждает владелец через PR"
     },
     {
+      "address": "0:a0d216c63d98d105d72b138cb23df32476966c62557395641f7ea813d2bfabff",
+      "name": "Hoarse Horses",
+      "alias": "Hoarse Horse",
+      "gift": true,
+      "primary_market": null,
+      "source": "создана Fragment Gift Minter (0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07); метаданные коллекции https://nft.fragment.com/collection/hoarsehorse.json; 100/100 первых подарков на https://nft.fragment.com/gift/; имя — из метаданных коллекции (Toncenter)",
+      "checked_at": "2026-12-27",
+      "checked_by": "Antigravity (скрипт add_gift_collection), утверждает владелец через PR"
+    },
+    {
       "address": "0:793f764fd8f8cb20e379d98d52340bb1d5da38f993aa316a2d5d2f9f74ca6a1d",
       "name": "Holiday Drinks",
       "alias": "Holiday Drink",
@@ -446,6 +466,16 @@
       "source": "создана Fragment Gift Minter (0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07); 100/100 первых подарков на https://nft.fragment.com/gift/; имя — из метаданных коллекции (Toncenter)",
       "checked_at": "2026-11-15",
       "checked_by": "Claude (скрипт add_gift_collection), утверждает владелец через PR"
+    },
+    {
+      "address": "0:3d9e43a07bd313fe89c9a38ddae9db9000082ae7c4ef8fe1582f1c35d7d3c95a",
+      "name": "Intelligence Cups",
+      "alias": "Intelligence Cup",
+      "gift": true,
+      "primary_market": null,
+      "source": "создана Fragment Gift Minter (0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07); метаданные коллекции https://nft.fragment.com/collection/intelligencecup.json; 40/40 первых подарков на https://nft.fragment.com/gift/; имя — из метаданных коллекции (Toncenter)",
+      "checked_at": "2026-12-27",
+      "checked_by": "Antigravity (скрипт add_gift_collection), утверждает владелец через PR"
     },
     {
       "address": "0:cbec731b71ad05b9fae31c5711a222e4122397917a0efef1f681550df09369e2",
@@ -736,6 +766,16 @@
       "source": "создана Fragment Gift Minter (0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07); 100/100 первых подарков на https://nft.fragment.com/gift/; имя — из метаданных коллекции (Toncenter)",
       "checked_at": "2026-11-15",
       "checked_by": "Claude (скрипт add_gift_collection), утверждает владелец через PR"
+    },
+    {
+      "address": "0:25ef3d79753a1cde4e199e4efb8bd95a58f5371ef357930867efa7e01dc522f5",
+      "name": "Myth Masks",
+      "alias": "Myth Mask",
+      "gift": true,
+      "primary_market": null,
+      "source": "создана Fragment Gift Minter (0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07); метаданные коллекции https://nft.fragment.com/collection/mythmask.json; 100/100 первых подарков на https://nft.fragment.com/gift/; имя — из метаданных коллекции (Toncenter)",
+      "checked_at": "2026-12-27",
+      "checked_by": "Antigravity (скрипт add_gift_collection), утверждает владелец через PR"
     },
     {
       "address": "0:198ee50999b3fe578472a308dec61edb21c74daeba23af458a4a9760801d336e",
@@ -1242,5 +1282,5 @@
     "Anonymous Telegram Numbers — найти адрес и сверить с fragment.com/number/…",
     "Подарки Telegram (по коллекции на каждый вид подарка) — найти официальный источник"
   ],
-  "_gifts": "Коллекции подарков Telegram (gift: true), скрипт scripts/add_gift_collection.py. Подлинность (владелец 2026-11-17): создана подтверждённым адресом реестра — шлюзом подарков (Fragment Gift Minter) или контрактом площадки (Getgems Sales создал «Mirage Lamps»), метаданные коллекции и подарков на nft.fragment.com. Полнота — по списку fragment.com/gifts: 2026-11-17 там 123 коллекции, здесь 122; «Intelligence Cups» в блокчейне не найдена."
+  "_gifts": "Коллекции подарков Telegram (gift: true), скрипт scripts/add_gift_collection.py. Подлинность (владелец 2026-11-17): создана подтверждённым адресом реестра — шлюзом подарков (Fragment Gift Minter) или контрактом площадки (Getgems Sales создал «Mirage Lamps»), метаданные коллекции и подарков на nft.fragment.com. Полнота — по списку fragment.com/gifts: 2026-12-27 там 126 коллекций, здесь все 126 (добавлены Creamy Bowls, Hoarse Horses, Intelligence Cups, Myth Masks)."
 }

@@ -15,7 +15,7 @@ metadata:
 Scan fixed-price listings, auctions, unlisted wallets, and on-chain Instant Sell collection bids on the TON blockchain using strictly read-only tools.
 
 ## Channel 1 — Underpriced Fixed-Price Sales (Including Cheap High-ROI Flips & Pretty Numbers)
-1. **Whole-market anomaly scan across all 122 Telegram Gift collections:**
+1. **Whole-market anomaly scan across all 126 Telegram Gift collections:**
    - Call `ton_market_search(scope="underpriced", deal_kind="sale", max_price_gram=<budget>, driver="auto", limit=10)` (or `driver="pattern"` specifically to hunt underpriced low numbers `#1–#9`, `#10–#99`, `#100–#999`, `repdigit`, short `palindrome` `<= #9999`, true `round_number` where numbers `>= 10 000` must be multiples of `10 000`, and `monochrome`).
    - Automatically refreshes stale indexed collections before scanning and computes peer floors across **all** priced listings (fixed sales + auctions), filtering out whale-walls (`distinct >= 4`) and penalizing stale/illusory asks.
    - **Do NOT skip cheap collections/gifts (`2–10 GRAM`):** any net-positive PnL after marketplace fees AND TON network gas (~`0.25 GRAM` round-trip) is worthwhile (e.g., `>= +0.5 GRAM` net profit and `>= +15%` net ROI).
@@ -80,6 +80,7 @@ After buying a gift (or for already open portfolio positions), do **not** rely s
   - If `sales_count == 0` → **`skip`**.
   - If `reason="two_sample_spread"` (`sales_count == 2` with `max >= 2× min`): treat the 2-sale average as outlier-skewed — anchor downside risk to `min_gram` (and ordinary `model_floor`), and NEVER tag as `fast_flip`.
   - If `reason="median_outlier"` (`sales_count >= 3`, median far below asking wall): NEVER anchor `target_exit_gram` or `max_bid` to `max_gram` or the asking wall — anchor strictly to **`driver_sales_30d.median_gram` / `p75_gram`**! Note: **`median_outlier` does NOT forbid entry** if the current price/bid ALREADY leaves `>= +15%` net margin to **`median_gram`** after `5% + 0.25 gas` (for example, an auction at `17` vs `median 35`). If entry is already `>= median_gram` or net margin disappears against `median_gram` → **`skip`**.
+  - **No overriding `driver_sales_30d` `median`/`p75` with thin symbols or 0-peer combos:** NEVER rationalize an entry/bid that is already above `driver_sales_30d.p75_gram` of the verified model by pointing to an unverified thin `symbol` asking floor (e.g., 6 peers listed at 50 GRAM) or `ultra_rare_combo` with 0 peers. If the current price or `min_bid` already exceeds `p75_gram` (and `instant_sell_floor.arb_viable` is `false`), it is an automatic **`skip`** — especially if any `round_trips` warning is present.
   - Likewise, if `asking_above_recent_sales` fires on collection-level sales, trim your exit target down to actual clearing prices or `skip`.
 - **Check collection purchase dynamics & liquidity (`collection_liquidity` in `ton_check_offer`):**
   - If `liquidity_tier == "low"` (`low_collection_liquidity` warning: `< 2` confirmed sales/day and `< 25` transfers/day) or the collection is dead/non-volatile with near-zero purchase activity → **SKIP**, **EXCEPT** for auctions where `instant_sell_floor.arb_viable == true` (a live, slot-open Instant Sell bid covering `auction_end + 2h` guarantees instant exit up to `safe_max_bid_gram` without needing showcase buyers!).

@@ -179,9 +179,10 @@ _SHARED_HYGIENE = (
     "Обязательные правила:\n"
     "- Вызови `paper_portfolio_report` и `paper_get_lessons` первым шагом.\n"
     "- Передавай `response_format=\"concise\"` в `ton_check_offer` и `ton_nft_history`.\n"
-    "- Записывай `paper_record_decision` малыми батчами (1–3 за ход), тезис 150–300 символов, полные `EQ…` адреса.\n"
+    "- Записывай `paper_record_decision` СРАЗУ после проверки каждых 1–2 кандидатов (НЕ копи все записи на конец сессии!). Строгий JSON (`true`/`false`/`null` с маленькой буквы), тезис 150–300 символов, полные `EQ…` адреса.\n"
     "- Свободный кэш НЕ ниже 25% капитала (125 GRAM). Комиссия выхода на перепродаже ВСЕГДА 5% + 0.25 газа (или точная комиссия Instant Sell + 0.35 газа для `auction_instant_arb`).\n"
     "- Якори цены на `медиану`/`p75` из `driver_sales_30d`; при `two_sample_spread` опирайся на `min` и обычную модель; при `median_outlier` вход возможен, только если сама цена входа ниже медианы с запасом ≥ 15%.\n"
+    "- НИКОГДА не перекрывай `driver_sales_30d` `median`/`p75` тонким неподтверждённым символом (`symbol`) или `ultra_rare_combo`: если текущая мин. ставка/цена УЖЕ выше `p75` подтверждённого драйвера и нет `auction_instant_arb` → ВСЕГДА `skip`!\n"
     "- Для `watch_auction`: `entry_gram` = жёсткий потолок `max_bid` (< `target_exit_gram`), НИКОГДА не текущая мин. ставка! При `instant_sell_floor.arb_viable == true` можно использовать `strategy=\"auction_instant_arb\"` даже при низкой ликвидности витрины.\n"
     "- НЕ завершай сессию, пока КАЖДЫЙ проверенный через `ton_check_offer` кандидат не записан в SQLite (`buy`/`bid`/`watch_auction`/`skip`).\n"
 )
@@ -229,10 +230,10 @@ def build_focused_prompt(mode: str, events: tuple[MonitorEvent, ...]) -> str:
     return (
         "Авто-запуск Shadow Mode — ПЛАНОВЫЙ КОРОТКИЙ СКАН АУКЦИОНОВ И INSTANT SELL.\n\n"
         + _SHARED_HYGIENE
-        + "\nПлан:\n"
-        "1. Вызови `ton_market_search(scope=\"underpriced\", deal_kind=\"auction\", max_auction_hours=168, max_price_gram=35, driver=\"auto\", limit=15)` и проверь до 4 свежих аукционов (не дублируя открытые и `recent_skipped`), обращая внимание на `driver_sales_30d` и `instant_sell_floor` (`auction_instant_arb`).\n"
-        "2. Вызови `ton_market_search(scope=\"instant_sell\", min_price_gram=5, max_price_gram=25)` — если есть коллекция с `outbid_viable == true`, сделай её полный 500-деплойный скан и проверь верхний бид.\n"
-        "3. Запиши КАЖДЫЙ проверенный лот/коллекцию батчами 1–3 и выдай компактный отчёт."
+        + "\nПлан (жёсткий бюджет времени, уложиться за 3–5 минут):\n"
+        "1. Вызови `ton_market_search(scope=\"underpriced\", deal_kind=\"auction\", max_auction_hours=168, max_price_gram=35, driver=\"auto\", limit=12)` и проверь НЕ БОЛЕЕ 3 свежих аукционов (не дублируя открытые и `recent_skipped`), обращая внимание на `driver_sales_30d` и `instant_sell_floor` (`auction_instant_arb`).\n"
+        "2. СРАЗУ запиши решения по проверенным аукционам (по 1–2 за ход, не откладывай на финал!).\n"
+        "3. Вызови `ton_market_search(scope=\"instant_sell\", min_price_gram=5, max_price_gram=25)` — если есть коллекция с `outbid_viable == true`, сделай её полный 500-деплойный скан и проверь верхний бид; если ни у одной `outbid_viable` нет — НЕ трать ходы на 10 `skip` подряд (максимум 1–2 лучших по спреду) и выдай компактный отчёт."
     )
 
 
