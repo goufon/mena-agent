@@ -136,8 +136,12 @@ def test_execute_dispatch_journal_diff_audit_jsonl_and_telegram_runs(tmp_path):
         assert len(res.closed_decisions) == 1 and res.closed_decisions[0]["id"] == d_old["id"]
         # Automatic audit catches risky `paid_cycles` warning on newly opened position
         assert any("paid_cycles" in w for w in res.audit_warnings)
-        # Command includes skills, model, --oneshot, --query-file, --max-turns
+        # Command includes skills, model, --oneshot, --query-file, --max-turns, AND C1 isolation flags (-t mena_ton, --run-budget, sandbox_cwd)
         assert "--oneshot" in captured_cmd and "--query-file" in captured_cmd and "-s" in captured_cmd
+        assert "-t" in captured_cmd and captured_cmd[captured_cmd.index("-t") + 1] == "mena_ton"
+        assert "--run-budget" in captured_cmd
+        in_dir = captured_cmd[captured_cmd.index("--in") + 1]
+        assert in_dir.endswith("sandbox_cwd") and in_dir != str(cfg.repo_dir)
         assert (cfg.logs_dir / res.prompt_file).exists()
         assert (cfg.logs_dir / res.log_file).exists()
 
@@ -189,3 +193,85 @@ def test_execute_dispatch_timeout_and_empty_audit_warning(tmp_path):
         assert res_to is not None and res_to.timed_out is True and res_to.error == "таймаут 120с"
         tg_to = format_dispatch_telegram(res_to)
         assert "таймаут 120с" in tg_to
+
+
+def test_dispatcher_event_kinds_match_watcher_and_secret_scrubbing(tmp_path, monkeypatch):
+    """Best-practices §4.4 + §1.1 + §1.4: watcher event kinds trigger portfolio_events,
+    subprocess env scrubs bot/wallet/cloud tokens, and MCP/log errors redact secrets (including trailing `-`)."""
+    import sys
+    from mena_agent.mcp.server import McpServer
+    from mena_agent.monitor.dispatcher import _default_runner
+    from mena_agent.redact import redact_secrets, scrub_subprocess_env
+
+    cfg = _cfg(tmp_path)
+    st_empty = {"run_timestamps": [], "last_run_ts": 0.0, "last_periodic_ts": NOW}
+
+    for kind in ("PORTFOLIO_FLOOR_DROP", "AUCTION_WON", "P2P_OWNER_CHANGED", "P2P_NFT_LISTED"):
+        ev = MonitorEvent(kind, "action", f"Event {kind}", collection="Toy Bears")
+        plan, reason = plan_dispatch([ev], config=cfg, state=st_empty, now_ts=NOW)
+        assert plan is not None and reason is None and plan.mode == "portfolio_events", f"{kind} missed by dispatcher!"
+
+    clean_env = scrub_subprocess_env({
+        "PATH": "/usr/bin",
+        "TELEGRAM_BOT_TOKEN": "123456789:AA" + "z" * 33,
+        "TELEGRAM_EXTRA": "secret",
+        "MY_PRIVATE_KEY": "priv_12345678",
+        "AWS_ACCESS_KEY_ID": "AKIA1234567890",
+        "TON_MNEMONIC": "word1 word2 word3",
+        "GH_TOKEN": "ghp_secret123456789",
+        "TONCENTER_API_KEY": "tc_allowed_key_1234",
+    })
+    for forbidden in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_EXTRA", "MY_PRIVATE_KEY", "AWS_ACCESS_KEY_ID", "TON_MNEMONIC", "GH_TOKEN"):
+        assert forbidden not in clean_env
+    assert clean_env["PATH"] == "/usr/bin"
+    assert clean_env["TONCENTER_API_KEY"] == "tc_allowed_key_1234"
+
+    # Both normal token and token ending with `-` in URL must be redacted
+    tok_dash = "987654321:BB" + "q" * 32 + "-"
+    redacted_url = redact_secrets(f"https://api.telegram.org/bot{tok_dash}/getUpdates")
+    assert "[REDACTED]" in redacted_url and tok_dash not in redacted_url
+
+    # Provider format redaction even when secret is not in os.environ
+    nv_fake = "nvapi-" + "A" * 24
+    assert nv_fake not in redact_secrets(f"failed auth {nv_fake}")
+
+    # MCP redacts both exception strings AND `outcome["errors"]`
+    env_secret = "tc_super_secret_key_999999"
+    monkeypatch.setenv("TONCENTER_API_KEY", env_secret)
+
+    def _boom(_args):
+        raise RuntimeError(f"upstream failed with key {env_secret} and bot {tok_dash}")
+
+    with McpServer(include_journal=False, ton_calls={"ton_nft_history": _boom}) as srv:
+        res, found = srv.call_tool("ton_nft_history", {"address": "0:" + "a" * 64})
+        assert found and res["isError"] is True
+        err_text = res["content"][0]["text"]
+        assert tok_dash not in err_text and env_secret not in err_text and "[REDACTED]" in err_text
+
+    def _ok_with_error(_args):
+        return {
+            "address": "0:" + "a" * 64,
+            "owner": None,
+            "collection": None,
+            "transfers": [],
+            "errors": [f"HTTP 429 for key {env_secret} and bot {tok_dash}"],
+        }
+
+    with McpServer(include_journal=False, ton_calls={"ton_nft_history": _ok_with_error}) as srv:
+        res2, found2 = srv.call_tool("ton_nft_history", {"address": "0:" + "a" * 64})
+        assert found2 and res2["isError"] is False
+        assert env_secret not in res2["content"][0]["text"] and tok_dash not in res2["content"][0]["text"]
+        assert env_secret not in str(res2["structuredContent"]["errors"])
+
+    # _default_runner actually scrubs env and redacts stdout written to log_path
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", tok_dash)
+    log_p = tmp_path / "runner.log"
+    rc, to, out = _default_runner(
+        [sys.executable, "-c", f"import os; print('TG=' + str(os.getenv('TELEGRAM_BOT_TOKEN'))); print('LEAK=' + {nv_fake!r})"],
+        cwd=tmp_path,
+        timeout_s=15,
+        log_path=log_p,
+    )
+    assert rc == 0 and to is False
+    assert "TG=None" in out and nv_fake not in out and "[REDACTED]" in out
+    assert nv_fake not in log_p.read_text(encoding="utf-8")

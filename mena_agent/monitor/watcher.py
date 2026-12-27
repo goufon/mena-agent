@@ -581,7 +581,7 @@ def _check_collection_bids(
             if cc.version == "marketapp_v1"
             else getgems_swap_data.collection_offer_details(st["data_boc"], cc.version or "v1")
         )
-        if co is None or not co.collection or int(co.filled_count or 0) <= 0:
+        if co is None or not co.collection or int(co.filled_count or 0) <= 0 or getattr(co, "trait_filtered", False):
             continue
         filled_offers.append({
             "contract": caddr,

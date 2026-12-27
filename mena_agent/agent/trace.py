@@ -8,17 +8,17 @@ values from the environment are cut out of every line before it is written.
 from __future__ import annotations
 
 import json
-import os
 import time
 import uuid
 from pathlib import Path
 
+from mena_agent.redact import SECRET_ENV, collect_secret_values, redact_secrets
+
 DIR = Path(".cache/traces")
-SECRET_ENV = ("GROQ_API_KEY", "TONCENTER_API_KEY", "ANTHROPIC_API_KEY", "TONAPI_KEY", "OPENROUTER_API_KEY", "NVIDIA_API_KEY")
 
 
 def _secrets() -> list[str]:
-    return [v for v in (os.environ.get(name) for name in SECRET_ENV) if v and len(v) >= 8]
+    return collect_secret_values()
 
 
 class Trace:
@@ -35,7 +35,6 @@ class Trace:
             return
         line = json.dumps({"t": round(time.time(), 3), "run": self.run_id, "event": event, **data},
                           ensure_ascii=False, default=str)
-        for secret in self._secrets:
-            line = line.replace(secret, "[REDACTED]")
+        line = redact_secrets(line, extra=self._secrets)
         with self.path.open("a", encoding="utf-8") as f:
             f.write(line + "\n")

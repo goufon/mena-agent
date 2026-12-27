@@ -22,6 +22,8 @@ from typing import Callable
 from mena_agent.chain.units import iso_time
 from mena_agent.journal import DEFAULT_PATH as DEFAULT_JOURNAL_PATH
 from mena_agent.journal import PaperJournal
+from mena_agent.journal.store import CRITICAL_SIGNAL_CODES, _extract_signal_tokens
+from mena_agent.redact import redact_secrets, scrub_subprocess_env
 
 from .notify import _esc, _fmt_msk, _short_price
 from .watcher import MonitorEvent
@@ -45,8 +47,10 @@ _PORTFOLIO_EVENT_KINDS = frozenset({
     "POSITION_TIME_STOP",
     "COLLECTION_BID_FILLED",
     "AUCTION_OUTBID",
-    "AUCTION_ENDED",
-    "FLOOR_DROP_PORTFOLIO",
+    "AUCTION_WON",
+    "PORTFOLIO_FLOOR_DROP",
+    "P2P_OWNER_CHANGED",
+    "P2P_NFT_LISTED",
 })
 _SNIPE_EVENT_KINDS = frozenset({
     "NEW_SNIPE_SALE",
@@ -65,6 +69,7 @@ _SESSION_RE = re.compile(r"Session:\s+([A-Za-z0-9._-]+)")
 class DispatcherConfig:
     model: str = DEFAULT_HERMES_MODEL
     skills: tuple[str, ...] = DEFAULT_HERMES_SKILLS
+    toolsets: tuple[str, ...] = ("mena_ton",)
     max_turns: int = 16
     timeout_s: int = 600
     cooldown_s: float = 900.0
@@ -324,38 +329,41 @@ def plan_dispatch(
 
 
 def _default_runner(cmd: list[str], *, cwd: Path, timeout_s: int, log_path: Path) -> tuple[int, bool, str]:
-    """Run Hermes subprocess with strict timeout, capturing combined output to `log_path`."""
+    """Run Hermes subprocess with strict timeout, scrubbed env, and redacted log output."""
+    clean_env = scrub_subprocess_env()
     try:
         proc = subprocess.run(
             cmd,
             cwd=str(cwd),
+            env=clean_env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             timeout=timeout_s,
             check=False,
         )
-        out = proc.stdout or ""
+        out = redact_secrets(proc.stdout or "")
         log_path.write_text(out, encoding="utf-8")
         return proc.returncode, False, out
     except subprocess.TimeoutExpired as exc:
         out = ""
         if exc.stdout:
             out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else str(exc.stdout)
-        out += f"\n[AUTO-DISPATCH TIMEOUT after {timeout_s}s]\n"
+        out = redact_secrets(out + f"\n[AUTO-DISPATCH TIMEOUT after {timeout_s}s]\n")
         log_path.write_text(out, encoding="utf-8")
         return 124, True, out
     except OSError as exc:
-        out = f"[AUTO-DISPATCH OS ERROR: {exc}]\n"
+        out = redact_secrets(f"[AUTO-DISPATCH OS ERROR: {exc}]\n")
         log_path.write_text(out, encoding="utf-8")
         return 127, False, out
 
 
-def _snapshot_journal(j: PaperJournal) -> tuple[int, set[int]]:
+def _snapshot_journal(j: PaperJournal) -> tuple[int, set[int], dict[int, str]]:
     rows = j.list_decisions(limit=500)
     max_id = max((int(r["id"]) for r in rows), default=0)
     closed_ids = {int(r["id"]) for r in rows if r["status"] == "closed"}
-    return max_id, closed_ids
+    open_actions = {int(r["id"]): str(r["action"]) for r in rows if r["status"] == "open"}
+    return max_id, closed_ids, open_actions
 
 
 def _append_run_record(path: Path, record: dict) -> None:
@@ -386,9 +394,13 @@ def execute_dispatch(
     own_j = journal is None
     j = journal or PaperJournal(journal_path)
     try:
-        prev_max_id, prev_closed_ids = _snapshot_journal(j)
+        prev_max_id, prev_closed_ids, prev_open_actions = _snapshot_journal(j)
 
         hermes_bin = config.hermes_bin or shutil.which("hermes") or str(Path.home() / ".local" / "bin" / "hermes")
+        # Isolate autonomous LLM runs: empty working dir (no .env / repo files) + strict MCP-only toolset allowlist!
+        sandbox_cwd = config.logs_dir / "sandbox_cwd"
+        sandbox_cwd.mkdir(parents=True, exist_ok=True)
+        run_budget_s = max(60, int(config.timeout_s) - 30)
         cmd = [
             hermes_bin,
             "chat",
@@ -396,18 +408,22 @@ def execute_dispatch(
             "-m",
             config.model,
             "--in",
-            str(config.repo_dir),
+            str(sandbox_cwd),
             "--query-file",
             str(prompt_path),
             "-s",
             ",".join(config.skills),
             "--max-turns",
             str(config.max_turns),
+            "--run-budget",
+            str(run_budget_s),
             "-v",
         ]
+        if config.toolsets:
+            cmd.extend(["-t", ",".join(config.toolsets)])
         run_fn = runner or _default_runner
         t0 = time.monotonic()
-        exit_code, timed_out, raw_out = run_fn(cmd, cwd=config.repo_dir, timeout_s=config.timeout_s, log_path=log_path)
+        exit_code, timed_out, raw_out = run_fn(cmd, cwd=sandbox_cwd, timeout_s=config.timeout_s, log_path=log_path)
         duration_s = max(0.0, time.monotonic() - t0)
 
         m_sess = _SESSION_RE.search(raw_out or "")
@@ -415,7 +431,18 @@ def execute_dispatch(
 
         # After-run journal diff + lightweight automatic audit
         all_after = j.list_decisions(limit=500)
-        new_decisions = sorted([r for r in all_after if int(r["id"]) > prev_max_id], key=lambda x: int(x["id"]))
+        new_decisions = sorted(
+            [
+                r for r in all_after
+                if int(r["id"]) > prev_max_id
+                or (
+                    r["status"] == "open"
+                    and int(r["id"]) in prev_open_actions
+                    and str(r["action"]) != prev_open_actions[int(r["id"])]
+                )
+            ],
+            key=lambda x: int(x["id"]),
+        )
         closed_decisions = sorted(
             [r for r in all_after if r["status"] == "closed" and int(r["id"]) not in prev_closed_ids],
             key=lambda x: int(x["id"]),
@@ -425,10 +452,13 @@ def execute_dispatch(
         audit_warnings: list[str] = []
         if exit_code == 0 and plan.events and not new_decisions and not closed_decisions:
             audit_warnings.append("Hermes завершился с кодом 0, но не записал ни одного решения/закрытия")
+        _AUDIT_RISK_SIGNALS = CRITICAL_SIGNAL_CODES | {
+            "paid_cycles", "round_trips", "two_sample_spread", "unproven_trait_asking_wall",
+        }
         for nd in new_decisions:
             if nd["status"] == "open":
-                sigs = set(nd.get("signals") or [])
-                risky = sorted(sigs & {"paid_cycles", "round_trips", "two_sample_spread", "unproven_trait_asking_wall"})
+                sig_tokens = set().union(*(_extract_signal_tokens(str(s)) for s in (nd.get("signals") or []))) if nd.get("signals") else set()
+                risky = sorted(sig_tokens & _AUDIT_RISK_SIGNALS)
                 if risky:
                     audit_warnings.append(f"#{nd['id']} ({nd.get('collection')}) открыта с warning: {', '.join(risky)}")
 

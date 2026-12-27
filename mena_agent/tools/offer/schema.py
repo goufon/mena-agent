@@ -122,6 +122,7 @@ def build_offer(
     offer_message: str | None = None,
     response_message: str | None = None,
     listing_comment: str | None = None,
+    allow_empty: bool = False,
 ) -> dict:
     """Validate and construct a normalized Offer dict. Pure: no network."""
     if kind not in KINDS:
@@ -133,7 +134,8 @@ def build_offer(
 
     s1 = _side(side1, "side1")
     s2 = _side(side2, "side2")
-    if not (s1["gram_nano"] or s1["nfts"] or s1["jettons"] or s2["gram_nano"] or s2["nfts"] or s2["jettons"]):
+    has_assets = bool(s1["gram_nano"] or s1["nfts"] or s1["jettons"] or s2["gram_nano"] or s2["nfts"] or s2["jettons"])
+    if not has_assets and not (allow_empty and contract_address):
         raise OfferError("оффер пустой: ни одна из сторон не передаёт ни GRAM, ни NFT, ни жетонов")
 
     contract = None

@@ -447,9 +447,21 @@ def _collection_instant_sell_floor(
         if co.complete or (co.finish_at and co.finish_at <= now_ts):
             continue
         # Only collection-wide Instant Sell bids guarantee exit for any NFT in the collection
-        if getattr(co, "whitelist_url", None) or getattr(co, "attributes", ()):
+        if (
+            getattr(co, "trait_filtered", False)
+            or getattr(co, "merkle_root_hex", None)
+            or getattr(co, "whitelist_url", None)
+            or getattr(co, "attributes", ())
+        ):
             continue
         p_nano = int(co.price_per_item_nano)
+        bal_raw = st.get("balance")
+        if bal_raw is not None:
+            try:
+                if int(bal_raw) < p_nano:
+                    continue
+            except (TypeError, ValueError):
+                pass
         fee_pct = co.fee_percent if co.fee_percent is not None else Fraction(2)
         roy_pct = co.royalty_percent if co.royalty_percent is not None else Fraction(0)
         net_factor = max(Fraction(0), Fraction(1) - (fee_pct + roy_pct) / Fraction(100))
@@ -659,7 +671,14 @@ def _trait_sales_30d(
             continue
         if ctype == "fixprice_sale":
             sd = sale_data.details(boc, ver)
-            if sd is None or not sd.owner or no == sd.owner or sd.jettons or sd.nano < 10**9:
+            if (
+                sd is None
+                or not sd.owner
+                or no == sd.owner
+                or sd.jettons
+                or sd.nano < 10**9
+                or sale_data.is_untrusted_marketplace(sd, ver, registry) is not None
+            ):
                 continue
             sale_prices_nano.append(int(sd.nano))
             if ut and (last_sale_ts is None or ut > last_sale_ts):
@@ -796,7 +815,7 @@ def _collection_liquidity(
         if not boc:
             continue
         sd = sale_data.details(boc, ver)
-        if sd is None or not sd.owner:
+        if sd is None or not sd.owner or sale_data.is_untrusted_marketplace(sd, ver, registry) is not None:
             continue
         if no != sd.owner:
             confirmed_sales += 1

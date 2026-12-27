@@ -271,9 +271,10 @@ def _current_owner(
             if sd.owner and sd.owner != owner:
                 out["real_owner"] = sd.owner
             out["sale_price_gram"] = fmt(Fraction(sd.nano, 10**GRAM_DECIMALS))
-            fw = registry.fee_wallets.get(sd.fee_wallet) if sd.fee_wallet else None
-            if fw and fw.confirmed:
-                out["sale_marketplace"] = fw.marketplace
+            if sale_data.is_untrusted_marketplace(sd, code.version, registry) is None:
+                fw = registry.fee_wallets.get(sd.fee_wallet) if sd.fee_wallet else None
+                if fw and fw.confirmed:
+                    out["sale_marketplace"] = fw.marketplace
         return out
     item_code = registry.contract_codes.get(item.get("code_hash"))
     if item_code is not None and item_code.type == "telemint" and out["on_sale"]:

@@ -33,11 +33,21 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str], set[str]]] = [
     ("google_key", re.compile(r"\bAIzaSy[A-Za-z0-9_-]{20,}\b"), set()),
     ("openrouter_key", re.compile(r"\bsk-or-v1-[A-Za-z0-9]{20,}\b"), set()),
     ("openai_key", re.compile(r"\bsk-proj-[A-Za-z0-9_-]{20,}\b"), set()),
+    ("telegram_bot_token", re.compile(r"(?<![A-Za-z0-9])(?:bot)?\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])"), set()),
     ("private_key_block", re.compile(r"BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY"), set()),
     (
         "secret_assignment",
-        re.compile(r"\b(?:TONCENTER|GROQ|OPENROUTER|NVIDIA|ANTHROPIC|OPENAI)_API_KEY\s*=\s*['\"]?[A-Za-z0-9_/-]{20,}"),
+        re.compile(
+            r"\b(?:TONCENTER|GROQ|OPENROUTER|NVIDIA|ANTHROPIC|OPENAI|GETGEMS)_API_KEY\s*=\s*['\"]?[A-Za-z0-9_/-]{20,}"
+        ),
         {"tests/test_agent.py"},
+    ),
+    (
+        "wallet_or_bot_secret",
+        re.compile(
+            r"\b(?:TELEGRAM_BOT_TOKEN|TON_MNEMONIC|WALLET_MNEMONIC|SEED_PHRASE|TON_PRIVATE_KEY)\s*=\s*['\"]?[A-Za-z0-9_:\s-]{20,}"
+        ),
+        set(),
     ),
 ]
 

@@ -8,14 +8,17 @@ never floating-point drift or LLM arithmetic in PnL calculations.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import time
+import unicodedata
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
 from mena_agent.chain.units import GRAM_DECIMALS, fmt, iso_time
 from mena_agent.ton.address import AddressError, normalize
+from mena_agent.untrusted import clean as clean_untrusted, looks_like_instruction
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / ".cache" / "paper_journal.sqlite"
 DEFAULT_BANKROLL_GRAM = 500
@@ -129,6 +132,84 @@ def _gram(nano: int | None) -> str | None:
     if nano is None:
         return None
     return fmt(Fraction(nano, _UNIT))
+
+
+CRITICAL_SIGNAL_CODES = frozenset({
+    "nft_auction_locked",
+    "seller_controls_sale_marketplace",
+    "untrusted_sale_marketplace",
+    "contract_invalid_workchain",
+    "contract_data_unreadable",
+    "contract_terms_mismatch",
+    "contract_price_mismatch",
+    "contract_limit_exceeded",
+    "foreign_supervisor",
+    "escrow_variant_mismatch",
+    "escrow_already_finalized",
+    "escrow_required_zero",
+    "sale_already_complete",
+    "offer_already_complete",
+    "offer_expired",
+    "offer_underfunded",
+    "bundle_expired",
+    "swap_expired",
+    "auction_canceled",
+    "auction_already_ended",
+    "auction_broken_state",
+    "fragment_not_on_sale",
+    "nft_not_found",
+    "nft_is_sbt",
+    "nft_burned",
+    "nft_in_telegram",
+    "nft_not_owned_by_side",
+    "nft_trap",
+    "fake_collection",
+    "duplicate_nft_both_sides",
+    "gram_below_dust",
+    "jetton_decimals_mismatch",
+    "fake_jetton_symbol",
+    "stonfi_fake",
+    "stonfi_honeypot",
+    "fake_launchpad",
+    "sell_check_zero",
+    "name_like_verified",
+})
+_CRITICAL_SIGNAL_CODES = CRITICAL_SIGNAL_CODES
+_UNIQUE_OPEN_ACTIONS = frozenset({"buy", "bid", "watch_auction"})
+_REAL_MARKET_OUTCOMES = frozenset({
+    "sold",
+    "bid_won",
+    "filled",
+    "outbid",
+    "offer_accepted",
+    "offer_rejected",
+    "mark_to_market",
+})
+_SIGNAL_TOKEN_RE = re.compile(r"[a-z0-9_]+")
+
+
+def _extract_signal_tokens(sig: str) -> set[str]:
+    return set(_SIGNAL_TOKEN_RE.findall(sig.lower()))
+
+
+def _check_safe_lesson_text(text: str, field_name: str) -> None:
+    """Reject hidden invisible chars (Cf/Cc) and prompt-injection patterns in L2 lessons (OWASP ASI06)."""
+    cleaned = clean_untrusted(text)
+    flags = set(cleaned.get("flags") or ())
+    if "invisible_chars" in flags:
+        raise ValueError(
+            f"{field_name} содержит невидимые/управляющие символы (prompt injection) и отклонён"
+        )
+    # Check full NFKC-normalized text (not truncated to 300 chars) so late-offset injections cannot slip past.
+    stripped = "".join(
+        ch for ch in unicodedata.normalize("NFKC", text)
+        if unicodedata.category(ch) != "Cf" and (unicodedata.category(ch) != "Cc" or ch in "\n\t")
+    )
+    if "instruction_like" in flags or looks_like_instruction(stripped):
+        raise ValueError(
+            f"{field_name} похож на мета-инструкцию для агента (prompt injection) и отклонён — "
+            "записывай только лаконичное торговое наблюдение"
+        )
 
 
 def _opt_address(addr: str | None, label: str) -> str | None:
@@ -326,6 +407,8 @@ class PaperJournal:
             raise ValueError("thesis не может быть пустым: укажи причину решения")
 
         entry_nano = _to_nano(entry_gram)
+        if action != "skip" and entry_nano <= 0:
+            raise ValueError(f"entry_gram должен быть > 0 для action={action!r}")
         target_nano = _to_nano(target_exit_gram, allow_none=True)
         fee_nano = _to_nano(est_fee_gram)
         asset_norm = _opt_address(asset_address, "asset_address")
@@ -335,6 +418,27 @@ class PaperJournal:
         )
 
         sigs = [str(s).strip() for s in (signals or []) if str(s).strip()]
+        if action != "skip":
+            sig_tokens = set().union(*(_extract_signal_tokens(s) for s in sigs)) if sigs else set()
+            crit_hit = sorted(sig_tokens & CRITICAL_SIGNAL_CODES)
+            if crit_hit:
+                raise ValueError(
+                    f"нельзя открывать сделку с CRITICAL-сигналом ({', '.join(crit_hit)}) — используй action='skip'"
+                )
+        promoted_row = None
+        if action in _UNIQUE_OPEN_ACTIONS and asset_norm:
+            dup = self._db.execute(
+                "SELECT * FROM decisions WHERE status = 'open' AND asset_address = ? "
+                "AND action IN ('buy', 'bid', 'watch_auction') LIMIT 1",
+                (asset_norm,),
+            ).fetchone()
+            if dup is not None:
+                if action == "bid" and dup["action"] == "watch_auction":
+                    promoted_row = dup
+                else:
+                    raise ValueError(
+                        f"по этому NFT уже открыта позиция #{dup['id']} ({dup['action']}) — сначала закрой её или не дублируй вход"
+                    )
         warnings: list[str] = []
         if action in ("buy", "bid", "make_offer", "swap") and not offer_checked:
             w = "сделка записана без предварительной проверки ton_check_offer"
@@ -361,22 +465,64 @@ class PaperJournal:
 
         ts = iso_time(now_ts if now_ts is not None else int(time.time()))
         with self._db:
-            cur = self._db.execute(
-                """INSERT INTO decisions(
-                    created_at, action, status, asset_address, collection, marketplace,
-                    contract_address, entry_nano, target_exit_nano, est_fee_nano,
-                    offer_checked, thesis, signals_json, strategy
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    ts, action, status, asset_norm,
-                    (collection or "").strip() or None,
-                    (marketplace or "").strip() or None,
-                    contract_norm, entry_nano, target_nano, fee_nano,
-                    1 if offer_checked else 0, thesis_clean, json.dumps(sigs, ensure_ascii=False), strat_clean,
-                ),
-            )
-            row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (cur.lastrowid,)).fetchone()
+            if promoted_row is not None:
+                prev_thesis = promoted_row["thesis"]
+                merged_thesis = (
+                    f"{prev_thesis} | Ставка bid ({ts[:10]}, max_bid {_gram(entry_nano)} GRAM): {thesis_clean}"
+                    if thesis_clean != prev_thesis else prev_thesis
+                )
+                prev_strat = promoted_row["strategy"] if ("strategy" in promoted_row.keys() and promoted_row["strategy"]) else strat_clean
+                final_strat = strategy or prev_strat
+                prev_sigs = json.loads(promoted_row["signals_json"] or "[]")
+                merged_sigs = list(dict.fromkeys([*prev_sigs, *sigs]))
+                self._db.execute(
+                    """UPDATE decisions
+                       SET action = 'bid',
+                           collection = COALESCE(?, collection),
+                           marketplace = COALESCE(?, marketplace),
+                           contract_address = COALESCE(?, contract_address),
+                           entry_nano = ?,
+                           target_exit_nano = COALESCE(?, target_exit_nano),
+                           est_fee_nano = ?,
+                           offer_checked = CASE WHEN ? = 1 THEN 1 ELSE offer_checked END,
+                           thesis = ?,
+                           signals_json = ?,
+                           strategy = ?
+                       WHERE id = ?""",
+                    (
+                        (collection or "").strip() or None,
+                        (marketplace or "").strip() or None,
+                        contract_norm,
+                        entry_nano,
+                        target_nano,
+                        fee_nano,
+                        1 if offer_checked else 0,
+                        merged_thesis,
+                        json.dumps(merged_sigs, ensure_ascii=False),
+                        final_strat,
+                        promoted_row["id"],
+                    ),
+                )
+                row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (promoted_row["id"],)).fetchone()
+            else:
+                cur = self._db.execute(
+                    """INSERT INTO decisions(
+                        created_at, action, status, asset_address, collection, marketplace,
+                        contract_address, entry_nano, target_exit_nano, est_fee_nano,
+                        offer_checked, thesis, signals_json, strategy
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        ts, action, status, asset_norm,
+                        (collection or "").strip() or None,
+                        (marketplace or "").strip() or None,
+                        contract_norm, entry_nano, target_nano, fee_nano,
+                        1 if offer_checked else 0, thesis_clean, json.dumps(sigs, ensure_ascii=False), strat_clean,
+                    ),
+                )
+                row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (cur.lastrowid,)).fetchone()
         out = _row_to_decision(row)
+        if promoted_row is not None:
+            out["promoted_from_watch"] = True
         starting, reserved, realized = self._cash_state()
         avail_after = starting + realized - reserved
         equity = starting + realized
@@ -398,6 +544,7 @@ class PaperJournal:
         exit_gram: float | int | str | None = None,
         actual_entry_gram: float | int | str | None = None,
         actual_fee_gram: float | int | str | None = None,
+        asset_address: str | None = None,
         notes: str | None = None,
         now_ts: int | None = None,
     ) -> dict:
@@ -459,6 +606,17 @@ class PaperJournal:
                     f"actual_entry_gram ({_gram(fill_nano)}) выше цены collection_bid ({_gram(row['entry_nano'])})"
                 )
             new_fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
+            filled_asset = _opt_address(asset_address, "asset_address") or row["asset_address"]
+            if filled_asset and filled_asset != row["asset_address"]:
+                dup = self._db.execute(
+                    "SELECT id, action FROM decisions WHERE status = 'open' AND asset_address = ? "
+                    "AND action IN ('buy', 'bid', 'watch_auction') AND id != ? LIMIT 1",
+                    (filled_asset, decision_id),
+                ).fetchone()
+                if dup is not None:
+                    raise ValueError(
+                        f"по этому NFT уже открыта позиция #{dup['id']} ({dup['action']}) — нельзя перевести collection_bid в дубль"
+                    )
             note_clean = (notes or "").strip()
             updated_thesis = row["thesis"]
             if note_clean:
@@ -468,9 +626,9 @@ class PaperJournal:
             with self._db:
                 self._db.execute(
                     """UPDATE decisions
-                       SET action = 'buy', entry_nano = ?, est_fee_nano = ?, thesis = ?
+                       SET action = 'buy', asset_address = ?, entry_nano = ?, est_fee_nano = ?, thesis = ?
                        WHERE id = ?""",
-                    (fill_nano, new_fee_nano, updated_thesis, decision_id),
+                    (filled_asset, fill_nano, new_fee_nano, updated_thesis, decision_id),
                 )
                 updated = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
             out = _row_to_decision(updated)
@@ -797,19 +955,30 @@ class PaperJournal:
         rule_clean = (rule or "").strip()
         if not rule_clean:
             raise ValueError("rule не может быть пустым")
+        _check_safe_lesson_text(rule_clean, "rule")
+        coll_clean = (collection or "").strip() or None
+        if coll_clean:
+            _check_safe_lesson_text(coll_clean, "collection")
 
         ev_clean: list[int] = []
+        closed_evidence = 0
         for eid in evidence_ids or []:
             if not isinstance(eid, int) or isinstance(eid, bool) or eid <= 0:
                 raise ValueError(f"evidence_ids должны быть положительными ID записей L1, получено: {eid!r}")
-            exists = self._db.execute("SELECT 1 FROM decisions WHERE id = ?", (eid,)).fetchone()
-            if exists is None:
+            row_ev = self._db.execute("SELECT status, outcome FROM decisions WHERE id = ?", (eid,)).fetchone()
+            if row_ev is None:
                 raise ValueError(f"запись L1 #{eid} не найдена в журнале")
             if eid not in ev_clean:
                 ev_clean.append(eid)
+                if row_ev["status"] == "closed" and row_ev["outcome"] in _REAL_MARKET_OUTCOMES:
+                    closed_evidence += 1
+        if confidence == "validated" and closed_evidence < 2:
+            raise ValueError(
+                f"для confidence='validated' нужно минимум 2 закрытые сделки L1 с рыночным исходом в evidence_ids "
+                f"(сейчас подходящих: {closed_evidence}) — используй confidence='hypothesis'"
+            )
 
         ts = iso_time(now_ts if now_ts is not None else int(time.time()))
-        coll_clean = (collection or "").strip() or None
         with self._db:
             if lesson_id is not None:
                 existing = self._db.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()

@@ -185,13 +185,15 @@ def is_untrusted_marketplace(sd: SaleDetails, version: str, registry) -> str | N
 
     In Getgems `v4r1` (and `v3r3`), the `marketplace` address holds admin privileges — notably
     `v4r1` opcode `0x0000022b` can send arbitrary messages from the sale contract, letting a
-    malicious seller start a hidden Fragment Teleitem auction (`0x487a8e81`) on the escrowed NFT
-    so buyer purchases pay out GRAM to the seller while the NFT transfer bounces with exit=214.
+    malicious seller (even via a second wallet with a non-zero fee!) start a hidden Fragment
+    Teleitem auction (`0x487a8e81`) on the escrowed NFT so buyer purchases pay out GRAM while
+    the NFT transfer bounces with exit=214.
 
     Returns:
-      - `"seller_is_marketplace"` when `sd.marketplace == sd.owner` (direct self-admin honeypot risk),
-      - `"untrusted_zero_fee_marketplace"` when a v3r3/v4r1 contract has an unverified marketplace
-        address (not in registry factories/fee_wallets) combined with 0% marketplace fee,
+      - `"missing_marketplace"` when `sd.marketplace` is absent on `v3r3`/`v4r1`,
+      - `"seller_is_marketplace"` when `sd.marketplace == sd.owner`,
+      - `"untrusted_marketplace"` when a `v3r3`/`v4r1` contract's `marketplace` is not in
+        `registry.factories` or `registry.fee_wallets` (regardless of `fee_percent`),
       - `None` otherwise (e.g. Fragment `gift_v1` where no `marketplace` admin exists, or verified
         Getgems/Marketapp sales).
     """
@@ -199,13 +201,14 @@ def is_untrusted_marketplace(sd: SaleDetails, version: str, registry) -> str | N
         return None
     mp = sd.marketplace
     if not mp:
-        return None
+        return "missing_marketplace"
     if sd.owner and mp == sd.owner:
         return "seller_is_marketplace"
-    if registry is not None:
-        known_mp = (mp in registry.factories) or (mp in registry.fee_wallets)
-        if not known_mp and sd.fee_percent is not None and sd.fee_percent == 0:
-            return "untrusted_zero_fee_marketplace"
+    if registry is None:
+        return "untrusted_marketplace"
+    known_mp = (mp in registry.factories) or (mp in registry.fee_wallets)
+    if not known_mp:
+        return "untrusted_marketplace"
     return None
 
 

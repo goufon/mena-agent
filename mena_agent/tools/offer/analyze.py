@@ -211,7 +211,16 @@ def _check_contract(
                 f"эскроу в фазе SETUP: ещё не разрешены кошельки жетонов (ожидается ответов минтеров: {parsed.pending_wallets})",
                 contract=addr, phase=phase_name, pending_wallets=parsed.pending_wallets,
             ))
-        # 4. Parties mismatch between UI offer and on-chain escrow
+        # 4. Parties & workchain mismatch between UI offer and on-chain escrow
+        _check_workchains(
+            {
+                "owner1": parsed.owner1,
+                "owner2": parsed.owner2,
+                "fee_wallet": parsed.fee_wallet,
+                "supervisor": parsed.supervisor,
+            },
+            found, addr,
+        )
         s1_side = offer["sides"]["side1"]
         s2_side = offer["sides"]["side2"]
         s1_w = s1_side["wallet"]
@@ -325,6 +334,16 @@ def _check_contract(
             "fee_wallet": ms.fee_wallet,
             "marketplace": ms.marketplace,
         }
+        _check_workchains(
+            {
+                "fee_wallet": ms.fee_wallet,
+                "marketplace": ms.marketplace,
+                "side1_owner": ms.side1.owner,
+                "side2_owner": ms.side2.owner,
+                "jetton_master": ms.jetton_master,
+            },
+            found, addr,
+        )
         _check_market_fees(ms.fee_percent, None, ms.fee_wallet, ms.marketplace, registry, out, found, addr)
         fw = registry.fee_wallets.get(ms.fee_wallet) if ms.fee_wallet else None
         fee_ok = bool(fw and fw.confirmed and fw.marketplace == escrow.marketplace)
@@ -390,66 +409,90 @@ def _check_contract(
         if cc.type == "fixprice_sale" and cc.version in sale_data.VERSIONS and state.get("data_boc"):
             sd = sale_data.details(state["data_boc"], cc.version)
             sp = sale_data.price(state["data_boc"], cc.version) if sd is None else sd
-            if sp is not None:
-                out["sale_price_gram"] = _gram(sp.nano) if sp.nano else None
-                out["sale_complete"] = sp.complete
-                if sd is not None:
-                    _check_workchains(
-                        {
-                            "fee_wallet": sd.fee_wallet,
-                            "royalty_address": sd.royalty_address,
-                            "marketplace": sd.marketplace,
-                            "owner": sd.owner,
-                            "nft": sd.nft,
-                        },
-                        found, addr,
-                    )
-                    _check_market_fees(sd.fee_percent, sd.royalty_percent, sd.fee_wallet, sd.marketplace, registry, out, found, addr)
-                    untrusted_mp = sale_data.is_untrusted_marketplace(sd, cc.version, registry)
-                    if untrusted_mp == "seller_is_marketplace":
-                        out.pop("confirmed_marketplace", None)
-                        found.append(_signal(
-                            "seller_controls_sale_marketplace", "critical",
-                            "HONEYPOT / FRONT-RUN РИСК: продавец указал свой же кошелёк как marketplace контракта продажи — "
-                            "в Getgems v4r1/v3r3 это даёт продавцу админ-опкод (0x0000022b), позволяющий заблокировать "
-                            "Teleitem NFT скрытым аукционом (exit=214 при покупке) или вывести NFT без возврата средств",
-                            contract=addr, marketplace=sd.marketplace, owner=sd.owner, version=cc.version,
-                        ))
-                    elif untrusted_mp == "untrusted_zero_fee_marketplace":
-                        out.pop("confirmed_marketplace", None)
-                        found.append(_signal(
-                            "untrusted_sale_marketplace", "critical",
-                            "неподтверждённый администратор marketplace в прямом контракте продажи (0% комиссия): "
-                            "неизвестный адрес marketplace обладает админ-правами (вкл. опкод 0x0000022b в v4r1) и может "
-                            "заблокировать передачу NFT при покупке",
-                            contract=addr, marketplace=sd.marketplace, owner=sd.owner, version=cc.version,
-                        ))
-                    elif (
-                        cc.version == "v4r1"
-                        and sd.marketplace
-                        and sd.marketplace not in registry.factories
-                        and sd.marketplace not in registry.fee_wallets
-                    ):
-                        out.pop("confirmed_marketplace", None)
-                        found.append(_signal(
-                            "untrusted_v4r1_marketplace", "high",
-                            "неизвестный адрес marketplace в контракте v4r1 (не входит в реестр площадок): "
-                            "этот адрес обладает админ-опкодом 0x0000022b и может управлять NFT внутри контракта",
-                            contract=addr, marketplace=sd.marketplace, owner=sd.owner, version=cc.version,
-                        ))
-                if sp.complete:
+            if sp is None:
+                found.append(_signal(
+                    "contract_data_unreadable", "critical",
+                    "данные контракта продажи не разобрались по известной схеме — условия не подтверждены",
+                    contract=addr, version=cc.version,
+                ))
+                return out
+            out["sale_price_gram"] = _gram(sp.nano) if sp.nano else None
+            out["sale_complete"] = sp.complete
+            if sd is not None:
+                _check_workchains(
+                    {
+                        "fee_wallet": sd.fee_wallet,
+                        "royalty_address": sd.royalty_address,
+                        "marketplace": sd.marketplace,
+                        "owner": sd.owner,
+                        "nft": sd.nft,
+                    },
+                    found, addr,
+                )
+                _check_market_fees(sd.fee_percent, sd.royalty_percent, sd.fee_wallet, sd.marketplace, registry, out, found, addr)
+                untrusted_mp = sale_data.is_untrusted_marketplace(sd, cc.version, registry)
+                if untrusted_mp == "seller_is_marketplace":
+                    out.pop("confirmed_marketplace", None)
                     found.append(_signal(
-                        "sale_already_complete", "critical",
-                        "контракт продажи уже завершён или отменён — покупка по нему неактуальна",
-                        contract=addr,
+                        "seller_controls_sale_marketplace", "critical",
+                        "HONEYPOT / FRONT-RUN РИСК: продавец указал свой же кошелёк как marketplace контракта продажи — "
+                        "в Getgems v4r1/v3r3 это даёт продавцу админ-опкод (0x0000022b), позволяющий заблокировать "
+                        "Teleitem NFT скрытым аукционом (exit=214 при покупке) или вывести NFT без возврата средств",
+                        contract=addr, marketplace=sd.marketplace, owner=sd.owner, version=cc.version,
                     ))
-                expected_nano = offer["sides"]["side2"]["gram_nano"]
-                if expected_nano and sp.nano and sp.nano != expected_nano:
+                elif untrusted_mp in ("untrusted_marketplace", "missing_marketplace"):
+                    out.pop("confirmed_marketplace", None)
                     found.append(_signal(
-                        "contract_price_mismatch", "critical",
-                        f"цена в контракте продажи ({_gram(sp.nano)} GRAM) не совпадает с ценой в оффере ({_gram(expected_nano)} GRAM)",
-                        contract=addr, expected_gram=_gram(expected_nano), actual_gram=_gram(sp.nano),
+                        "untrusted_sale_marketplace", "critical",
+                        "HONEYPOT / FRONT-RUN РИСК: неизвестный адрес marketplace в контракте продажи "
+                        "(не входит в реестр подтверждённых площадок): в v4r1/v3r3 этот адрес обладает админ-правами "
+                        "(вкл. опкод 0x0000022b) и может заблокировать передачу NFT при любой комиссии",
+                        contract=addr, marketplace=sd.marketplace, owner=sd.owner, version=cc.version,
                     ))
+                s1_nfts = offer["sides"]["side1"]["nfts"]
+                if s1_nfts and sd.nft and set(s1_nfts) != {sd.nft}:
+                    found.append(_signal(
+                        "contract_terms_mismatch", "critical",
+                        "NFT внутри контракта продажи не совпадает с NFT в оффере",
+                        contract=addr, expected_nfts=s1_nfts, actual_nft=sd.nft,
+                    ))
+                s1_wallet = offer["sides"]["side1"]["wallet"]
+                if s1_wallet and sd.owner and sd.owner != s1_wallet:
+                    found.append(_signal(
+                        "contract_terms_mismatch", "critical",
+                        "продавец внутри контракта продажи не совпадает со стороной 1 оффера",
+                        contract=addr, expected_owner=s1_wallet, actual_owner=sd.owner,
+                    ))
+                s2_jettons = offer["sides"]["side2"]["jettons"]
+                if s2_jettons:
+                    if not sd.jettons:
+                        found.append(_signal(
+                            "contract_terms_mismatch", "critical",
+                            "оффер заявляет оплату жетоном, но в контракте продажи нет цен в жетонах",
+                            contract=addr,
+                        ))
+                    else:
+                        contract_amounts = set(sd.jettons.values())
+                        if len(s2_jettons) > len(sd.jettons) or any(int(j["amount"]) not in contract_amounts for j in s2_jettons):
+                            found.append(_signal(
+                                "contract_price_mismatch", "critical",
+                                "сумма или состав жетонов в контракте продажи не совпадает с оффером",
+                                contract=addr,
+                            ))
+            if sp.complete:
+                found.append(_signal(
+                    "sale_already_complete", "critical",
+                    "контракт продажи уже завершён или отменён — покупка по нему неактуальна",
+                    contract=addr,
+                ))
+            expected_nano = offer["sides"]["side2"]["gram_nano"]
+            s2_jettons = offer["sides"]["side2"]["jettons"]
+            if (expected_nano and sp.nano != expected_nano) or (expected_nano == 0 and not s2_jettons and sp.nano > 0 and offer["sides"]["side1"]["nfts"]):
+                found.append(_signal(
+                    "contract_price_mismatch", "critical",
+                    f"цена в контракте продажи ({_gram(sp.nano)} GRAM) не совпадает с ценой в оффере ({_gram(expected_nano)} GRAM)",
+                    contract=addr, expected_gram=_gram(expected_nano), actual_gram=_gram(sp.nano),
+                ))
             return out
 
         if cc.type == "auction" and cc.version in auction_data.VERSIONS and state.get("data_boc"):
@@ -728,6 +771,15 @@ def _check_contract(
                 "commission_gainer": gs.commission_gainer,
                 "supervisor": gs.supervisor,
             }
+            _check_workchains(
+                {
+                    "left_trader": gs.left.trader,
+                    "right_trader": gs.right.trader,
+                    "commission_gainer": gs.commission_gainer,
+                    "supervisor": gs.supervisor,
+                },
+                found, addr,
+            )
             _check_market_fees(gs.fee_percent, None, gs.commission_gainer, None, registry, out, found, addr)
             if gs.supervisor:
                 sup = registry.supervisors.get(gs.supervisor)
@@ -786,13 +838,42 @@ def _check_contract(
                 "collection_in_registry": coll_entry is not None,
                 "collection_registry_name": coll_entry.name if coll_entry else None,
             }
-            if getattr(co, "whitelist_url", None) or getattr(co, "attributes", None):
+            if (
+                getattr(co, "trait_filtered", False)
+                or getattr(co, "merkle_root_hex", None)
+                or getattr(co, "whitelist_url", None)
+                or getattr(co, "attributes", None)
+            ):
                 out["collection_offer"]["trait_filtered"] = True
+            _check_workchains(
+                {
+                    "marketplace": co.marketplace,
+                    "fee_wallet": co.fee_wallet,
+                    "royalty_address": co.royalty_address,
+                    "buyer": co.buyer,
+                    "collection": co.collection,
+                },
+                found, addr,
+            )
             _check_market_fees(co.fee_percent, co.royalty_percent, co.fee_wallet, co.marketplace, registry, out, found, addr)
-            if co.complete:
+            slots_full = co.total_count is not None and int(co.filled_count or 0) >= int(co.total_count)
+            is_done = bool(co.complete or slots_full)
+            bal_raw = state.get("balance")
+            if not is_done and bal_raw is not None:
+                try:
+                    bal_nano = int(bal_raw)
+                except (TypeError, ValueError):
+                    bal_nano = None
+                if bal_nano is not None and co.price_per_item_nano > 0 and bal_nano < co.price_per_item_nano:
+                    found.append(_signal(
+                        "offer_underfunded", "critical",
+                        f"на контракте коллекционного оффера недостаточно GRAM ({_gram(bal_nano)} < {_gram(co.price_per_item_nano)} GRAM) — оффер не исполнится",
+                        contract=addr, balance_gram=_gram(bal_nano), price_gram=_gram(co.price_per_item_nano),
+                    ))
+            if is_done:
                 found.append(_signal(
                     "offer_already_complete", "critical",
-                    "коллекционный оффер уже завершён или отменён — принять его нельзя",
+                    "коллекционный оффер уже завершён или все слоты заполнены — принять его нельзя",
                     contract=addr,
                 ))
             elif now_ts and co.finish_at and now_ts > co.finish_at:
@@ -808,6 +889,11 @@ def _check_contract(
                     contract=addr, collection=co.collection,
                 ))
             return out
+        found.append(_signal(
+            "contract_data_unreadable", "critical",
+            f"данные контракта {out['program']} отсутствуют или версия схемы не поддерживается — условия не подтверждены",
+            contract=addr, kind=cc.type, version=cc.version,
+        ))
         return out
 
     found.append(_signal(
