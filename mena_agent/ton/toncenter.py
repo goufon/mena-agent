@@ -16,6 +16,7 @@ https://docs.ton.org/ecosystem/api/toncenter/rate-limit
 from __future__ import annotations
 
 import os
+import random
 import time
 from typing import Any
 
@@ -86,13 +87,14 @@ class ToncenterClient:
                     last_problem = f"HTTP {response.status_code}"
                     retry_after = _retry_after_seconds(response)
                     if retry_after is not None and attempt < self._max_attempts:
-                        self._sleep(retry_after)
+                        self._sleep(retry_after + random.uniform(0.0, 0.25))
                         continue
                 else:
                     # 4xx other than 429: retrying will not help.
                     raise ToncenterError(f"{path}: HTTP {response.status_code}: {_error_text(response)}")
             if attempt < self._max_attempts:
-                self._sleep(min(2 ** attempt, 20))
+                base_wait = min(2 ** attempt, 20)
+                self._sleep(base_wait * random.uniform(0.5, 1.0))
         raise ToncenterError(f"{path}: gave up after {self._max_attempts} attempts ({last_problem})")
 
     def _wait_for_slot(self) -> None:

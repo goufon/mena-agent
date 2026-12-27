@@ -15,11 +15,12 @@ import time
 from pathlib import Path
 from typing import Callable
 
+from mena_agent.sqlite_util import get_user_version, open_sqlite, set_user_version, wal_checkpoint, write_tx
 from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
 
 from .fetch import (
-    all_gifts, detect_unflagged_sales, fresh_states_by_address,
-    recent_gifts, recent_listing_changes, recent_price_changes, sale_prices,
+    all_gifts, detect_unflagged_sales, fresh_states, fresh_states_by_address,
+    recent_gifts, recent_listing_changes, recent_price_change_events, sale_prices,
 )
 from .patterns import valuation_patterns
 
@@ -40,7 +41,8 @@ CREATE TABLE IF NOT EXISTS listing(
     price_nano INTEGER,
     price_kind TEXT NOT NULL,
     updated_at REAL NOT NULL,
-    auction_end_ts INTEGER
+    auction_end_ts INTEGER,
+    listing_kind TEXT NOT NULL DEFAULT 'fixed_sale'
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS listing_coll_price ON listing(collection, price_kind, price_nano);
 CREATE TABLE IF NOT EXISTS listing_sync(
@@ -99,28 +101,50 @@ CREATE TABLE IF NOT EXISTS sync_meta(
 
 
 class GiftStore:
+    SCHEMA_VERSION = 3
+
     def __init__(self, path: Path = DEFAULT_PATH) -> None:
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(path, check_same_thread=False)
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=NORMAL")
-        self._db.executescript(_SCHEMA)
-        columns = {r[1] for r in self._db.execute("PRAGMA table_info(collection)")}
-        listing_cols = {r[1] for r in self._db.execute("PRAGMA table_info(listing)")}
-        ts30_cols = {r[1] for r in self._db.execute("PRAGMA table_info(trait_sales_30d)")}
-        with self._db:  # stores made before the quick update (2026-11-20)
-            if "full_at" not in columns:
-                self._db.execute("ALTER TABLE collection ADD COLUMN full_at REAL")
-                self._db.execute("UPDATE collection SET full_at = synced_at")
-            if "max_lt" not in columns:
-                self._db.execute("ALTER TABLE collection ADD COLUMN max_lt INTEGER")
-            if "auction_end_ts" not in listing_cols:
-                self._db.execute("ALTER TABLE listing ADD COLUMN auction_end_ts INTEGER")
-            if "p75_nano" not in ts30_cols:
-                self._db.execute("ALTER TABLE trait_sales_30d ADD COLUMN p75_nano INTEGER")
+        self._db = open_sqlite(path)
+        if get_user_version(self._db) < self.SCHEMA_VERSION:
+            with write_tx(self._db):
+                cur_ver = get_user_version(self._db)
+                if cur_ver < self.SCHEMA_VERSION:
+                    for stmt in _SCHEMA.split(";"):
+                        s = stmt.strip()
+                        if s:
+                            self._db.execute(s)
+                    columns = {r[1] for r in self._db.execute("PRAGMA table_info(collection)")}
+                    listing_cols = {r[1] for r in self._db.execute("PRAGMA table_info(listing)")}
+                    ts30_cols = {r[1] for r in self._db.execute("PRAGMA table_info(trait_sales_30d)")}
+                    if "full_at" not in columns:
+                        self._db.execute("ALTER TABLE collection ADD COLUMN full_at REAL")
+                        self._db.execute("UPDATE collection SET full_at = synced_at")
+                    if "max_lt" not in columns:
+                        self._db.execute("ALTER TABLE collection ADD COLUMN max_lt INTEGER")
+                    if "auction_end_ts" not in listing_cols:
+                        self._db.execute("ALTER TABLE listing ADD COLUMN auction_end_ts INTEGER")
+                    if "listing_kind" not in listing_cols:
+                        self._db.execute("ALTER TABLE listing ADD COLUMN listing_kind TEXT NOT NULL DEFAULT 'fixed_sale'")
+                    # Fail-safe migration (v0/v1/v2 -> v3): legacy unverified Teleitem rows
+                    # (`sale_contract IS NULL`) include unstarted Fragment auctions whose low starting
+                    # bids would poison fixed floors; mark them `auction` until live-verified as
+                    # `is_buy_now=True` by `backfill_auction_ends` / `sync_listings` / `update_listings`.
+                    self._db.execute(
+                        "UPDATE listing SET listing_kind = 'auction' "
+                        "WHERE auction_end_ts IS NOT NULL OR sale_contract IS NULL"
+                    )
+                    if "p75_nano" not in ts30_cols:
+                        self._db.execute("ALTER TABLE trait_sales_30d ADD COLUMN p75_nano INTEGER")
+                    set_user_version(self._db, self.SCHEMA_VERSION)
 
     def close(self) -> None:
         self._db.close()
+
+    def __enter__(self) -> GiftStore:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
 
     def _trait_id(self, kind: str, value: str | None) -> int | None:
         if value is None:
@@ -141,7 +165,7 @@ class GiftStore:
             return None
         if not complete:
             return None
-        with self._db:  # one transaction: a search never sees half a collection
+        with write_tx(self._db):  # one transaction: a search never sees half a collection
             cid = self._put(collection, gifts)
             self._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = ?, max_lt = ? WHERE id = ?",
                              (now(), now(), len(gifts), top, cid))
@@ -163,7 +187,7 @@ class GiftStore:
         if not complete:
             return None
         new = sum(not known(g["address"]) for g in gifts)
-        with self._db:
+        with write_tx(self._db):
             self._put(collection, gifts)
             count = self._db.execute("SELECT COUNT(*) FROM gift WHERE collection = ?", (cid,)).fetchone()[0]
             self._db.execute("UPDATE collection SET synced_at = ?, gifts = ?, max_lt = MAX(COALESCE(max_lt, 0), ?) "
@@ -276,45 +300,64 @@ class GiftStore:
         key = self._addr_bytes(g.get("address"))
         if key is None:
             return None
-        if price is not None and not price.complete and price.nano > 0:
+        if price is not None and price.complete:
+            return None
+        if price is not None and price.nano > 0:
             kind, nano = "priced", int(price.nano)
-        elif price is not None and not price.complete and price.jettons:
+        elif price is not None and price.jettons:
             kind, nano = "jettons", None
         else:
             kind, nano = "hidden", None
         auc_end = getattr(price, "auction_end_ts", None) if price is not None else None
-        return (key, cid, g.get("sale_contract"), nano, kind, ts, auc_end)
+        lkind = getattr(price, "listing_kind", None) or ("auction" if auc_end is not None else "fixed_sale")
+        return (key, cid, g.get("sale_contract"), nano, kind, ts, auc_end, lkind)
 
-    def _record_snapshots(self, cid: int, ts: float) -> tuple[int, int, int | None]:
-        """Compute collection & per-model floor stats from `listing` and append to `floor_snapshot`."""
+    def _record_snapshots(self, cid: int, ts: float) -> tuple[int, int, int | None, int]:
+        """Compute collection fixed-sale floor stats from active `listing` rows and append 1 collection snapshot.
+
+        Returns `(on_sale_count, fixed_priced_count, fixed_floor_nano, hidden_count)` where `hidden_count`
+        counts only active rows without a decoded GRAM price (never counting active priced auctions as hidden).
+        """
+        now_i = int(ts)
         rows = self._db.execute(
-            "SELECT l.price_kind, l.price_nano, g.model FROM listing l "
-            "LEFT JOIN gift g ON g.address = l.address WHERE l.collection = ?",
-            (cid,),
+            "SELECT price_kind, price_nano, listing_kind, auction_end_ts FROM listing "
+            "WHERE collection = ? AND (auction_end_ts IS NULL OR auction_end_ts > ?)",
+            (cid, now_i),
         ).fetchall()
         on_sale_count = len(rows)
-        all_priced = sorted(r[1] for r in rows if r[0] == "priced" and r[1] is not None)
-        floor_nano = all_priced[0] if all_priced else None
-        med_nano = self._median_int(all_priced)
-        snaps = [(cid, None, ts, floor_nano, med_nano, len(all_priced), on_sale_count)]
-
-        by_model: dict[int, list[int]] = {}
-        by_model_total: dict[int, int] = {}
-        for kind, nano, mid in rows:
-            if mid is None:
-                continue
-            by_model_total[mid] = by_model_total.get(mid, 0) + 1
-            if kind == "priced" and nano is not None:
-                by_model.setdefault(mid, []).append(nano)
-        for mid, tot in by_model_total.items():
-            mp = sorted(by_model.get(mid) or [])
-            snaps.append((cid, mid, ts, mp[0] if mp else None, self._median_int(mp), len(mp), tot))
-        self._db.executemany(
-            "INSERT INTO floor_snapshot(collection, model, ts, floor_nano, median_nano, priced_count, on_sale_count) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            snaps,
+        fixed_priced = sorted(
+            r[1] for r in rows
+            if r[0] == "priced" and r[1] is not None and r[2] == "fixed_sale" and r[3] is None
         )
-        return on_sale_count, len(all_priced), floor_nano
+        hidden_count = sum(1 for r in rows if r[0] != "priced")
+        floor_nano = fixed_priced[0] if fixed_priced else None
+        med_nano = self._median_int(fixed_priced)
+        self._db.execute(
+            "INSERT INTO floor_snapshot(collection, model, ts, floor_nano, median_nano, priced_count, on_sale_count) "
+            "VALUES (?, NULL, ?, ?, ?, ?, ?)",
+            (cid, ts, floor_nano, med_nano, len(fixed_priced), on_sale_count),
+        )
+        return on_sale_count, len(fixed_priced), floor_nano, hidden_count
+
+    def prune_floor_snapshots(
+        self,
+        *,
+        max_age_days: int = 14,
+        now: Callable[[], float] = time.time,
+    ) -> dict:
+        """Delete unused per-model snapshot rows and collection snapshots older than `max_age_days`, then checkpoint WAL."""
+        now_ts = float(now())
+        cutoff = now_ts - max(1, int(max_age_days)) * 86_400
+        with write_tx(self._db):
+            c_model = self._db.execute("DELETE FROM floor_snapshot WHERE model IS NOT NULL").rowcount
+            c_old = self._db.execute("DELETE FROM floor_snapshot WHERE ts < ?", (cutoff,)).rowcount
+            self._db.execute(
+                "INSERT INTO sync_meta(key, value) VALUES ('floor_snapshot_pruned_at', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (str(int(now_ts)),),
+            )
+        wal_checkpoint(self._db, "PASSIVE")
+        return {"deleted_model_rows": int(c_model or 0), "deleted_old_rows": int(c_old or 0)}
 
     # Above this size Toncenter's /nft/items?collection_address=...&offset=... fails with 500 on deep pages;
     # use offset-free address batching against our already-synced local `gift` catalog instead.
@@ -332,7 +375,7 @@ class GiftStore:
         try:
             touched, _, recent_top = recent_gifts(client, collection, since_lt, known_fn)
             if touched:
-                with self._db:
+                with write_tx(self._db):
                     self._put(collection, touched)
         except ToncenterError:
             pass
@@ -387,7 +430,7 @@ class GiftStore:
                 if base is not None:
                     active_on_sale.append({**base, "on_sale": True, "sale_contract": sale_addr, "real_owner": seller})
         ts = now()
-        with self._db:
+        with write_tx(self._db):
             cid = self._put(collection, gifts)
             self._db.execute(
                 "UPDATE collection SET synced_at = ?, full_at = ?, gifts = ?, max_lt = MAX(COALESCE(max_lt, 0), ?) WHERE id = ?",
@@ -400,11 +443,11 @@ class GiftStore:
             ]
             if lrows:
                 self._db.executemany(
-                    "INSERT OR REPLACE INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT OR REPLACE INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts, listing_kind) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     lrows,
                 )
-            on_sale_n, priced_n, floor_nano = self._record_snapshots(cid, ts)
+            on_sale_n, priced_n, floor_nano, hidden_n = self._record_snapshots(cid, ts)
             self._db.execute(
                 "INSERT OR REPLACE INTO listing_sync(collection, full_at, quick_at, max_lt, on_sale_count, priced_count, floor_nano) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -414,7 +457,7 @@ class GiftStore:
             "total_gifts": len(gifts),
             "on_sale": on_sale_n,
             "priced": priced_n,
-            "hidden": on_sale_n - priced_n,
+            "hidden": hidden_n,
             "floor_nano": floor_nano,
             "errors": errs,
         }
@@ -448,7 +491,7 @@ class GiftStore:
             return None
         ts = now()
         if not touched:
-            with self._db:
+            with write_tx(self._db):
                 self._db.execute(
                     "UPDATE listing_sync SET quick_at = ?, max_lt = MAX(COALESCE(max_lt, 0), ?) WHERE collection = ?",
                     (ts, top or 0, cid),
@@ -478,7 +521,7 @@ class GiftStore:
         errs = errs + extra_errs
         if extra_contracts:
             prices = {**prices, **extra_prices}
-        with self._db:
+        with write_tx(self._db):
             self._put(collection, touched)
             for g in touched:
                 key = self._addr_bytes(g.get("address"))
@@ -491,21 +534,25 @@ class GiftStore:
                     lrow = self._listing_row(g_eff, cid, prices.get(addr), ts)
                     if lrow is not None:
                         self._db.execute(
-                            "INSERT OR REPLACE INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            "INSERT OR REPLACE INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts, listing_kind) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             lrow,
                         )
+                    else:
+                        self._db.execute("DELETE FROM listing WHERE address = ?", (key,))
                 elif g.get("on_sale") and (g.get("real_owner") or g.get("owner")) not in gateways:
                     lrow = self._listing_row(g, cid, prices.get(addr), ts)
                     if lrow is not None:
                         self._db.execute(
-                            "INSERT OR REPLACE INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            "INSERT OR REPLACE INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts, listing_kind) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             lrow,
                         )
+                    else:
+                        self._db.execute("DELETE FROM listing WHERE address = ?", (key,))
                 else:
                     self._db.execute("DELETE FROM listing WHERE address = ?", (key,))
-            on_sale_n, priced_n, floor_nano = self._record_snapshots(cid, ts)
+            on_sale_n, priced_n, floor_nano, hidden_n = self._record_snapshots(cid, ts)
             count = self._db.execute("SELECT COUNT(*) FROM gift WHERE collection = ?", (cid,)).fetchone()[0]
             self._db.execute(
                 "UPDATE collection SET synced_at = ?, gifts = ?, max_lt = MAX(COALESCE(max_lt, 0), ?) WHERE id = ?",
@@ -520,7 +567,7 @@ class GiftStore:
             "touched": len(touched),
             "on_sale": on_sale_n,
             "priced": priced_n,
-            "hidden": on_sale_n - priced_n,
+            "hidden": hidden_n,
             "floor_nano": floor_nano,
             "errors": errs,
         }
@@ -563,8 +610,14 @@ class GiftStore:
         ).fetchone()
         return float(row[0]) if row and row[0] is not None else None
 
-    def collection_floor(self, collection: str, *, exclude_address: str | None = None) -> dict | None:
-        """True full-collection floor across all indexed active listings (excluding `exclude_address`)."""
+    def collection_floor(
+        self,
+        collection: str,
+        *,
+        exclude_address: str | None = None,
+        now: Callable[[], float] = time.time,
+    ) -> dict | None:
+        """True full-collection fixed-price floor across indexed active listings (excluding `exclude_address` and auctions)."""
         row = self._db.execute(
             "SELECT c.id, c.gifts, COALESCE(ls.quick_at, ls.full_at) FROM collection c "
             "JOIN listing_sync ls ON ls.collection = c.id WHERE c.address = ? AND ls.full_at IS NOT NULL",
@@ -573,18 +626,24 @@ class GiftStore:
         if row is None:
             return None
         cid, total_gifts, synced_at = row[0], int(row[1] or 0), float(row[2])
+        now_i = int(now())
         excl = self._addr_bytes(exclude_address)
         if excl is not None:
             lrows = self._db.execute(
-                "SELECT price_kind, price_nano FROM listing WHERE collection = ? AND address != ?",
-                (cid, excl),
+                "SELECT price_kind, price_nano, listing_kind, auction_end_ts FROM listing "
+                "WHERE collection = ? AND address != ? AND (auction_end_ts IS NULL OR auction_end_ts > ?)",
+                (cid, excl, now_i),
             ).fetchall()
         else:
             lrows = self._db.execute(
-                "SELECT price_kind, price_nano FROM listing WHERE collection = ?",
-                (cid,),
+                "SELECT price_kind, price_nano, listing_kind, auction_end_ts FROM listing "
+                "WHERE collection = ? AND (auction_end_ts IS NULL OR auction_end_ts > ?)",
+                (cid, now_i),
             ).fetchall()
-        priced = sorted(r[1] for r in lrows if r[0] == "priced" and r[1] is not None)
+        priced = sorted(
+            r[1] for r in lrows
+            if r[0] == "priced" and r[1] is not None and r[2] == "fixed_sale" and r[3] is None
+        )
         return {
             "min_nano": priced[0] if priced else None,
             "median_nano": self._median_int(priced),
@@ -598,7 +657,7 @@ class GiftStore:
         }
 
     def fixed_collection_floors(self) -> dict[str, dict]:
-        """Current fixed-price / Buy-Now floor per indexed collection (excludes active timed auctions)."""
+        """Current fixed-price / Buy-Now floor per indexed collection (excludes all auctions, started or unstarted)."""
         rows = self._db.execute(
             "SELECT c.address, MIN(l.price_nano), COUNT(*), COALESCE(ls.quick_at, ls.full_at) "
             "FROM listing l "
@@ -606,7 +665,7 @@ class GiftStore:
             "JOIN listing_sync ls ON ls.collection = c.id "
             "WHERE ls.full_at IS NOT NULL "
             "  AND l.price_kind = 'priced' AND l.price_nano IS NOT NULL AND l.price_nano >= 1000000000 "
-            "  AND l.auction_end_ts IS NULL "
+            "  AND l.listing_kind = 'fixed_sale' AND l.auction_end_ts IS NULL "
             "GROUP BY c.id"
         ).fetchall()
         return {
@@ -625,8 +684,9 @@ class GiftStore:
         pattern: str,
         *,
         exclude_address: str | None = None,
+        now: Callable[[], float] = time.time,
     ) -> dict | None:
-        """True full-population floor for a structural number/monochrome pattern in one indexed collection."""
+        """True full-population fixed-sale floor for a structural number/monochrome pattern in one indexed collection."""
         row = self._db.execute(
             "SELECT c.id, COALESCE(ls.quick_at, ls.full_at) FROM collection c "
             "JOIN listing_sync ls ON ls.collection = c.id WHERE c.address = ? AND ls.full_at IS NOT NULL",
@@ -635,19 +695,20 @@ class GiftStore:
         if row is None:
             return None
         cid, synced_at = row[0], float(row[1])
+        now_i = int(now())
         excl = self._addr_bytes(exclude_address)
 
         traits = {tid: val for tid, val in self._db.execute("SELECT id, value FROM trait").fetchall()}
         need_traits = pattern == "monochrome"
         if need_traits:
             grows = self._db.execute(
-                "SELECT g.address, g.number, g.model, g.backdrop, l.price_kind, l.price_nano "
+                "SELECT g.address, g.number, g.model, g.backdrop, l.price_kind, l.price_nano, l.listing_kind, l.auction_end_ts "
                 "FROM gift g LEFT JOIN listing l ON l.address = g.address WHERE g.collection = ?",
                 (cid,),
             ).fetchall()
         else:
             grows = self._db.execute(
-                "SELECT g.address, g.number, NULL, NULL, l.price_kind, l.price_nano "
+                "SELECT g.address, g.number, NULL, NULL, l.price_kind, l.price_nano, l.listing_kind, l.auction_end_ts "
                 "FROM gift g LEFT JOIN listing l ON l.address = g.address WHERE g.collection = ?",
                 (cid,),
             ).fetchall()
@@ -655,7 +716,7 @@ class GiftStore:
         total = 0
         on_sale_total = 0
         priced: list[int] = []
-        for gaddr, num, mid, bid, pkind, pnano in grows:
+        for gaddr, num, mid, bid, pkind, pnano, lkind, auc_end in grows:
             if excl is not None and gaddr == excl:
                 continue
             m_val = traits.get(mid) if (need_traits and mid is not None) else None
@@ -663,9 +724,9 @@ class GiftStore:
             if pattern not in valuation_patterns(num, m_val, b_val):
                 continue
             total += 1
-            if pkind is not None:
+            if pkind is not None and (auc_end is None or auc_end > now_i):
                 on_sale_total += 1
-                if pkind == "priced" and pnano is not None:
+                if pkind == "priced" and pnano is not None and lkind == "fixed_sale" and auc_end is None:
                     priced.append(int(pnano))
         if total == 0:
             return None
@@ -740,8 +801,9 @@ class GiftStore:
         backdrop: str | None = None,
         symbol: str | None = None,
         exclude_address: str | None = None,
+        now: Callable[[], float] = time.time,
     ) -> dict | None:
-        """True full-population floor for any combination of (model, backdrop, symbol) from `listing` index (excluding self)."""
+        """True full-population fixed-sale floor for any combination of (model, backdrop, symbol) from `listing` index."""
         row = self._db.execute(
             "SELECT c.id, COALESCE(ls.quick_at, ls.full_at) FROM collection c "
             "JOIN listing_sync ls ON ls.collection = c.id WHERE c.address = ? AND ls.full_at IS NOT NULL",
@@ -750,6 +812,7 @@ class GiftStore:
         if row is None:
             return None
         cid, synced_at = row[0], float(row[1])
+        now_i = int(now())
         where = ["g.collection = ?"]
         params: list = [cid]
         joins = []
@@ -773,11 +836,14 @@ class GiftStore:
         where_sql = " AND ".join(where)
         total = int(self._db.execute(f"SELECT COUNT(*) FROM gift g {join_sql} WHERE {where_sql}", params).fetchone()[0])
         lrows = self._db.execute(
-            f"SELECT l.price_kind, l.price_nano FROM gift g {join_sql} "
-            f"JOIN listing l ON l.address = g.address WHERE {where_sql}",
-            params,
+            f"SELECT l.price_kind, l.price_nano, l.listing_kind, l.auction_end_ts FROM gift g {join_sql} "
+            f"JOIN listing l ON l.address = g.address WHERE {where_sql} AND (l.auction_end_ts IS NULL OR l.auction_end_ts > ?)",
+            [*params, now_i],
         ).fetchall()
-        priced = sorted(r[1] for r in lrows if r[0] == "priced" and r[1] is not None)
+        priced = sorted(
+            r[1] for r in lrows
+            if r[0] == "priced" and r[1] is not None and r[2] == "fixed_sale" and r[3] is None
+        )
         return {
             "min_nano": priced[0] if priced else None,
             "median_nano": self._median_int(priced),
@@ -790,8 +856,14 @@ class GiftStore:
             "source": "listing_index",
         }
 
-    def model_price_map(self, collection: str, *, limit: int = 50) -> list[dict]:
-        """Per-model price map (total, on_sale, priced, floor_nano, median_nano) across a whole indexed collection."""
+    def model_price_map(
+        self,
+        collection: str,
+        *,
+        limit: int = 50,
+        now: Callable[[], float] = time.time,
+    ) -> list[dict]:
+        """Per-model fixed-sale price map (total, on_sale, priced, floor_nano, median_nano) across an indexed collection."""
         row = self._db.execute(
             "SELECT c.id FROM collection c JOIN listing_sync ls ON ls.collection = c.id "
             "WHERE c.address = ? AND ls.full_at IS NOT NULL",
@@ -800,6 +872,7 @@ class GiftStore:
         if row is None:
             return []
         cid = row[0]
+        now_i = int(now())
         totals = {
             r[0]: int(r[1])
             for r in self._db.execute(
@@ -809,16 +882,16 @@ class GiftStore:
             ).fetchall()
         }
         lrows = self._db.execute(
-            "SELECT t.value, l.price_kind, l.price_nano FROM listing l "
+            "SELECT t.value, l.price_kind, l.price_nano, l.listing_kind, l.auction_end_ts FROM listing l "
             "JOIN gift g ON g.address = l.address JOIN trait t ON t.id = g.model "
-            "WHERE l.collection = ?",
-            (cid,),
+            "WHERE l.collection = ? AND (l.auction_end_ts IS NULL OR l.auction_end_ts > ?)",
+            (cid, now_i),
         ).fetchall()
         by_m_total: dict[str, int] = {}
         by_m_priced: dict[str, list[int]] = {}
-        for mname, kind, nano in lrows:
+        for mname, kind, nano, lkind, auc_end in lrows:
             by_m_total[mname] = by_m_total.get(mname, 0) + 1
-            if kind == "priced" and nano is not None:
+            if kind == "priced" and nano is not None and lkind == "fixed_sale" and auc_end is None:
                 by_m_priced.setdefault(mname, []).append(nano)
         out = []
         for mname, tot in totals.items():
@@ -842,92 +915,177 @@ class GiftStore:
         pages_per_opcode: int = 2,
         now: Callable[[], float] = time.time,
     ) -> dict:
-        """Apply live in-place Getgems v3r3/v4r1 `change_price` updates across all indexed gifts (~1-2s)."""
+        """Apply live in-place Getgems v3r3/v4r1 `change_price` updates across all indexed gifts (~1-2s).
+
+        Guards against spoofed or stale `change_price` messages (C5):
+        - Deletions (`sp.complete=True`) only remove a listing when `listing.sale_contract == caddr`.
+        - Price inserts/updates for a contract that does not match `listing.sale_contract` are
+          live-verified via `/nft/items?address=...` before writing so unowned decoy contracts
+          cannot inject fake cheap listings or corrupt floors.
+        """
         ts = float(now())
         row = self._db.execute("SELECT value FROM sync_meta WHERE key = 'change_price_utime'").fetchone()
+        old_cursor: int | None = None
         since_utime: int | None = None
         if row and row[0]:
             try:
-                since_utime = max(1, int(row[0]) - 60)  # 60s overlap prevents block-boundary misses
+                old_cursor = int(row[0])
+                since_utime = max(1, old_cursor - 60)  # 60s overlap prevents block-boundary misses
             except ValueError:
+                old_cursor = None
                 since_utime = None
 
-        updates, newest_utime, errors = recent_price_changes(
-            client, registry, since_utime=since_utime, pages_per_opcode=pages_per_opcode,
+        meta: dict = {}
+        events, newest_utime, errors = recent_price_change_events(
+            client, registry, since_utime=since_utime, pages_per_opcode=pages_per_opcode, out_meta=meta,
         )
+        # Prevent burst livelock: if >=200 global messages filled the 60s overlap window so the
+        # truncated high-water mark did not pass `old_cursor`, advance past the already-seen overlap.
+        if (
+            old_cursor is not None
+            and not errors
+            and meta.get("truncated")
+            and newest_utime is not None
+            and newest_utime <= old_cursor
+        ):
+            meta2: dict = {}
+            events2, newest_utime2, errors2 = recent_price_change_events(
+                client, registry, since_utime=old_cursor + 1, pages_per_opcode=pages_per_opcode, out_meta=meta2,
+            )
+            errors = errors + errors2
+            seen_ev = {(nft, sc) for nft, sc, _ in events}
+            for ev in events2:
+                if (ev[0], ev[1]) not in seen_ev:
+                    events.append(ev)
+                    seen_ev.add((ev[0], ev[1]))
+            newest_utime = newest_utime2 if newest_utime2 is not None else old_cursor
+
+        # Pre-check which active updates reference a new/different sale_contract so we verify live
+        # on-chain NFT ownership BEFORE acquiring the SQLite write transaction.
+        need_verify: list[str] = []
+        seen_verify: set[str] = set()
+        parsed_updates: list[tuple[str, bytes, int, str, object]] = []
+        for nft_raw, caddr, sp in events:
+            blob = self._addr_bytes(nft_raw)
+            if blob is None:
+                continue
+            g_row = self._db.execute("SELECT collection FROM gift WHERE address = ?", (blob,)).fetchone()
+            if g_row is None:
+                continue
+            cid = int(g_row[0])
+            parsed_updates.append((nft_raw, blob, cid, caddr, sp))
+            if not sp.complete and sp.nano > 0:
+                old_row = self._db.execute("SELECT sale_contract FROM listing WHERE address = ?", (blob,)).fetchone()
+                if (old_row is None or old_row[0] != caddr) and nft_raw not in seen_verify:
+                    seen_verify.add(nft_raw)
+                    need_verify.append(nft_raw)
+
+        live_states: dict[str, dict] = {}
+        verify_errors: list[str] = []
+        if need_verify:
+            live_states, verify_errors = fresh_states(client, need_verify)
+            errors = errors + verify_errors
+
+        gateways = registry.gift_gateways
         matched = 0
         updated = 0
         dropped = 0
         removed = 0
+        rejected_unowned = 0
         touched_cids: set[int] = set()
 
-        with self._db:
-            for nft_raw, (caddr, sp) in updates.items():
-                parts = nft_raw.split(":", 1)
-                if len(parts) != 2 or parts[0] != "0":
-                    continue
-                try:
-                    blob = bytes.fromhex(parts[1])
-                except ValueError:
-                    continue
-                g_row = self._db.execute("SELECT collection FROM gift WHERE address = ?", (blob,)).fetchone()
-                if g_row is None:
-                    continue
-                cid = int(g_row[0])
+        with write_tx(self._db):
+            for nft_raw, blob, cid, caddr, sp in parsed_updates:
                 matched += 1
-                old_row = self._db.execute("SELECT price_nano FROM listing WHERE address = ?", (blob,)).fetchone()
-                old_nano = int(old_row[0]) if (old_row and old_row[0] is not None) else None
+                old_row = self._db.execute(
+                    "SELECT sale_contract, price_nano, price_kind FROM listing WHERE address = ?", (blob,),
+                ).fetchone()
+                old_sc = old_row[0] if old_row else None
+                old_nano = int(old_row[1]) if (old_row and old_row[1] is not None) else None
+                old_pkind = old_row[2] if old_row else None
 
                 if sp.complete:
-                    if old_row is not None:
-                        self._db.execute("DELETE FROM listing WHERE address = ?", (blob,))
+                    # Only delete when the completed contract IS the currently active sale_contract.
+                    if old_row is not None and old_sc == caddr:
+                        self._db.execute("DELETE FROM listing WHERE address = ? AND sale_contract = ?", (blob, caddr))
                         removed += 1
                         touched_cids.add(cid)
                     continue
 
+                if sp.nano == 0:
+                    # Seller edited existing sale contract to jetton-only (or cleared TON price): drop stale GRAM price.
+                    if old_row is not None and old_sc == caddr:
+                        new_pkind = "jettons" if sp.jettons else "hidden"
+                        if old_pkind != new_pkind or old_nano is not None:
+                            self._db.execute(
+                                "UPDATE listing SET price_nano = NULL, price_kind = ?, updated_at = ? "
+                                "WHERE address = ? AND sale_contract = ?",
+                                (new_pkind, ts, blob, caddr),
+                            )
+                            updated += 1
+                            touched_cids.add(cid)
+                    continue
+
                 if sp.nano > 0:
-                    if old_nano != sp.nano:
+                    if old_sc != caddr:
+                        st = live_states.get(nft_raw)
+                        owner_ok = bool(
+                            st is not None
+                            and (st.get("owner") == caddr or st.get("sale_contract") == caddr)
+                            and (st.get("real_owner") or st.get("owner")) not in gateways
+                        )
+                        if not owner_ok:
+                            if not verify_errors:
+                                rejected_unowned += 1
+                            continue
+                    if old_nano != sp.nano or old_sc != caddr:
                         if old_nano is not None and sp.nano < old_nano:
                             dropped += 1
                         updated += 1
                         touched_cids.add(cid)
                     self._db.execute(
-                        """INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts)
-                           VALUES (?, ?, ?, ?, 'priced', ?, NULL)
+                        """INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts, listing_kind)
+                           VALUES (?, ?, ?, ?, 'priced', ?, NULL, 'fixed_sale')
                            ON CONFLICT(address) DO UPDATE SET
                                sale_contract = excluded.sale_contract,
                                price_nano = excluded.price_nano,
                                price_kind = 'priced',
                                updated_at = excluded.updated_at,
-                               auction_end_ts = NULL""",
+                               auction_end_ts = NULL,
+                               listing_kind = 'fixed_sale'""",
                         (blob, cid, caddr, int(sp.nano), ts),
                     )
 
+            now_i = int(ts)
             for cid in touched_cids:
                 on_sale_n, priced_n, floor_n = self._db.execute(
-                    "SELECT COUNT(*), SUM(CASE WHEN price_kind='priced' AND price_nano>0 THEN 1 ELSE 0 END), "
-                    "MIN(CASE WHEN price_kind='priced' AND price_nano>0 THEN price_nano END) "
-                    "FROM listing WHERE collection = ?",
-                    (cid,),
+                    "SELECT COUNT(*), "
+                    "SUM(CASE WHEN price_kind='priced' AND price_nano>0 AND listing_kind='fixed_sale' AND auction_end_ts IS NULL THEN 1 ELSE 0 END), "
+                    "MIN(CASE WHEN price_kind='priced' AND price_nano>0 AND listing_kind='fixed_sale' AND auction_end_ts IS NULL THEN price_nano END) "
+                    "FROM listing WHERE collection = ? AND (auction_end_ts IS NULL OR auction_end_ts > ?)",
+                    (cid, now_i),
                 ).fetchone()
                 self._db.execute(
                     "UPDATE listing_sync SET on_sale_count = ?, priced_count = ?, floor_nano = ? WHERE collection = ?",
                     (int(on_sale_n or 0), int(priced_n or 0), floor_n, cid),
                 )
 
-            if newest_utime is not None:
+            # Advance cursor ONLY when all network steps succeeded and never roll backward.
+            if newest_utime is not None and not errors:
+                next_cursor = max(old_cursor, int(newest_utime)) if old_cursor is not None else int(newest_utime)
                 self._db.execute(
                     "INSERT INTO sync_meta(key, value) VALUES ('change_price_utime', ?) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                    (str(newest_utime),),
+                    (str(next_cursor),),
                 )
 
         return {
-            "contracts_seen": len(updates),
+            "contracts_seen": len(events),
             "gifts_matched": matched,
             "updated": updated,
             "dropped": dropped,
             "removed": removed,
+            "rejected_unowned": rejected_unowned,
             "collections_touched": len(touched_cids),
             "errors": errors,
         }
@@ -941,13 +1099,21 @@ class GiftStore:
         budget_s: float = 45.0,
         now: Callable[[], float] = time.time,
     ) -> dict:
-        """Apply live in-place `change_price` updates, then incrementally refresh the stalest gift collections."""
+        """Apply live in-place `change_price` updates, prune stale floor snapshots (every 6h),
+        and incrementally refresh the stalest gift collections."""
         started = float(now())
         price_changes: dict | None = None
         try:
             price_changes = self.sync_price_changes(client, registry, now=now)
         except Exception:
             price_changes = None
+        try:
+            prow = self._db.execute("SELECT value FROM sync_meta WHERE key = 'floor_snapshot_pruned_at'").fetchone()
+            last_prune = int(prow[0]) if (prow and prow[0]) else 0
+            if (int(started) - last_prune) >= 6 * 3600:
+                self.prune_floor_snapshots(max_age_days=14, now=now)
+        except Exception:
+            pass
         rows = self._db.execute(
             "SELECT c.address, COALESCE(ls.quick_at, ls.full_at) AS synced "
             "FROM collection c JOIN listing_sync ls ON ls.collection = c.id "
@@ -1083,7 +1249,7 @@ class GiftStore:
         if row is None:
             return
         cid = int(row[0])
-        with self._db:
+        with write_tx(self._db):
             self._db.execute(
                 """INSERT INTO trait_sales_30d(
                        collection, trait_kind, trait_value, trait_total, checked, sampled,
@@ -1136,7 +1302,7 @@ class GiftStore:
         tier = liq.get("liquidity_tier")
         if tier is None:
             tier = "low" if (spd < 2.0 and tpd < 25.0) else ("medium" if (spd < 8.0 or tpd < 100.0) else "high")
-        with self._db:
+        with write_tx(self._db):
             self._db.execute(
                 """INSERT INTO collection_liquidity(
                        collection, sales_per_day, transfers_per_day, buy_to_list_ratio, liquidity_tier,
@@ -1265,15 +1431,20 @@ class GiftStore:
                 "not_indexed": True,
             }
 
-        where = ["l.price_kind = 'priced'", "l.price_nano IS NOT NULL", "l.price_nano >= 1000000000"]
-        params: list = []
+        where = [
+            "l.price_kind = 'priced'",
+            "l.price_nano IS NOT NULL",
+            "l.price_nano >= 1000000000",
+            "(l.auction_end_ts IS NULL OR l.auction_end_ts > ?)",
+        ]
+        params: list = [int(now_ts)]
         if cid_filter is not None:
             where.append("l.collection = ?")
             params.append(cid_filter)
 
         rows = self._db.execute(
             "SELECT l.address, l.collection, l.sale_contract, l.price_nano, l.updated_at, "
-            "g.number, g.model, g.backdrop, g.symbol, l.auction_end_ts "
+            "g.number, g.model, g.backdrop, g.symbol, l.auction_end_ts, l.listing_kind "
             "FROM listing l JOIN gift g ON g.address = l.address "
             f"WHERE {' AND '.join(where)}",
             params,
@@ -1288,7 +1459,11 @@ class GiftStore:
                 cid for cid, lq in liq_map.items() if lq.get("liquidity_tier") == "low"
             }
 
+        def _is_auction(listing_kind: str | None, auction_end_ts: int | None) -> bool:
+            return listing_kind == "auction" or auction_end_ts is not None
+
         by_coll: dict[int, list[tuple[int, int]]] = defaultdict(list)
+        by_coll_fixed: dict[int, list[int]] = defaultdict(list)
         by_trait: dict[tuple[int, str, int], list[tuple[int, int]]] = defaultdict(list)
         by_model_all: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
         by_pattern: dict[tuple[int, str], list[tuple[int, int]]] = defaultdict(list)
@@ -1299,10 +1474,14 @@ class GiftStore:
         rare_premium_backdrops = frozenset({"Black", "Onyx Black", "Midnight Blue"})
 
         for idx, r in enumerate(rows):
-            _, cid, _, nano, _, number, mid, bid, sid, _ = r
+            _, cid, _, nano, _, number, mid, bid, sid, auc_end, lkind = r
+            is_fixed = not _is_auction(lkind, auc_end)
             by_coll[cid].append((nano, idx))
+            if is_fixed:
+                by_coll_fixed[cid].append(nano)
             if mid is not None:
-                by_model_all[(cid, mid)].append((nano, idx))
+                if is_fixed:
+                    by_model_all[(cid, mid)].append((nano, idx))
                 if want_model:
                     by_trait[(cid, "model", mid)].append((nano, idx))
             if want_backdrop and bid is not None:
@@ -1321,16 +1500,14 @@ class GiftStore:
         coll_floor: dict[int, int] = {}
         for cid, items in by_coll.items():
             items.sort()
-            coll_floor[cid] = items[0][0]
+            fixed_vals = by_coll_fixed.get(cid)
+            coll_floor[cid] = min(fixed_vals) if fixed_vals else items[0][0]
 
         best_per_gift: dict[bytes, dict] = {}
         max_end_ts = (now_ts + float(max_auction_hours) * 3600.0) if max_auction_hours is not None else None
 
-        def _is_auction(sale_contract: str | None, auction_end_ts: int | None) -> bool:
-            return auction_end_ts is not None or sale_contract is None
-
-        def _matches_candidate(sale_contract: str | None, auction_end_ts: int | None) -> bool:
-            is_auc = _is_auction(sale_contract, auction_end_ts)
+        def _matches_candidate(listing_kind: str | None, auction_end_ts: int | None) -> bool:
+            is_auc = _is_auction(listing_kind, auction_end_ts)
             if effective_kind == "sale":
                 return not is_auc
             if effective_kind == "auction":
@@ -1357,16 +1534,23 @@ class GiftStore:
             if cid in filtered_illiquid_colls:
                 return
             items.sort()
-            # Find the cheapest listing matching effective_kind + auction window; compare against ALL other priced peers
+            # Find the cheapest listing matching effective_kind + auction window; compare against ALL active peers
             cand_pos: int | None = None
             for pos, (_, ridx) in enumerate(items):
-                if _matches_candidate(rows[ridx][2], rows[ridx][9]):
+                if _matches_candidate(rows[ridx][10], rows[ridx][9]):
                     cand_pos = pos
                     break
             if cand_pos is None:
                 return
             p0, idx0 = items[cand_pos]
-            other_peers = [x[0] for pos, x in enumerate(items) if pos != cand_pos]
+            cand_is_fixed = not _is_auction(rows[idx0][10], rows[idx0][9])
+            other_peers = [
+                x[0] for pos, x in enumerate(items)
+                if pos != cand_pos
+                and not (cand_is_fixed and rows[x[1]][10] == "auction" and rows[x[1]][9] is None)
+            ]
+            if len(other_peers) < req_peers:
+                return
             p1 = other_peers[0]
             if min_price_nano is not None and p0 < min_price_nano:
                 return
@@ -1386,7 +1570,7 @@ class GiftStore:
             med = self._median_int(other_peers) or p1
             p2 = other_peers[1] if len(other_peers) > 1 else p1
             r = rows[idx0]
-            gift_blob, _, sale_contract, _, updated_at, number, mid, bid, sid, auction_end_ts = r
+            gift_blob, _, sale_contract, _, updated_at, number, mid, bid, sid, auction_end_ts, listing_kind = r
             disc_med = float(Fraction(med - p0, med) * 100) if med > 0 else 0.0
             age_s = max(0, int(now_ts - float(updated_at or now_ts)))
             lq = liq_map.get(cid)
@@ -1452,7 +1636,7 @@ class GiftStore:
                     "backdrop": traits.get(bid) if bid is not None else None,
                     "symbol": traits.get(sid) if sid is not None else None,
                 },
-                "listing_kind": "auction" if _is_auction(sale_contract, auction_end_ts) else "fixed_sale",
+                "listing_kind": "auction" if _is_auction(listing_kind, auction_end_ts) else "fixed_sale",
                 "auction_end_ts": int(auction_end_ts) if auction_end_ts is not None else None,
                 "price_nano": p0,
                 "collection_floor_nano": cfloor,
@@ -1515,10 +1699,15 @@ class GiftStore:
         collection: str | None = None,
         now: Callable[[], float] = time.time,
     ) -> dict:
-        """Populate `auction_end_ts` for already-indexed Fragment teleitem listings (`sale_contract IS NULL`)
-        in 100-item `/accountStates` batches without re-downloading full collections."""
-        sql = "SELECT address, collection FROM listing WHERE sale_contract IS NULL AND price_kind = 'priced' AND auction_end_ts IS NULL"
-        params: list = []
+        """Populate `auction_end_ts` & `listing_kind` for already-indexed Fragment teleitem listings
+        (`sale_contract IS NULL`) and prune expired teleitem auctions in 100-item `/accountStates` batches."""
+        now_ts = int(now())
+        sql = (
+            "SELECT address, collection FROM listing "
+            "WHERE sale_contract IS NULL AND price_kind = 'priced' "
+            "AND (auction_end_ts IS NULL OR auction_end_ts <= ?)"
+        )
+        params: list = [now_ts]
         if collection is not None:
             crow = self._db.execute("SELECT id FROM collection WHERE address = ?", (collection,)).fetchone()
             if crow is None:
@@ -1529,27 +1718,50 @@ class GiftStore:
         if not rows:
             return {"checked": 0, "updated": 0, "expired_removed": 0, "errors": []}
         gifts = [{"address": "0:" + r[0].hex(), "on_sale": True, "sale_contract": None} for r in rows]
-        now_ts = int(now())
-        prices, errs = sale_prices(client, gifts, registry, now_ts=now_ts)
+        fetched_ok: set[str] = set()
+        prices, errs = sale_prices(client, gifts, registry, now_ts=now_ts, out_fetched=fetched_ok)
         updated = 0
         expired_removed = 0
-        with self._db:
-            for blob, _ in rows:
+        skipped_unfetched = 0
+        touched_cids: set[int] = set()
+        with write_tx(self._db):
+            for blob, cid in rows:
                 addr = "0:" + blob.hex()
+                if addr not in fetched_ok:
+                    # Never delete listings whose `/accountStates` batch failed or did not return an account!
+                    skipped_unfetched += 1
+                    continue
                 sp = prices.get(addr)
                 if sp is None or sp.complete:
                     self._db.execute("DELETE FROM listing WHERE address = ?", (blob,))
                     expired_removed += 1
-                elif sp.auction_end_ts is not None:
+                    touched_cids.add(int(cid))
+                else:
+                    end_val = int(sp.auction_end_ts) if sp.auction_end_ts is not None else None
+                    lkind = getattr(sp, "listing_kind", None) or ("auction" if end_val is not None else "fixed_sale")
                     self._db.execute(
-                        "UPDATE listing SET auction_end_ts = ?, price_nano = ? WHERE address = ?",
-                        (int(sp.auction_end_ts), int(sp.nano), blob),
+                        "UPDATE listing SET auction_end_ts = ?, price_nano = ?, listing_kind = ? WHERE address = ?",
+                        (end_val, int(sp.nano), lkind, blob),
                     )
                     updated += 1
+                    touched_cids.add(int(cid))
+            for cid in touched_cids:
+                on_sale_n, priced_n, floor_n = self._db.execute(
+                    "SELECT COUNT(*), "
+                    "SUM(CASE WHEN price_kind='priced' AND price_nano>0 AND listing_kind='fixed_sale' AND auction_end_ts IS NULL THEN 1 ELSE 0 END), "
+                    "MIN(CASE WHEN price_kind='priced' AND price_nano>0 AND listing_kind='fixed_sale' AND auction_end_ts IS NULL THEN price_nano END) "
+                    "FROM listing WHERE collection = ? AND (auction_end_ts IS NULL OR auction_end_ts > ?)",
+                    (cid, now_ts),
+                ).fetchone()
+                self._db.execute(
+                    "UPDATE listing_sync SET on_sale_count = ?, priced_count = ?, floor_nano = ? WHERE collection = ?",
+                    (int(on_sale_n or 0), int(priced_n or 0), floor_n, cid),
+                )
         return {
             "checked": len(rows),
             "updated": updated,
             "expired_removed": expired_removed,
+            "skipped_unfetched": skipped_unfetched,
             "errors": errs,
         }
 

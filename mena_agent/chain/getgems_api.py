@@ -11,7 +11,10 @@ on-chain Toncenter v3 when `GETGEMS_API_KEY` is unset), and never logs or echoes
 from __future__ import annotations
 
 import os
-from typing import Any
+import random
+import threading
+import time
+from typing import Any, Callable
 
 import httpx
 
@@ -60,11 +63,35 @@ class GetgemsReadClient:
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = 10.0,
         client: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._api_key = (api_key if api_key is not None else os.getenv("GETGEMS_API_KEY") or "").strip()
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
         self._external_client = client
+        self._sleep = sleep
+        self._http: httpx.Client | None = None
+        self._lock = threading.Lock()
+
+    def close(self) -> None:
+        with self._lock:
+            if self._http is not None:
+                self._http.close()
+                self._http = None
+
+    def __enter__(self) -> GetgemsReadClient:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def _client(self) -> httpx.Client:
+        if self._external_client is not None:
+            return self._external_client
+        with self._lock:
+            if self._http is None:
+                self._http = httpx.Client(timeout=self._timeout)
+            return self._http
 
     @property
     def configured(self) -> bool:
@@ -75,25 +102,32 @@ class GetgemsReadClient:
             return None, None
         url = f"{self._base_url}{path}"
         headers = {"Authorization": self._api_key, "Accept": "application/json"}
-        own = self._external_client is None
-        hc = self._external_client or httpx.Client(timeout=self._timeout)
-        try:
-            resp = hc.get(url, params=params, headers=headers)
-            if resp.status_code == 401:
-                return None, "Getgems API: неверный или отозванный ключ (HTTP 401)"
-            if resp.status_code == 429:
-                return None, "Getgems API: превышен лимит запросов (HTTP 429)"
-            if resp.status_code != 200:
-                return None, f"Getgems API: HTTP {resp.status_code}"
-            body = resp.json()
-            if not isinstance(body, dict) or not body.get("success"):
-                return None, "Getgems API: ответ без success=true"
-            return body.get("response") or {}, None
-        except (httpx.HTTPError, ValueError) as exc:
-            return None, f"Getgems API: сетевая ошибка ({type(exc).__name__})"
-        finally:
-            if own:
-                hc.close()
+        hc = self._client()
+        last_err: str | None = None
+        for attempt in range(2):
+            try:
+                resp = hc.get(url, params=params, headers=headers)
+                if resp.status_code == 401:
+                    return None, "Getgems API: неверный или отозванный ключ (HTTP 401)"
+                if resp.status_code == 429:
+                    return None, "Getgems API: превышен лимит запросов (HTTP 429)"
+                if resp.status_code >= 500 and attempt == 0:
+                    last_err = f"Getgems API: HTTP {resp.status_code}"
+                    self._sleep(random.uniform(0.15, 0.35))
+                    continue
+                if resp.status_code != 200:
+                    return None, f"Getgems API: HTTP {resp.status_code}"
+                body = resp.json()
+                if not isinstance(body, dict) or not body.get("success"):
+                    return None, "Getgems API: ответ без success=true"
+                return body.get("response") or {}, None
+            except (httpx.HTTPError, ValueError) as exc:
+                last_err = f"Getgems API: сетевая ошибка ({type(exc).__name__})"
+                if attempt == 0 and isinstance(exc, httpx.TransportError):
+                    self._sleep(random.uniform(0.15, 0.35))
+                    continue
+                return None, last_err
+        return None, last_err
 
     def collection_offers(
         self,

@@ -586,15 +586,20 @@ def collect_instant_sell(
     offchain_floor: dict | None = None
     api_used = False
     if collection_address and marketplace in (None, "getgems"):
+        own_gg = getgems_api is None
         gg = getgems_api if getgems_api is not None else GetgemsReadClient()
-        if getattr(gg, "configured", False):
-            api_used = True
-            api_offers, err1 = gg.collection_offers(collection_address, limit=50)
-            if err1:
-                errors.append(err1)
-            offchain_floor, err2 = gg.offchain_floor(collection_address, limit=50)
-            if err2:
-                errors.append(err2)
+        try:
+            if getattr(gg, "configured", False):
+                api_used = True
+                api_offers, err1 = gg.collection_offers(collection_address, limit=50)
+                if err1:
+                    errors.append(err1)
+                offchain_floor, err2 = gg.offchain_floor(collection_address, limit=50)
+                if err2:
+                    errors.append(err2)
+        finally:
+            if own_gg and hasattr(gg, "close"):
+                gg.close()
 
     return {
         "scope": "instant_sell",

@@ -334,6 +334,22 @@ def _verify_live_sale_candidates(
     for cand in candidates:
         caddr = cand.get("contract")
         if not caddr:
+            # Fragment Buy-Now (`sale_contract=None`): verify live Teleitem state on-chain!
+            nft_st = states.get(cand.get("nft") or "")
+            if not nft_st or not nft_st.get("data_boc"):
+                continue
+            nft_cc = registry.contract_codes.get(nft_st.get("code_hash")) if nft_st.get("code_hash") else None
+            if nft_cc is None or nft_cc.type != "telemint":
+                continue
+            td_bn = fragment_data.details(nft_st["data_boc"])
+            if td_bn is None or not td_bn.has_auction or not td_bn.is_buy_now:
+                continue
+            if any(sale_data.invalid_workchain(a) is not None for a in (td_bn.beneficiary, td_bn.royalty_address, td_bn.owner)):
+                continue
+            if td_bn.end_time and td_bn.end_time > 1_000_000_000 and ts > td_bn.end_time:
+                continue
+            if td_bn.max_bid_nano <= 0 or td_bn.max_bid_nano > int(cand["price_nano"]) * 105 // 100:
+                continue
             verified.append((cand, None, "Fragment"))
             continue
         st = states.get(caddr)

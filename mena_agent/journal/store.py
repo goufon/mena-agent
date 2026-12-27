@@ -17,6 +17,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from mena_agent.chain.units import GRAM_DECIMALS, fmt, iso_time
+from mena_agent.sqlite_util import get_user_version, open_sqlite, read_tx, set_user_version, write_tx
 from mena_agent.ton.address import AddressError, normalize
 from mena_agent.untrusted import clean as clean_untrusted, looks_like_instruction
 
@@ -329,23 +330,27 @@ def _row_to_lesson(r: sqlite3.Row) -> dict:
 class PaperJournal:
     """Two-level local Shadow Mode journal (L1 decisions + L2 lessons)."""
 
+    SCHEMA_VERSION = 2
+
     def __init__(self, path: Path | str = DEFAULT_PATH, *, starting_bankroll_gram: int | float = DEFAULT_BANKROLL_GRAM) -> None:
         self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(self.path, check_same_thread=False)
-        self._db.row_factory = sqlite3.Row
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=NORMAL")
-        self._db.executescript(_SCHEMA)
-        cols = {r["name"] for r in self._db.execute("PRAGMA table_info(decisions)")}
-        bankroll_nano = _to_nano(starting_bankroll_gram)
-        with self._db:
-            if "strategy" not in cols:
-                self._db.execute("ALTER TABLE decisions ADD COLUMN strategy TEXT")
-            self._db.execute(
-                "INSERT OR IGNORE INTO meta(key, value) VALUES('starting_bankroll_nano', ?)",
-                (str(bankroll_nano),),
-            )
+        self._db = open_sqlite(self.path, row_factory=sqlite3.Row)
+        if get_user_version(self._db) < self.SCHEMA_VERSION:
+            bankroll_nano = _to_nano(starting_bankroll_gram)
+            with write_tx(self._db):
+                if get_user_version(self._db) < self.SCHEMA_VERSION:
+                    for stmt in _SCHEMA.split(";"):
+                        s = stmt.strip()
+                        if s:
+                            self._db.execute(s)
+                    cols = {r["name"] for r in self._db.execute("PRAGMA table_info(decisions)")}
+                    if "strategy" not in cols:
+                        self._db.execute("ALTER TABLE decisions ADD COLUMN strategy TEXT")
+                    self._db.execute(
+                        "INSERT OR IGNORE INTO meta(key, value) VALUES('starting_bankroll_nano', ?)",
+                        (str(bankroll_nano),),
+                    )
+                    set_user_version(self._db, self.SCHEMA_VERSION)
 
     def close(self) -> None:
         self._db.close()
@@ -425,20 +430,6 @@ class PaperJournal:
                 raise ValueError(
                     f"нельзя открывать сделку с CRITICAL-сигналом ({', '.join(crit_hit)}) — используй action='skip'"
                 )
-        promoted_row = None
-        if action in _UNIQUE_OPEN_ACTIONS and asset_norm:
-            dup = self._db.execute(
-                "SELECT * FROM decisions WHERE status = 'open' AND asset_address = ? "
-                "AND action IN ('buy', 'bid', 'watch_auction') LIMIT 1",
-                (asset_norm,),
-            ).fetchone()
-            if dup is not None:
-                if action == "bid" and dup["action"] == "watch_auction":
-                    promoted_row = dup
-                else:
-                    raise ValueError(
-                        f"по этому NFT уже открыта позиция #{dup['id']} ({dup['action']}) — сначала закрой её или не дублируй вход"
-                    )
         warnings: list[str] = []
         if action in ("buy", "bid", "make_offer", "swap") and not offer_checked:
             w = "сделка записана без предварительной проверки ton_check_offer"
@@ -455,16 +446,29 @@ class PaperJournal:
                     )
 
         status = "skipped" if action == "skip" else "open"
-        if action in CAPITAL_RESERVE_ACTIONS:
-            need = entry_nano + fee_nano
-            avail = self.available_cash_nano()
-            if need > avail:
-                raise ValueError(
-                    f"недостаточно виртуального баланса: нужно {_gram(need)} GRAM, доступно {_gram(avail)} GRAM"
-                )
-
         ts = iso_time(now_ts if now_ts is not None else int(time.time()))
-        with self._db:
+        promoted_row = None
+        with write_tx(self._db):
+            if action in _UNIQUE_OPEN_ACTIONS and asset_norm:
+                dup = self._db.execute(
+                    "SELECT * FROM decisions WHERE status = 'open' AND asset_address = ? "
+                    "AND action IN ('buy', 'bid', 'watch_auction') LIMIT 1",
+                    (asset_norm,),
+                ).fetchone()
+                if dup is not None:
+                    if action == "bid" and dup["action"] == "watch_auction":
+                        promoted_row = dup
+                    else:
+                        raise ValueError(
+                            f"по этому NFT уже открыта позиция #{dup['id']} ({dup['action']}) — сначала закрой её или не дублируй вход"
+                        )
+            if action in CAPITAL_RESERVE_ACTIONS:
+                need = entry_nano + fee_nano
+                avail = self.available_cash_nano()
+                if need > avail:
+                    raise ValueError(
+                        f"недостаточно виртуального баланса: нужно {_gram(need)} GRAM, доступно {_gram(avail)} GRAM"
+                    )
             if promoted_row is not None:
                 prev_thesis = promoted_row["thesis"]
                 merged_thesis = (
@@ -520,10 +524,10 @@ class PaperJournal:
                     ),
                 )
                 row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (cur.lastrowid,)).fetchone()
+            starting, reserved, realized = self._cash_state()
         out = _row_to_decision(row)
         if promoted_row is not None:
             out["promoted_from_watch"] = True
-        starting, reserved, realized = self._cash_state()
         avail_after = starting + realized - reserved
         equity = starting + realized
         out["available_cash_gram"] = _gram(avail_after)
@@ -550,38 +554,39 @@ class PaperJournal:
     ) -> dict:
         if outcome not in OUTCOMES:
             raise ValueError(f"outcome должен быть одним из {OUTCOMES}")
-        row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
-        if row is None:
-            raise ValueError(f"запись #{decision_id} не найдена в журнале")
-        if row["status"] != "open":
-            raise ValueError(f"запись #{decision_id} уже имеет статус '{row['status']}'")
-
         ts = iso_time(now_ts if now_ts is not None else int(time.time()))
         actual_entry_nano = _to_nano(actual_entry_gram, allow_none=True)
+        asset_norm_opt = _opt_address(asset_address, "asset_address")
 
-        # Winning an auction without a resale yet converts open `bid` (max_bid ceiling) into
-        # an open held `buy` at actual clearing price, releasing (max_bid - actual_entry) back to cash.
-        if outcome == "bid_won" and exit_gram is None:
-            if row["action"] != "bid":
-                raise ValueError("перевод bid_won без exit_gram допустим только для открытой ставки action='bid'")
-            if actual_entry_nano is None:
-                raise ValueError(
-                    "для исхода 'bid_won' без перепродажи укажи actual_entry_gram (фактическая цена выигрыша) "
-                    "или передай exit_gram, если актив уже перепродан"
-                )
-            if actual_entry_nano > int(row["entry_nano"]):
-                raise ValueError(
-                    f"actual_entry_gram ({_gram(actual_entry_nano)}) выше потолка max_bid ({_gram(row['entry_nano'])}) — "
-                    "в таком случае используй outcome='outbid'"
-                )
-            new_fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
-            note_clean = (notes or "").strip()
-            updated_thesis = row["thesis"]
-            if note_clean:
-                updated_thesis = f"{updated_thesis} | Аукцион выигран за {_gram(actual_entry_nano)} GRAM ({ts[:10]}): {note_clean}"
-            else:
-                updated_thesis = f"{updated_thesis} | Аукцион выигран за {_gram(actual_entry_nano)} GRAM ({ts[:10]}, потолок был {_gram(row['entry_nano'])} GRAM)"
-            with self._db:
+        with write_tx(self._db):
+            row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+            if row is None:
+                raise ValueError(f"запись #{decision_id} не найдена в журнале")
+            if row["status"] != "open":
+                raise ValueError(f"запись #{decision_id} уже имеет статус '{row['status']}'")
+
+            # Winning an auction without a resale yet converts open `bid` (max_bid ceiling) into
+            # an open held `buy` at actual clearing price, releasing (max_bid - actual_entry) back to cash.
+            if outcome == "bid_won" and exit_gram is None:
+                if row["action"] != "bid":
+                    raise ValueError("перевод bid_won без exit_gram допустим только для открытой ставки action='bid'")
+                if actual_entry_nano is None:
+                    raise ValueError(
+                        "для исхода 'bid_won' без перепродажи укажи actual_entry_gram (фактическая цена выигрыша) "
+                        "или передай exit_gram, если актив уже перепродан"
+                    )
+                if actual_entry_nano > int(row["entry_nano"]):
+                    raise ValueError(
+                        f"actual_entry_gram ({_gram(actual_entry_nano)}) выше потолка max_bid ({_gram(row['entry_nano'])}) — "
+                        "в таком случае используй outcome='outbid'"
+                    )
+                new_fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
+                note_clean = (notes or "").strip()
+                updated_thesis = row["thesis"]
+                if note_clean:
+                    updated_thesis = f"{updated_thesis} | Аукцион выигран за {_gram(actual_entry_nano)} GRAM ({ts[:10]}): {note_clean}"
+                else:
+                    updated_thesis = f"{updated_thesis} | Аукцион выигран за {_gram(actual_entry_nano)} GRAM ({ts[:10]}, потолок был {_gram(row['entry_nano'])} GRAM)"
                 self._db.execute(
                     """UPDATE decisions
                        SET action = 'buy', entry_nano = ?, est_fee_nano = ?, thesis = ?
@@ -589,41 +594,41 @@ class PaperJournal:
                     (actual_entry_nano, new_fee_nano, updated_thesis, decision_id),
                 )
                 updated = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
-            out = _row_to_decision(updated)
-            out["settled_auction"] = True
-            out["released_gram"] = _gram(max(0, int(row["entry_nano"]) - actual_entry_nano))
-            out["available_cash_gram"] = _gram(self.available_cash_nano())
-            return out
+                avail_after = self.available_cash_nano()
+                out = _row_to_decision(updated)
+                out["settled_auction"] = True
+                out["released_gram"] = _gram(max(0, int(row["entry_nano"]) - actual_entry_nano))
+                out["available_cash_gram"] = _gram(avail_after)
+                return out
 
-        # Filling a collection_bid (Instant Sell pool) without a resale yet converts it into an
-        # open held `buy` at actual fill price (defaults to bid price) and releases any surplus cash.
-        if outcome == "filled" and exit_gram is None:
-            if row["action"] != "collection_bid":
-                raise ValueError("исход 'filled' без exit_gram допустим только для открытого action='collection_bid'")
-            fill_nano = actual_entry_nano if actual_entry_nano is not None else int(row["entry_nano"])
-            if fill_nano > int(row["entry_nano"]):
-                raise ValueError(
-                    f"actual_entry_gram ({_gram(fill_nano)}) выше цены collection_bid ({_gram(row['entry_nano'])})"
-                )
-            new_fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
-            filled_asset = _opt_address(asset_address, "asset_address") or row["asset_address"]
-            if filled_asset and filled_asset != row["asset_address"]:
-                dup = self._db.execute(
-                    "SELECT id, action FROM decisions WHERE status = 'open' AND asset_address = ? "
-                    "AND action IN ('buy', 'bid', 'watch_auction') AND id != ? LIMIT 1",
-                    (filled_asset, decision_id),
-                ).fetchone()
-                if dup is not None:
+            # Filling a collection_bid (Instant Sell pool) without a resale yet converts it into an
+            # open held `buy` at actual fill price (defaults to bid price) and releases any surplus cash.
+            if outcome == "filled" and exit_gram is None:
+                if row["action"] != "collection_bid":
+                    raise ValueError("исход 'filled' без exit_gram допустим только для открытого action='collection_bid'")
+                fill_nano = actual_entry_nano if actual_entry_nano is not None else int(row["entry_nano"])
+                if fill_nano > int(row["entry_nano"]):
                     raise ValueError(
-                        f"по этому NFT уже открыта позиция #{dup['id']} ({dup['action']}) — нельзя перевести collection_bid в дубль"
+                        f"actual_entry_gram ({_gram(fill_nano)}) выше цены collection_bid ({_gram(row['entry_nano'])})"
                     )
-            note_clean = (notes or "").strip()
-            updated_thesis = row["thesis"]
-            if note_clean:
-                updated_thesis = f"{updated_thesis} | Instant Sell исполнен по {_gram(fill_nano)} GRAM ({ts[:10]}): {note_clean}"
-            else:
-                updated_thesis = f"{updated_thesis} | Instant Sell исполнен по {_gram(fill_nano)} GRAM ({ts[:10]})"
-            with self._db:
+                new_fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
+                filled_asset = asset_norm_opt or row["asset_address"]
+                if filled_asset and filled_asset != row["asset_address"]:
+                    dup = self._db.execute(
+                        "SELECT id, action FROM decisions WHERE status = 'open' AND asset_address = ? "
+                        "AND action IN ('buy', 'bid', 'watch_auction') AND id != ? LIMIT 1",
+                        (filled_asset, decision_id),
+                    ).fetchone()
+                    if dup is not None:
+                        raise ValueError(
+                            f"по этому NFT уже открыта позиция #{dup['id']} ({dup['action']}) — нельзя перевести collection_bid в дубль"
+                        )
+                note_clean = (notes or "").strip()
+                updated_thesis = row["thesis"]
+                if note_clean:
+                    updated_thesis = f"{updated_thesis} | Instant Sell исполнен по {_gram(fill_nano)} GRAM ({ts[:10]}): {note_clean}"
+                else:
+                    updated_thesis = f"{updated_thesis} | Instant Sell исполнен по {_gram(fill_nano)} GRAM ({ts[:10]})"
                 self._db.execute(
                     """UPDATE decisions
                        SET action = 'buy', asset_address = ?, entry_nano = ?, est_fee_nano = ?, thesis = ?
@@ -631,34 +636,34 @@ class PaperJournal:
                     (filled_asset, fill_nano, new_fee_nano, updated_thesis, decision_id),
                 )
                 updated = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
-            out = _row_to_decision(updated)
-            out["settled_collection_bid"] = True
-            out["released_gram"] = _gram(max(0, int(row["entry_nano"]) - fill_nano))
-            out["available_cash_gram"] = _gram(self.available_cash_nano())
-            return out
+                avail_after = self.available_cash_nano()
+                out = _row_to_decision(updated)
+                out["settled_collection_bid"] = True
+                out["released_gram"] = _gram(max(0, int(row["entry_nano"]) - fill_nano))
+                out["available_cash_gram"] = _gram(avail_after)
+                return out
 
-        fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
-        if outcome in ("outbid", "offer_rejected", "expired", "cancelled"):
-            exit_nano = _to_nano(exit_gram, allow_none=True)
-            # Cancelled/expired offer or listing: only gas/fees paid (default 0 if not spent)
-            pnl_nano = -fee_nano if actual_fee_gram is not None else 0
-            if actual_fee_gram is None:
-                fee_nano = 0
-        else:
-            if exit_gram is None:
-                raise ValueError(f"для исхода '{outcome}' нужно указать exit_gram")
-            exit_nano = _to_nano(exit_gram)
-            entry_nano = actual_entry_nano if actual_entry_nano is not None else int(row["entry_nano"])
-            if outcome == "bid_won" and actual_entry_nano is None and row["action"] == "bid" and exit_nano <= entry_nano:
-                raise ValueError(
-                    "похоже, ты передал цену выигрыша аукциона в exit_gram (<= max_bid) — это создаст ложный убыток! "
-                    "Если актив выигран и ещё не перепродан, передай actual_entry_gram=<цена выигрыша> и exit_gram=null "
-                    "(позиция станет открытой покупкой buy с возвратом остатка max_bid в кэш). "
-                    "Если актив уже перепродан дешевле max_bid, явно передай оба поля: actual_entry_gram и exit_gram."
-                )
-            pnl_nano = exit_nano - entry_nano - fee_nano
+            fee_nano = _to_nano(actual_fee_gram) if actual_fee_gram is not None else int(row["est_fee_nano"])
+            if outcome in ("outbid", "offer_rejected", "expired", "cancelled"):
+                exit_nano = _to_nano(exit_gram, allow_none=True)
+                # Cancelled/expired offer or listing: only gas/fees paid (default 0 if not spent)
+                pnl_nano = -fee_nano if actual_fee_gram is not None else 0
+                if actual_fee_gram is None:
+                    fee_nano = 0
+            else:
+                if exit_gram is None:
+                    raise ValueError(f"для исхода '{outcome}' нужно указать exit_gram")
+                exit_nano = _to_nano(exit_gram)
+                entry_nano = actual_entry_nano if actual_entry_nano is not None else int(row["entry_nano"])
+                if outcome == "bid_won" and actual_entry_nano is None and row["action"] == "bid" and exit_nano <= entry_nano:
+                    raise ValueError(
+                        "похоже, ты передал цену выигрыша аукциона в exit_gram (<= max_bid) — это создаст ложный убыток! "
+                        "Если актив выигран и ещё не перепродан, передай actual_entry_gram=<цена выигрыша> и exit_gram=null "
+                        "(позиция станет открытой покупкой buy с возвратом остатка max_bid в кэш). "
+                        "Если актив уже перепродан дешевле max_bid, явно передай оба поля: actual_entry_gram и exit_gram."
+                    )
+                pnl_nano = exit_nano - entry_nano - fee_nano
 
-        with self._db:
             if actual_entry_nano is not None:
                 self._db.execute("UPDATE decisions SET entry_nano = ? WHERE id = ?", (actual_entry_nano, decision_id))
             self._db.execute(
@@ -669,8 +674,9 @@ class PaperJournal:
                 (ts, outcome, exit_nano, fee_nano, pnl_nano, (notes or "").strip() or None, decision_id),
             )
             updated = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+            avail_after = self.available_cash_nano()
         out = _row_to_decision(updated)
-        out["available_cash_gram"] = _gram(self.available_cash_nano())
+        out["available_cash_gram"] = _gram(avail_after)
         return out
 
     def list_decisions(
@@ -832,18 +838,24 @@ class PaperJournal:
         return by_strategy, stale_positions
 
     def portfolio_report(self, *, now_ts: int | None = None, compact: bool = False) -> dict:
-        starting, reserved, realized = self._cash_state()
-        available = starting + realized - reserved
-        equity = starting + realized
+        with read_tx(self._db):
+            starting, reserved, realized = self._cash_state()
+            available = starting + realized - reserved
+            equity = starting + realized
 
-        open_rows = self._db.execute("SELECT * FROM decisions WHERE status = 'open' ORDER BY id DESC").fetchall()
-        closed_rows = self._db.execute("SELECT * FROM decisions WHERE status = 'closed' ORDER BY id DESC").fetchall()
-        skipped_count = int(self._db.execute("SELECT COUNT(*) FROM decisions WHERE status = 'skipped'").fetchone()[0])
-        skipped_rows = self._db.execute(
-            "SELECT id, created_at, asset_address, collection, marketplace, entry_nano "
-            "FROM decisions WHERE status = 'skipped' AND asset_address IS NOT NULL "
-            "ORDER BY id DESC LIMIT 60"
-        ).fetchall()
+            open_rows = self._db.execute("SELECT * FROM decisions WHERE status = 'open' ORDER BY id DESC").fetchall()
+            closed_rows = self._db.execute("SELECT * FROM decisions WHERE status = 'closed' ORDER BY id DESC").fetchall()
+            skipped_count = int(self._db.execute("SELECT COUNT(*) FROM decisions WHERE status = 'skipped'").fetchone()[0])
+            skipped_rows = self._db.execute(
+                "SELECT id, created_at, asset_address, collection, marketplace, entry_nano "
+                "FROM decisions WHERE status = 'skipped' AND asset_address IS NOT NULL "
+                "ORDER BY id DESC LIMIT 60"
+            ).fetchall()
+            lessons_count = int(
+                self._db.execute("SELECT COUNT(*) FROM lessons WHERE confidence != 'retired'").fetchone()[0]
+            )
+            by_strategy, stale_positions = self.strategy_analytics(now_ts=now_ts)
+
         recent_skipped: list[dict] = []
         seen_skip_assets: set[str] = set()
         for r in skipped_rows:
@@ -885,11 +897,6 @@ class PaperJournal:
         settled = wins + losses
         win_rate = fmt(Fraction(round((wins / settled) * 1000), 10)) + "%" if settled else None
         roi_pct = fmt(Fraction(round((realized / starting) * 1000), 10)) + "%" if starting > 0 else None
-
-        lessons_count = int(
-            self._db.execute("SELECT COUNT(*) FROM lessons WHERE confidence != 'retired'").fetchone()[0]
-        )
-        by_strategy, stale_positions = self.strategy_analytics(now_ts=now_ts)
 
         return {
             "mode": "shadow_paper_trading",
@@ -960,26 +967,25 @@ class PaperJournal:
         if coll_clean:
             _check_safe_lesson_text(coll_clean, "collection")
 
-        ev_clean: list[int] = []
-        closed_evidence = 0
-        for eid in evidence_ids or []:
-            if not isinstance(eid, int) or isinstance(eid, bool) or eid <= 0:
-                raise ValueError(f"evidence_ids должны быть положительными ID записей L1, получено: {eid!r}")
-            row_ev = self._db.execute("SELECT status, outcome FROM decisions WHERE id = ?", (eid,)).fetchone()
-            if row_ev is None:
-                raise ValueError(f"запись L1 #{eid} не найдена в журнале")
-            if eid not in ev_clean:
-                ev_clean.append(eid)
-                if row_ev["status"] == "closed" and row_ev["outcome"] in _REAL_MARKET_OUTCOMES:
-                    closed_evidence += 1
-        if confidence == "validated" and closed_evidence < 2:
-            raise ValueError(
-                f"для confidence='validated' нужно минимум 2 закрытые сделки L1 с рыночным исходом в evidence_ids "
-                f"(сейчас подходящих: {closed_evidence}) — используй confidence='hypothesis'"
-            )
-
         ts = iso_time(now_ts if now_ts is not None else int(time.time()))
-        with self._db:
+        with write_tx(self._db):
+            ev_clean: list[int] = []
+            closed_evidence = 0
+            for eid in evidence_ids or []:
+                if not isinstance(eid, int) or isinstance(eid, bool) or eid <= 0:
+                    raise ValueError(f"evidence_ids должны быть положительными ID записей L1, получено: {eid!r}")
+                row_ev = self._db.execute("SELECT status, outcome FROM decisions WHERE id = ?", (eid,)).fetchone()
+                if row_ev is None:
+                    raise ValueError(f"запись L1 #{eid} не найдена в журнале")
+                if eid not in ev_clean:
+                    ev_clean.append(eid)
+                    if row_ev["status"] == "closed" and row_ev["outcome"] in _REAL_MARKET_OUTCOMES:
+                        closed_evidence += 1
+            if confidence == "validated" and closed_evidence < 2:
+                raise ValueError(
+                    f"для confidence='validated' нужно минимум 2 закрытые сделки L1 с рыночным исходом в evidence_ids "
+                    f"(сейчас подходящих: {closed_evidence}) — используй confidence='hypothesis'"
+                )
             if lesson_id is not None:
                 existing = self._db.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
                 if existing is None:

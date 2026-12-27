@@ -239,18 +239,19 @@ def _gift_floor_from_index(
     if max_index_age_s > 0 and (ref_now - synced_at) > max_index_age_s:
         return None
 
-    coll_fl = store.collection_floor(coll, exclude_address=nft_address)
+    now_fn = lambda: ref_now  # noqa: E731
+    coll_fl = store.collection_floor(coll, exclude_address=nft_address, now=now_fn)
     wanted = {k: v for k, v in (("model", model), ("backdrop", backdrop)) if v}
     if not wanted:
         return None
 
-    combo_fl = store.trait_floor(coll, model=model, backdrop=backdrop, exclude_address=nft_address)
+    combo_fl = store.trait_floor(coll, model=model, backdrop=backdrop, exclude_address=nft_address, now=now_fn)
     if combo_fl is None:
         return None
 
-    m_fl = store.trait_floor(coll, model=model, exclude_address=nft_address) if model else None
-    b_fl = store.trait_floor(coll, backdrop=backdrop, exclude_address=nft_address) if backdrop else None
-    s_fl = store.trait_floor(coll, symbol=symbol, exclude_address=nft_address) if symbol else None
+    m_fl = store.trait_floor(coll, model=model, exclude_address=nft_address, now=now_fn) if model else None
+    b_fl = store.trait_floor(coll, backdrop=backdrop, exclude_address=nft_address, now=now_fn) if backdrop else None
+    s_fl = store.trait_floor(coll, symbol=symbol, exclude_address=nft_address, now=now_fn) if symbol else None
 
     def _trait_block(key: str, val: str, fl: dict | None) -> dict | None:
         if fl is None:
@@ -306,7 +307,7 @@ def _gift_floor_from_index(
     if v_pats:
         best_pf: dict | None = None
         for pat in v_pats:
-            pf = store.pattern_floor(coll, pat, exclude_address=nft_address)
+            pf = store.pattern_floor(coll, pat, exclude_address=nft_address, now=now_fn)
             if pf is None or pf.get("min_nano") is None or pf.get("on_sale_priced", 0) < 3:
                 continue
             if best_pf is None or pf["min_nano"] > best_pf["min_nano"]:
@@ -1109,7 +1110,8 @@ def collect(
         if active_store is None:
             try:
                 active_store = GiftStore()
-            except Exception:
+            except Exception as exc:
+                errors.append(f"локальный индекс подарков: {type(exc).__name__}: {exc}")
                 active_store = None
         try:
             if active_store is not None:
