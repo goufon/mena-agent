@@ -83,6 +83,7 @@ def test_plan_dispatch_priority_cooldown_and_quota_caps(tmp_path):
     st_old = {"run_timestamps": [], "last_run_ts": NOW - 5 * 3600, "last_periodic_ts": NOW - 5 * 3600}
     plan_p, _ = plan_dispatch([], config=cfg, state=st_old, now_ts=NOW)
     assert plan_p is not None and plan_p.mode == "periodic_hunt"
+    assert "НЕ БОЛЕЕ 3" in plan_p.prompt and "p75" in plan_p.prompt
 
 
 def test_execute_dispatch_journal_diff_audit_jsonl_and_telegram_runs(tmp_path):

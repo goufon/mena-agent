@@ -753,20 +753,24 @@ class PaperJournal:
             },
             "win_rate_pct": win_rate,
             "open_positions": [
-                _compact_decision(_row_to_decision(r)) if compact else _row_to_decision(r)
+                _compact_decision(_row_to_decision(r), thesis_max=80) if compact else _row_to_decision(r)
                 for r in open_rows[:200]
             ],
             "recent_closed": [
-                _compact_decision(_row_to_decision(r)) if compact else _row_to_decision(r)
-                for r in closed_rows[:10]
+                _compact_decision(_row_to_decision(r), thesis_max=60) if compact else _row_to_decision(r)
+                for r in closed_rows[: (3 if compact else 10)]
             ],
             "recent_skipped": recent_skipped,
             "by_strategy": by_strategy,
             "stale_positions": stale_positions,
-            "by_collection": [
-                {"collection": k, "closed": v["closed"], "pnl_gram": _gram(v["pnl_nano"])}
-                for k, v in sorted(by_coll.items(), key=lambda kv: -kv[1]["pnl_nano"])
-            ],
+            "by_collection": (
+                []
+                if compact
+                else [
+                    {"collection": k, "closed": v["closed"], "pnl_gram": _gram(v["pnl_nano"])}
+                    for k, v in sorted(by_coll.items(), key=lambda kv: -kv[1]["pnl_nano"])
+                ]
+            ),
             "by_marketplace": [
                 {"marketplace": k, "closed": v["closed"], "pnl_gram": _gram(v["pnl_nano"])}
                 for k, v in sorted(by_mp.items(), key=lambda kv: -kv[1]["pnl_nano"])

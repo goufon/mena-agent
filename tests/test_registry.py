@@ -14,9 +14,12 @@ def test_gift_collections_are_marked_and_found_by_name():
 
 
 def test_gift_collections_follow_fragments_list():
-    """122 of Fragment's 123 (2026-11-17); «Mirage Lamps» was deployed by Getgems Sales, not by the minter."""
+    """All 126 of Fragment's 126 (2026-12-27); «Mirage Lamps» was deployed by Getgems Sales, not by the minter."""
     registry = load()
     gifts = registry.gift_collections()
-    assert len(gifts) == 122
+    assert len(gifts) == 126
     lamps = registry.collection_by_name("Mirage Lamp")
     assert lamps and lamps.gift and lamps.address == "0:3d3a771621bf604600fb2c397f25ce44df8471e03786532403f8b4784cd2844a"
+    for alias in ("Creamy Bowl", "Hoarse Horse", "Intelligence Cup", "Myth Mask"):
+        entry = registry.collection_by_name(alias)
+        assert entry is not None and entry.gift

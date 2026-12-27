@@ -149,7 +149,9 @@ def test_mcp_paper_journal_full_shadow_mode_flow(tmp_path):
     assert resps[3]["result"]["structuredContent"]["count"] == 1
     rep = resps[4]["result"]["structuredContent"]
     assert rep["realized_pnl_gram"] == "20" and rep["available_cash_gram"] == "520"
-    assert "Shadow Mode" in resps[4]["result"]["content"][0]["text"]
+    rep_text = resps[4]["result"]["content"][0]["text"]
+    assert "Shadow Mode" in rep_text
+    assert "\n\nJSON:\n" not in rep_text  # avoids 60KB Hermes spillover duplication
 
 
 def test_hermes_skills_files_have_valid_frontmatter():

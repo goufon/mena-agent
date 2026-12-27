@@ -124,7 +124,7 @@ def _summary_report(rep: dict) -> str:
             )
     if skipped := rep.get("recent_skipped"):
         lines.append("  Недавно пропущенные (не перепроверять, если цена/статус не менялись):")
-        for sk in skipped[:10]:
+        for sk in skipped[:15]:
             addr = sk.get("asset_address") or ""
             try:
                 addr_disp = to_friendly(addr, bounceable=True) if addr else ""

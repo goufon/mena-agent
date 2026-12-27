@@ -171,7 +171,14 @@ class McpServer:
                     "content": [{"type": "text", "text": f"Сбой журнала ({name}): {type(exc).__name__}: {exc}"}],
                     "isError": True,
                 }, True
-            text = summary + "\n\nJSON:\n" + json.dumps(payload, ensure_ascii=False)
+            # `paper_portfolio_report` already renders every open position, strategy stat,
+            # stale alert, and recent_skipped address in `summary` + returns structuredContent;
+            # skipping the duplicate JSON text blob avoids 60KB Hermes spillover overhead.
+            text = (
+                summary
+                if name == "paper_portfolio_report"
+                else summary + "\n\nJSON:\n" + json.dumps(payload, ensure_ascii=False)
+            )
             return {
                 "content": [{"type": "text", "text": text}],
                 "structuredContent": payload,
