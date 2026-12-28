@@ -95,6 +95,7 @@ def _decode_contract_deal(
         mp = _confirmed_marketplace(registry, sd.fee_wallet, sd.marketplace)
         return {
             "deal_kind": "sale",
+            "_requires_escrow": True,
             "contract": contract_addr,
             "nft": sd.nft,
             "nfts": [sd.nft],
@@ -120,6 +121,7 @@ def _decode_contract_deal(
         mp = _confirmed_marketplace(registry, ad.fee_wallet, ad.marketplace)
         return {
             "deal_kind": "auction",
+            "_requires_escrow": True,
             "contract": contract_addr,
             "nft": ad.nft,
             "nfts": [ad.nft],
@@ -187,6 +189,7 @@ def _decode_contract_deal(
         mp = _confirmed_marketplace(registry, bd.fee_wallet, bd.marketplace)
         return {
             "deal_kind": "sale",
+            "_requires_escrow": True,
             "contract": contract_addr,
             "nfts": [a for a, _ in bd.nfts],
             "seller": bd.owner,
@@ -353,6 +356,8 @@ def analyze_listings(
     seen_contracts: set[str] = set()
     for n in bundle.get("nfts") or []:
         target = n["sale_contract"] if (n["on_sale"] and n["sale_contract"]) else n["address"]
+        if n["on_sale"] and n["sale_contract"] and n.get("owner") != n["sale_contract"]:
+            continue  # drop phantom listing where NFT is not physically held by sale_contract (exit=216)
         if not target or target in seen_contracts or target not in states:
             continue
         seen_contracts.add(target)
@@ -382,7 +387,7 @@ def analyze_listings(
     wallets: list[str] = []
     contracts: list[str] = []
     for x in shown:
-        row = {k: v for k, v in x.items() if k not in ("price_nano", "untrusted_name", "untrusted_comment") and v is not None}
+        row = {k: v for k, v in x.items() if k not in ("price_nano", "untrusted_name", "untrusted_comment", "_requires_escrow") and v is not None}
         u_block = {}
         if x.get("untrusted_name"):
             u_block["name"] = x["untrusted_name"]
@@ -453,13 +458,20 @@ def analyze_deals(
         if parsed:
             decoded.append(parsed)
 
-    # Enrich each deal with collection names from nft_snapshots and optionally filter by collection
+    # Enrich each deal with collection names from nft_snapshots and drop phantom listings (exit=216)
     enriched = []
     for x in decoded:
         colls = []
         coll_addrs = set()
+        phantom = False
+        caddr = x.get("contract")
+        needs_escrow = bool(caddr) and bool(x.get("_requires_escrow"))
         for a in x.get("nfts") or []:
             sn = snaps.get(a)
+            # Fail closed on escrow-backed sales/bundles/auctions (excludes NftOffer where seller holds NFT!)
+            if needs_escrow and a != caddr and (sn is None or sn.get("owner") != caddr):
+                phantom = True
+                break
             if sn and sn.get("collection_address"):
                 ca = sn["collection_address"]
                 coll_addrs.add(ca)
@@ -467,6 +479,8 @@ def analyze_deals(
                 cname = ce.name if ce else None
                 if cname and cname not in colls:
                     colls.append(cname)
+        if phantom:
+            continue
         if collection_address and collection_address not in coll_addrs:
             continue
         if colls:
@@ -484,7 +498,7 @@ def analyze_deals(
     contracts: list[str] = []
     clean_shown = []
     for x in shown:
-        row = {k: v for k, v in x.items() if k not in ("price_nano", "untrusted_comment") and v is not None}
+        row = {k: v for k, v in x.items() if k not in ("price_nano", "untrusted_comment", "_requires_escrow") and v is not None}
         for wkey in ("seller", "buyer", "side1_wallet", "side2_wallet"):
             if row.get(wkey):
                 wallets.append(row[wkey])

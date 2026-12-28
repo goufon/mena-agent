@@ -139,10 +139,18 @@ def concise(result: dict, *, max_bytes: int = MAX_CONCISE_BYTES) -> dict:
     if "offer" not in result:
         return result
     nfts = result.get("nfts") or []
-    # Keep all NFTs that have deep history, price guide, SBT flag, or failed ownership/found checks; cap the rest
+    # Keep all NFTs that have deep history, price guide, SBT/custody/lock flags, or failed ownership/found checks; cap the rest
     important = [
         n for n in nfts
-        if n.get("deep_checked") or n.get("gift_price_guide") or not n.get("found") or n.get("burned") or n.get("is_sbt")
+        if (
+            n.get("deep_checked")
+            or n.get("gift_price_guide")
+            or not n.get("found")
+            or n.get("burned")
+            or n.get("is_sbt")
+            or n.get("in_sale_contract") is False
+            or n.get("auction_locked")
+        )
     ]
     extra = [n for n in nfts if n not in important]
     shown_nfts = important + extra[:max(0, MAX_NFT_ROWS - len(important))]
@@ -151,6 +159,7 @@ def concise(result: dict, *, max_bytes: int = MAX_CONCISE_BYTES) -> dict:
     short_nfts = []
     for n in shown_nfts:
         item = {k: n[k] for k in ("address", "side", "found", "deep_checked", "actual_owner", "burned", "is_sbt",
+                                  "in_sale_contract", "auction_locked",
                                   "collection_in_registry", "collection_registry_name", "totals",
                                   "last_sale", "sales_stats", "gift_price_guide",
                                   "listing_age_days", "listed_since") if k in n}

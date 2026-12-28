@@ -106,6 +106,7 @@ def _batch_nft_account_states(client: ToncenterClient, addresses: list[str], err
         client, "/accountStates", "accounts", [raw_upper(a) for a in addresses], b,
         extra=[("include_boc", "true")],
     )
+    errors += [f"nft accountStates: {e}" for e in b["errors"]]
     for k, v in states_upper.items():
         rk = tc.raw(k)
         if rk and isinstance(v, dict):
@@ -1141,13 +1142,15 @@ def collect(
     }
     errors += list(wallets.get("errors") or [])
 
-    # 2. Batch check 100% of NFTs in the offer (+ TEP-85 SBT check; + NFT BOC on fixprice sales for auction-lock check)
+    # 2. Batch check 100% of NFTs in the offer (+ TEP-85 SBT check; + NFT BOC on external sales/auctions for exit=214 check)
     all_nfts = _prioritized_nfts(offer)
     nft_batch = _batch_nft_items(client, all_nfts, errors) if all_nfts else {}
     sbt_flags = _batch_sbt_flags(client, all_nfts, errors) if all_nfts else {}
+    offer_contract_addr = (offer.get("contract") or {}).get("address")
+    external_nfts = [a for a in all_nfts if a != offer_contract_addr] if offer_contract_addr else []
     nft_account_states = (
-        _batch_nft_account_states(client, all_nfts[:MAX_DEEP_NFTS], errors)
-        if (all_nfts and offer.get("kind") == "sale")
+        _batch_nft_account_states(client, external_nfts, errors)
+        if (external_nfts and offer.get("kind") in ("sale", "auction"))
         else {}
     )
 

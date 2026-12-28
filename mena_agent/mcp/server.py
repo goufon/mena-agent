@@ -589,7 +589,10 @@ class McpServer:
                     if intrinsic:
                         self._set_critical(subj, "*", source_key, intrinsic)
                     if contract_crits:
-                        self._set_critical(subj, scope_for_nft, source_key, contract_crits)
+                        # Scope contract-specific criticals (e.g. phantom v4r1) to asset-only fallback
+                        # so a decoy contract on an innocent NFT cannot poison its legitimate listing
+                        # or native Fragment auction when `contract_address` is explicitly provided.
+                        self._set_critical(subj, f"asset_only:{scope_for_nft}", source_key, contract_crits)
                 return
 
             # Fail closed: never verify unknown contracts, undeployed contracts, or errored calls!
@@ -712,8 +715,12 @@ class McpServer:
         contract_norm = self._norm_addr(args.get("contract_address"))
 
         # Block ANY non-skip trade if live checks recorded critical signals for this lot/contract!
-        scopes = ("*", *sorted(_ACTION_TO_OFFER_KINDS.get(action, ())))
-        crits = self._active_criticals(asset_norm, scopes) | self._active_criticals(contract_norm, scopes)
+        allowed_action_kinds = sorted(_ACTION_TO_OFFER_KINDS.get(action, ()))
+        scopes = ("*", *allowed_action_kinds)
+        crits = self._active_criticals(asset_norm, ("*",)) | self._active_criticals(contract_norm, scopes)
+        if contract_norm is None:
+            asset_only_scopes = ("asset_only:*", *(f"asset_only:{k}" for k in allowed_action_kinds))
+            crits |= self._active_criticals(asset_norm, asset_only_scopes)
         if crits:
             return (
                 f"CaMeL Policy Engine: живая проверка зафиксировала CRITICAL-сигналы ({', '.join(sorted(crits))}) "

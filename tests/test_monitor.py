@@ -384,7 +384,10 @@ def test_monitor_rejects_stale_listing_illusory_wall_and_plain_backdrop(reg, tmp
                 stale_sale: {"code_hash": v3r3_code, "data_boc": stale_boc},
                 fresh_sale: {"code_hash": v3r3_code, "data_boc": fresh_boc},
             },
-            {},
+            {
+                stale_nft: {"owner_address": stale_sale, "real_owner": W1, "on_sale": True},
+                fresh_nft: {"owner_address": fresh_sale, "real_owner": W1, "on_sale": True},
+            },
         )
         with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=200) as j:
             state_file = tmp_path / "state.json"
