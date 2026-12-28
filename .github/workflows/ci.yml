@@ -54,11 +54,10 @@ jobs:
       - name: Run ruff static checks
         run: ruff check mena_agent tests scripts/watch_shadow.py scripts/check_repo_hygiene.py scripts/eval_trader.py scripts/dataset_check.py
 
-      - name: Run offline golden dataset check (101 cases)
-        run: python scripts/dataset_check.py
-
       - name: Run offline Stage 3 trader regression eval (12 cases)
         run: python scripts/eval_trader.py
+      # Note: scripts/dataset_check.py (101 NFT bundles, 54 MB) depends on the external
+      # `dataset-nft-history-v3` release archive and is verified locally before merges.
 
       - name: Audit pinned lockfile for known CVEs (isolated venv)
         run: |
