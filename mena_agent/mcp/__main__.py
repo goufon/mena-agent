@@ -1,7 +1,7 @@
 """CLI entry point for the mena-agent MCP stdio server.
 
 Usage:
-    python -m mena_agent.mcp                      # 8 read-only TON tools + 5 local Shadow Mode journal tools
+    python -m mena_agent.mcp                      # 8 read-only TON tools + 6 local Shadow Mode journal tools
     python -m mena_agent.mcp --readonly-only      # strictly the 8 read-only TON tools (no journal)
     python -m mena_agent.mcp --journal-db PATH    # custom SQLite path for paper journal
 """

@@ -108,11 +108,13 @@ def terms(data_boc: str | None, *, supervised: bool) -> EscrowTerms | None:
         jettons2: list[tuple[str, int]] = []
         for idx in sorted(assets_dict):
             kind, side, addr, amount = assets_dict[idx]
+            if side not in (1, 2) or kind not in (0, 1):
+                return None  # unknown ownerSide or asset kind: fail closed (L4)
             if not addr:
                 continue
             if kind == 0:
                 (nfts1 if side == 1 else nfts2).append(addr)
-            elif kind == 1:
+            else:
                 (jettons1 if side == 1 else jettons2).append((addr, amount))
         return EscrowTerms(
             _raw(owner1),

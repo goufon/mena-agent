@@ -29,6 +29,43 @@ jobs:
       - name: Run repository hygiene check
         run: python scripts/check_repo_hygiene.py
 
+  lint-and-audit:
+    name: Lint, supply-chain audit & offline evals
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements-lock.txt
+
+      - name: Install locked dependencies (strict --no-deps)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-deps -r requirements-lock.txt
+          python -m pip install --no-deps -e .
+
+      - name: Run ruff static checks
+        run: ruff check mena_agent tests scripts/watch_shadow.py scripts/check_repo_hygiene.py scripts/eval_trader.py scripts/dataset_check.py
+
+      - name: Run offline golden dataset check (101 cases)
+        run: python scripts/dataset_check.py
+
+      - name: Run offline Stage 3 trader regression eval (12 cases)
+        run: python scripts/eval_trader.py
+
+      - name: Audit pinned lockfile for known CVEs (isolated venv)
+        run: |
+          python -m venv /tmp/audit-venv
+          /tmp/audit-venv/bin/python -m pip install --upgrade pip "pip-audit>=2.10,<3"
+          /tmp/audit-venv/bin/pip-audit -r requirements-lock.txt --no-deps --disable-pip --strict
+
   test:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
@@ -45,21 +82,27 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements-lock.txt
 
-      - name: Install package with dev dependencies
-        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Install locked dependencies and package (strict --no-deps)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-deps -r requirements-lock.txt
+          python -m pip install --no-deps -e .
 
       - name: Run offline unit and regression tests
         run: pytest -q
 
-      - name: Smoke-test MCP stdio server
+      - name: Smoke-test MCP stdio server (2025-06-18 + outputSchema)
         run: |
           python - <<'PY'
           import json, subprocess, sys
 
           payload = (
               json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
-                          "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                          "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                                      "clientInfo": {"name": "ci-smoke", "version": "1"}}}) + "\n"
               + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}) + "\n"
           )
@@ -69,7 +112,10 @@ jobs:
           )
           lines = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
           assert len(lines) == 2, f"Expected 2 JSON-RPC responses, got {len(lines)}"
+          assert lines[0]["result"]["protocolVersion"] == "2025-06-18", lines[0]
           tools = lines[1]["result"]["tools"]
           assert len(tools) == 8, f"Expected 8 read-only tools, got {len(tools)}"
-          print(f"MCP smoke test OK: {len(tools)} read-only tools exposed")
+          missing_schema = [t["name"] for t in tools if not isinstance(t.get("outputSchema"), dict)]
+          assert not missing_schema, f"Tools missing outputSchema: {missing_schema}"
+          print(f"MCP smoke test OK: protocol 2025-06-18, {len(tools)} read-only tools with outputSchema")
           PY

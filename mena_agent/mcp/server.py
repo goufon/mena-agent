@@ -20,10 +20,175 @@ from mena_agent.journal import PaperJournal, build_journal_tools
 from mena_agent.redact import redact_secrets
 from mena_agent.registry import load as load_registry
 from mena_agent.ton.address import AddressError, normalize
+from mena_agent.untrusted import clean as clean_untrusted
 
 SERVER_NAME = "mena-agent"
-SERVER_VERSION = "0.1.0"
-SUPPORTED_PROTOCOLS = ("2025-03-26", "2024-11-05")
+SERVER_VERSION = "0.2.0"
+SUPPORTED_PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
+_CONCISE_UNTRUSTED_MAX_CHARS = 60
+_UNTRUSTED_FREEFORM_KEYS = frozenset({"description", "offer_message", "response_message", "listing_comment", "comment"})
+_UNTRUSTED_SHORT_KEYS = frozenset({"name", "collection_name", "symbol", "model", "backdrop", "domain"})
+
+_TON_OUTPUT_SCHEMAS: dict[str, dict] = {
+    "ton_nft_history": {
+        "type": "object",
+        "properties": {
+            "address": {"type": ["string", "null"]},
+            "complete": {"type": "boolean"},
+            "errors": {"type": "array", "items": {"type": "string"}},
+            "burned": {"type": "boolean"},
+            "totals": {"type": ["object", "null"]},
+            "signals": {"type": ["object", "array", "null"]},
+        },
+        "additionalProperties": True,
+    },
+    "ton_wallets": {
+        "type": "object",
+        "properties": {
+            "wallets": {"type": "array"},
+            "links": {"type": "array"},
+            "paid_cycles": {"type": "array"},
+            "round_trips": {"type": "object"},
+            "errors": {"type": "array", "items": {"type": "string"}},
+        },
+        "additionalProperties": True,
+    },
+    "ton_trader_profile": {
+        "type": "object",
+        "properties": {
+            "wallet": {"type": ["string", "null"]},
+            "window": {"type": ["object", "null"]},
+            "deals": {"type": ["object", "null"]},
+            "collections": {"type": "array"},
+            "marketplaces": {"type": "object"},
+            "realized": {"type": ["object", "null"]},
+            "errors": {"type": "array", "items": {"type": "string"}},
+        },
+        "additionalProperties": True,
+    },
+    "ton_gift_search": {
+        "type": "object",
+        "properties": {
+            "collections": {"type": "array"},
+            "shown": {"type": "array"},
+            "total": {"type": ["integer", "null"]},
+            "on_sale_total": {"type": ["integer", "null"]},
+            "errors": {"type": "array", "items": {"type": "string"}},
+        },
+        "additionalProperties": True,
+    },
+    "ton_jetton": {
+        "type": "object",
+        "properties": {
+            "passport": {"type": ["object", "null"]},
+            "governance": {"type": ["object", "null"]},
+            "supply": {"type": ["object", "null"]},
+            "holders": {"type": ["object", "null"]},
+            "markets": {"type": ["object", "null"]},
+            "price": {"type": ["object", "null"]},
+            "signals": {"type": ["array", "object", "null"]},
+            "errors": {"type": "array", "items": {"type": "string"}},
+        },
+        "additionalProperties": True,
+    },
+    "ton_check_offer": {
+        "type": "object",
+        "properties": {
+            "complete": {"type": "boolean"},
+            "errors": {"type": "array", "items": {"type": "string"}},
+            "offer": {"type": ["object", "null"]},
+            "contract": {"type": ["object", "null"]},
+            "signals": {"type": "array"},
+            "signals_summary": {"type": ["object", "null"]},
+        },
+        "additionalProperties": True,
+    },
+    "ton_portfolio": {
+        "type": "object",
+        "properties": {
+            "complete": {"type": "boolean"},
+            "errors": {"type": "array", "items": {"type": "string"}},
+            "wallet": {"type": ["object", "null"]},
+            "valuation": {"type": ["object", "null"]},
+        },
+        "additionalProperties": True,
+    },
+    "ton_market_search": {
+        "type": "object",
+        "properties": {
+            "scope": {"type": ["string", "null"]},
+            "complete": {"type": "boolean"},
+            "errors": {"type": "array", "items": {"type": "string"}},
+            "items": {"type": "array"},
+        },
+        "additionalProperties": True,
+    },
+}
+
+_JOURNAL_OUTPUT_SCHEMAS: dict[str, dict] = {
+    "paper_record_decision": {
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer"},
+            "action": {"type": "string"},
+            "status": {"type": "string"},
+            "available_cash_gram": {"type": ["string", "null"]},
+        },
+        "required": ["id", "action", "status"],
+        "additionalProperties": True,
+    },
+    "paper_close_position": {
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer"},
+            "status": {"type": "string"},
+            "available_cash_gram": {"type": ["string", "null"]},
+        },
+        "required": ["id", "status"],
+        "additionalProperties": True,
+    },
+    "paper_portfolio_report": {
+        "type": "object",
+        "properties": {
+            "mode": {"type": "string"},
+            "real_funds_at_risk": {"type": "boolean"},
+            "virtual_equity_gram": {"type": ["string", "null"]},
+            "available_cash_gram": {"type": ["string", "null"]},
+            "counts": {"type": "object"},
+        },
+        "required": ["mode", "real_funds_at_risk", "counts"],
+        "additionalProperties": True,
+    },
+    "paper_list_decisions": {
+        "type": "object",
+        "properties": {
+            "decisions": {"type": "array"},
+            "count": {"type": "integer"},
+        },
+        "required": ["decisions", "count"],
+        "additionalProperties": True,
+    },
+    "paper_add_lesson": {
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer"},
+            "category": {"type": "string"},
+            "confidence": {"type": "string"},
+            "rule": {"type": "string"},
+        },
+        "required": ["id", "category", "confidence", "rule"],
+        "additionalProperties": True,
+    },
+    "paper_get_lessons": {
+        "type": "object",
+        "properties": {
+            "lessons": {"type": "array"},
+            "count": {"type": "integer"},
+        },
+        "required": ["lessons", "count"],
+        "additionalProperties": True,
+    },
+}
 _OFFER_PROVENANCE_ACTIONS = frozenset({"buy", "bid", "watch_auction", "swap"})
 _KNOWN_OFFER_KINDS = frozenset({"sale", "bundle_sale", "auction", "offer", "collection_offer", "swap"})
 _ACTION_TO_OFFER_KINDS: dict[str, frozenset[str]] = {
@@ -55,18 +220,237 @@ SERVER_INSTRUCTIONS = (
 )
 
 
-def _format_ton_output(tool: Tool, outcome: dict) -> tuple[str, dict]:
-    """Render deterministic fact card + full UQ/EQ addresses + JSON payload."""
+_JETTON_CRITICAL_CODES = frozenset({
+    "stonfi_fake",
+    "stonfi_honeypot",
+    "fake_launchpad",
+    "sell_check_zero",
+    "name_like_verified",
+    "sell_check_failed",
+})
+
+
+def _collect_untrusted_flags(node: object) -> set[str]:
+    """Recursively gather untrusted flags across nested dicts/lists/strings."""
+    flags: set[str] = set()
+    if isinstance(node, dict):
+        for f in node.get("flags") or []:
+            flags.add(str(f))
+        if isinstance(node.get("text"), str):
+            flags.update(clean_untrusted(node["text"])["flags"])
+        for k, v in node.items():
+            if k not in ("flags", "text"):
+                flags.update(_collect_untrusted_flags(v))
+    elif isinstance(node, list):
+        for item in node:
+            flags.update(_collect_untrusted_flags(item))
+    elif isinstance(node, str) and node:
+        flags.update(clean_untrusted(node)["flags"])
+    return flags
+
+
+def _sanitize_untrusted_block(block: object) -> object:
+    """Fail-closed sanitization of an `untrusted` subtree for MCP concise mode & trusted cards (§1.5)."""
+    if block is None:
+        return None
+    if isinstance(block, str):
+        return {"redacted_in_concise": True, "flags": clean_untrusted(block)["flags"]} if block else block
+    if isinstance(block, list):
+        return {"redacted_in_concise": True, "count": len(block), "flags": sorted(_collect_untrusted_flags(block))}
+    if not isinstance(block, dict):
+        return {"redacted_in_concise": True, "flags": []}
+    out: dict = {}
+    for k, v in block.items():
+        if k == "_note":
+            continue
+        if k in _UNTRUSTED_SHORT_KEYS:
+            if isinstance(v, dict):
+                txt = v.get("text")
+                cleaned = clean_untrusted(txt) if isinstance(txt, str) else {"text": txt, "flags": []}
+                flags = sorted({str(f) for f in (v.get("flags") or [])} | set(cleaned["flags"]))
+                if "instruction_like" in flags or "invisible_chars" in flags:
+                    out[k] = {"text": "[скрыто: подозрительный текст]", "flags": flags}
+                elif isinstance(cleaned["text"], str):
+                    ct = cleaned["text"]
+                    short = ct if len(ct) <= _CONCISE_UNTRUSTED_MAX_CHARS else ct[:_CONCISE_UNTRUSTED_MAX_CHARS] + "…"
+                    out[k] = {"text": short, "flags": flags}
+                else:
+                    out[k] = {"text": None, "flags": flags}
+            elif isinstance(v, str):
+                cleaned = clean_untrusted(v)
+                if "instruction_like" in cleaned["flags"] or "invisible_chars" in cleaned["flags"]:
+                    out[k] = "[скрыто: подозрительный текст]"
+                else:
+                    ct = cleaned["text"] or ""
+                    out[k] = ct if len(ct) <= _CONCISE_UNTRUSTED_MAX_CHARS else ct[:_CONCISE_UNTRUSTED_MAX_CHARS] + "…"
+            else:
+                out[k] = v
+        elif k == "attributes" and isinstance(v, list):
+            safe_attrs = []
+            for a in v:
+                if not isinstance(a, dict):
+                    continue
+                t_key = "trait" if "trait" in a else ("trait_type" if "trait_type" in a else "trait")
+                t_clean = clean_untrusted(str(a.get(t_key) or ""))
+                v_clean = clean_untrusted(str(a.get("value") or ""))
+                bad_t = "instruction_like" in t_clean["flags"] or "invisible_chars" in t_clean["flags"]
+                bad_v = "instruction_like" in v_clean["flags"] or "invisible_chars" in v_clean["flags"]
+                safe_attrs.append({
+                    t_key: "[скрыто]" if bad_t else (t_clean["text"] or "")[:40],
+                    "value": "[скрыто: подозрительный текст]" if (bad_t or bad_v) else (v_clean["text"] or "")[:60],
+                })
+            out[k] = safe_attrs
+        elif isinstance(v, list):
+            out[k] = {"redacted_in_concise": True, "count": len(v), "flags": sorted(_collect_untrusted_flags(v))}
+        elif isinstance(v, dict):
+            if "text" in v or "flags" in v or k in _UNTRUSTED_FREEFORM_KEYS:
+                txt = v.get("text")
+                cleaned = clean_untrusted(txt) if isinstance(txt, str) else {"text": txt, "flags": []}
+                flags = sorted({str(f) for f in (v.get("flags") or [])} | set(cleaned["flags"]))
+                if txt or flags:
+                    out[k] = {"redacted_in_concise": True, "flags": flags}
+                else:
+                    out[k] = {"text": None, "flags": []}
+            else:
+                out[k] = _sanitize_untrusted_block(v)
+        elif isinstance(v, str):
+            if v:
+                out[k] = {"redacted_in_concise": True, "flags": clean_untrusted(v)["flags"]}
+            else:
+                out[k] = v
+        else:
+            out[k] = v
+    return out
+
+
+def _sanitize_untrusted_for_mcp(outcome: dict, *, detailed: bool) -> dict:
+    """Return a shallow-safe copy of `outcome` with free-form `untrusted` text hidden in concise mode."""
+    if detailed or not isinstance(outcome, dict):
+        return outcome
+
+    def _walk(obj: object) -> object:
+        if isinstance(obj, dict):
+            res: dict = {}
+            for k, v in obj.items():
+                if k == "untrusted":
+                    res[k] = _sanitize_untrusted_block(v)
+                else:
+                    res[k] = _walk(v)
+            return res
+        if isinstance(obj, list):
+            return [_walk(x) for x in obj]
+        return obj
+
+    return _walk(outcome)
+
+
+def _signal_codes_footer(outcome: dict) -> str | None:
+    """Compact 1-line machine signal code summary so concise text stays tiny without losing exact codes."""
+    sigs = outcome.get("signals")
+    crits: list[str] = []
+    warns: list[str] = []
+    if isinstance(sigs, list):
+        for s in sigs:
+            if not isinstance(s, dict):
+                continue
+            code = str(s.get("code") or s.get("kind") or "").strip()
+            if not code:
+                continue
+            raw_sev = s.get("severity")
+            sev = str(raw_sev).lower() if raw_sev is not None else ""
+            if sev == "critical" or (not sev and code in _JETTON_CRITICAL_CODES):
+                crits.append(code)
+            elif sev != "info":
+                warns.append(code)
+    elif isinstance(sigs, dict):
+        for k, v in sigs.items():
+            if isinstance(v, dict) and v.get("detected"):
+                if k in ("nft_trap", "escrow_foreign_supervisor"):
+                    crits.append(str(k))
+                else:
+                    warns.append(str(k))
+    elif isinstance(outcome.get("wallets"), list):
+        # ton_wallets stores per-wallet signals + top-level paid_cycles / round_trips
+        for w in outcome["wallets"]:
+            if not isinstance(w, dict):
+                continue
+            ws = w.get("signals") or {}
+            if isinstance(ws, dict):
+                for k, v in ws.items():
+                    if v is True or (isinstance(v, dict) and v.get("detected")):
+                        warns.append(str(k))
+        if outcome.get("paid_cycles"):
+            warns.append("paid_cycles")
+        if outcome.get("round_trips"):
+            warns.append("round_trips")
+    parts: list[str] = []
+    if crits:
+        parts.append("critical=" + ",".join(dict.fromkeys(crits)))
+    if warns:
+        parts.append("warning=" + ",".join(dict.fromkeys(warns)))
+    return ("Коды сигналов: " + "; ".join(parts)) if parts else None
+
+
+def _split_untrusted_recursive(obj: object, prefix: str = "") -> tuple[object, dict[str, object]]:
+    """Separate all `untrusted` subtrees into a dedicated dict so detailed JSON stays isolated."""
+    collected: dict[str, object] = {}
+
+    def _walk(node: object, path: str) -> object:
+        if isinstance(node, dict):
+            clean: dict = {}
+            for k, v in node.items():
+                sub = f"{path}.{k}" if path else str(k)
+                if k == "untrusted":
+                    if v:
+                        collected[sub] = v
+                else:
+                    clean[k] = _walk(v, sub)
+            return clean
+        if isinstance(node, list):
+            return [_walk(item, f"{path}[{i}]") for i, item in enumerate(node)]
+        return node
+
+    return _walk(obj, prefix), collected
+
+
+def _format_ton_output(tool: Tool, outcome: dict, *, detailed: bool = False) -> tuple[str, dict]:
+    """Render deterministic fact card + full UQ/EQ legend.
+
+    In `concise` mode (§1.5 / §5.3): hides free-form `untrusted` text and omits the redundant
+    full JSON blob from `content[0].text` (structured fields live in `structuredContent`).
+    In `detailed` mode: renders the trusted fact card from the sanitized view (preventing
+    raw untrusted leakage outside the fence), includes trusted JSON without `untrusted`,
+    and fences all `untrusted` subtrees inside `<untrusted_onchain_data>`.
+    """
+    sanitized = _sanitize_untrusted_for_mcp(outcome, detailed=False)
     labels = Labels()
-    for subject in tool.subjects(outcome):
+    for subject in tool.subjects(sanitized):
         labels.add(subject, tool.roles)
-    card_lines = tool.card(outcome, labels)
+    card_lines = tool.card(sanitized, labels)
     legend = labels.legend(*card_lines)
     parts = ["Факты (сформировано кодом):", *card_lines]
+    if sig_line := _signal_codes_footer(sanitized):
+        parts.append(sig_line)
     if legend:
         parts += ["", "Адреса полностью:", *(f"  {line}" for line in legend)]
-    parts += ["", "JSON:", json.dumps(outcome, ensure_ascii=False)]
-    return "\n".join(parts), outcome
+    if detailed:
+        trusted_json, untrusted_map = _split_untrusted_recursive(outcome)
+        parts += ["", "JSON:", json.dumps(trusted_json, ensure_ascii=False)]
+        if untrusted_map:
+            # Escape `<` / `>` as RFC 8259 Unicode escapes so attacker text cannot break out of the fence
+            fenced_json = (
+                json.dumps(untrusted_map, ensure_ascii=False)
+                .replace("<", "\\u003c")
+                .replace(">", "\\u003e")
+            )
+            parts += [
+                "",
+                "<untrusted_onchain_data>",
+                fenced_json,
+                "</untrusted_onchain_data>",
+            ]
+        return "\n".join(parts), outcome
+    return "\n".join(parts), sanitized
 
 
 def _jsonrpc_ok(req_id, result: dict) -> dict:
@@ -392,7 +776,7 @@ class McpServer:
         self.close()
 
     def tool_definitions(self) -> list[dict]:
-        """Return MCP `tools/list` definitions."""
+        """Return MCP `tools/list` definitions (with MCP 2025-06-18 `outputSchema`)."""
         defs: list[dict] = []
         for tool in TOOLS.values():
             fn = tool.schema["function"]
@@ -400,6 +784,7 @@ class McpServer:
                 "name": tool.name,
                 "description": fn["description"],
                 "inputSchema": fn["parameters"],
+                "outputSchema": _TON_OUTPUT_SCHEMAS.get(tool.name, {"type": "object", "additionalProperties": True}),
                 "annotations": {
                     "readOnlyHint": True,
                     "destructiveHint": False,
@@ -412,6 +797,7 @@ class McpServer:
                 "name": jspec.name,
                 "description": jspec.description,
                 "inputSchema": jspec.input_schema,
+                "outputSchema": _JOURNAL_OUTPUT_SCHEMAS.get(jspec.name, {"type": "object", "additionalProperties": True}),
                 "annotations": {
                     "readOnlyHint": jspec.read_only,
                     "destructiveHint": False,
@@ -448,7 +834,8 @@ class McpServer:
                     for e in outcome["errors"]
                 ]
             self._record_tool_provenance(name, checked, outcome)
-            text, structured = _format_ton_output(tool, outcome)
+            is_detailed = checked.get("response_format") == "detailed"
+            text, structured = _format_ton_output(tool, outcome, detailed=is_detailed)
             return {
                 "content": [{"type": "text", "text": text}],
                 "structuredContent": structured,
@@ -494,16 +881,10 @@ class McpServer:
                     "content": [{"type": "text", "text": msg}],
                     "isError": True,
                 }, True
-            # `paper_portfolio_report` already renders every open position, strategy stat,
-            # stale alert, and recent_skipped address in `summary` + returns structuredContent;
-            # skipping the duplicate JSON text blob avoids 60KB Hermes spillover overhead.
-            text = (
-                summary
-                if name == "paper_portfolio_report"
-                else summary + "\n\nJSON:\n" + json.dumps(payload, ensure_ascii=False)
-            )
+            # All paper_* summaries already contain IDs, amounts, cash, warnings & full addresses;
+            # machine fields live in `structuredContent` (MCP 2025-06-18), avoiding duplicate JSON bloat (§5.3).
             return {
-                "content": [{"type": "text", "text": text}],
+                "content": [{"type": "text", "text": summary}],
                 "structuredContent": payload,
                 "isError": False,
             }, True
@@ -527,7 +908,7 @@ class McpServer:
 
         if method == "initialize":
             asked = params.get("protocolVersion")
-            negotiated = asked if asked in SUPPORTED_PROTOCOLS else SUPPORTED_PROTOCOLS[-1]
+            negotiated = asked if asked in SUPPORTED_PROTOCOLS else SUPPORTED_PROTOCOLS[0]
             return _jsonrpc_ok(req_id, {
                 "protocolVersion": negotiated,
                 "capabilities": {"tools": {"listChanged": False}},

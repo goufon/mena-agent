@@ -178,4 +178,32 @@ def check_call(
     kinds = set(tool.fields.values())
     if "jetton_address" in kinds and (checked.get("address") is None) == (checked.get("name") is None):
         return None, "укажи одно из двух: address (адрес мастера) или name (название), второе — null"
+    if name == "ton_market_search":
+        scope = checked["scope"]
+        if scope in ("listings", "holders") and not checked.get("collection"):
+            return None, f"для scope={scope!r} обязательно укажи collection (название коллекции из реестра или адрес)"
+        if scope != "holders" and (
+            checked.get("owner_active_days") is not None
+            or checked.get("min_balance_gram") is not None
+            or checked.get("min_nfts_in_collection") not in (None, 1)
+        ):
+            return None, (
+                "параметры owner_active_days, min_balance_gram и min_nfts_in_collection применимы "
+                f"только для scope='holders', не для scope={scope!r}"
+            )
+        if scope == "holders" and (
+            checked.get("min_price_gram") is not None
+            or checked.get("max_price_gram") is not None
+            or checked.get("marketplace") is not None
+            or checked.get("deal_kind") not in (None, "all")
+        ):
+            return None, "параметры min_price_gram, max_price_gram, marketplace и deal_kind не применимы для scope='holders'"
+        if scope != "underpriced" and checked.get("max_auction_hours") is not None:
+            return None, f"параметр max_auction_hours применим только для scope='underpriced', не для scope={scope!r}"
+        if scope != "underpriced" and checked.get("driver") != "auto":
+            return None, f"параметр driver применим только для scope='underpriced', не для scope={scope!r}"
+        if scope == "underpriced" and checked.get("deal_kind") == "swap":
+            return None, "параметр deal_kind='swap' не применим для scope='underpriced' (используй 'sale', 'auction' или 'all')"
+        if scope == "underpriced" and checked.get("marketplace") is not None:
+            return None, "параметр marketplace не применим для scope='underpriced' (используй scope='listings' или 'deals')"
     return checked, None

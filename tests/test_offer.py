@@ -682,7 +682,7 @@ def test_auction_and_nft_offer_signals_and_v4r1_jetton_resolution(reg):
 
 def test_fragment_teleitem_auction_buy_now_and_not_on_sale(reg):
     from mena_agent.tools.offer import _offer_from_contract_state
-    from tests.test_fragment_data import FAKE_COL, OTHER_ROY, OWN, BID, USERNAMES_COL, make_telemint_boc
+    from tests.test_fragment_data import FAKE_COL, OTHER_ROY, OWN, USERNAMES_COL, make_telemint_boc
 
     tm_user_code = next(h for h, c in reg.contract_codes.items() if c.type == "telemint" and c.version == "usernames")
     tm_num_code = next(h for h, c in reg.contract_codes.items() if c.type == "telemint" and c.version == "numbers")
@@ -766,7 +766,7 @@ def test_fragment_teleitem_auction_buy_now_and_not_on_sale(reg):
 
 def test_marketapp_swap_and_bundle_sale_signals(reg):
     from mena_agent.tools.offer import _offer_from_contract_state
-    from tests.test_marketapp_data import EVIL, NFT1, NFT2, NFT3, W1, W2, make_bundle_boc, make_swap_boc
+    from tests.test_marketapp_data import EVIL, NFT1, NFT2, NFT3, W2, make_bundle_boc, make_swap_boc
 
     swap_v2 = next(h for h, e in reg.escrow_codes.items() if e.data_layout == "marketapp_v2")
     bundle_code = next(h for h, c in reg.contract_codes.items() if c.type == "bundle_sale")

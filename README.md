@@ -7,7 +7,7 @@ Built as the analytical backbone for [Mena](https://github.com/menabarter) P2P s
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Read-Only Chain](https://img.shields.io/badge/blockchain-strictly%20read--only-brightgreen.svg)](#security--design-principles)
-[![Tests](https://img.shields.io/badge/unit%20tests-558%20passing-success.svg)](#testing--verification)
+[![Tests](https://img.shields.io/badge/unit%20tests-626%2B%20passing-success.svg)](#testing--verification)
 [![Golden NFTs](https://img.shields.io/badge/golden%20dataset-101%2F101-success.svg)](#testing--verification)
 
 ---
@@ -22,7 +22,7 @@ LLMs are notoriously unreliable at blockchain math, contract verification, and a
 - **100% Toncenter v3 + local SQLite:** no paid third-party marketplace APIs required.
 - **Zero-guesswork contract decoding:** reads raw TVM storage BoCs (`pytoniq-core`) directly instead of trusting unverified UI claims.
 - **Prompt-injection isolation:** every untrusted on-chain text field (NFT names, descriptions, transfer comments, jetton metadata) is sanitized and quarantined from factual fields.
-- **Full-population Telegram Gifts index:** all **122 gift collections** (~1.67M gifts, ~200k active listings) indexed locally in SQLite with **sub-second on-demand incremental refresh** (`TTL = 60s`) — no cron required.
+- **Full-population Telegram Gifts index:** all **126 gift collections** (~1.7M gifts, ~200k active listings) indexed locally in SQLite with **sub-second on-demand incremental refresh** (`TTL = 60s`) — no cron required.
 
 ---
 
@@ -31,7 +31,7 @@ LLMs are notoriously unreliable at blockchain math, contract verification, and a
 ```mermaid
 flowchart LR
     TON["TON Mainnet<br/>(Toncenter v3 API)"] --> Fetch["Data Collectors &<br/>BoC Decoders"]
-    SQLite[("Local SQLite Index<br/>122 Gift Collections<br/>On-Demand TTL 60s")] --> Fetch
+    SQLite[("Local SQLite Index<br/>126 Gift Collections<br/>On-Demand TTL 60s")] --> Fetch
     Registry["Verified Registry<br/>(marketplaces, codes,<br/>collections, jettons)"] --> Core["Deterministic Detectors<br/>& Valuation Engine"]
     Fetch --> Core
     Core --> Cards["Fact Cards &<br/>Concise JSON"]
@@ -49,18 +49,19 @@ flowchart LR
 - **`ton_nft_history`** — complete NFT provenance, confirmed sales (GRAM & jettons), wash-trade/circular-ownership detection, NFT trap detection, active listing decoding (`fixprice_sale`, `gift_v1`, `Teleitem`), and instant multi-level gift price guides.
 - **`ton_wallets`** — wallet balances, TON/jetton/NFT holdings, and counterparties.
 - **`ton_trader_profile`** — trader PnL, buy/sell history, marketplace preferences, and flipping behavior.
-- **`ton_gift_search`** — trait & pattern search (`repdigit`, `palindrome`, `round`, `low_number`, `monochrome`, `ultra_rare_combo`) across 122 Telegram Gift collections with live prices (including unflagged `gift_v1` sales), price filters, and owner liveness filtering.
+- **`ton_gift_search`** — trait & pattern search (`repdigit`, `palindrome`, `round`, `low_number`, `monochrome`, `ultra_rare_combo`) across 126 Telegram Gift collections with live prices (including unflagged `gift_v1` sales), price filters, and owner liveness filtering.
 - **`ton_jetton`** — jetton master verification, mintability/admin-burn status, holder concentration, and STON.fi / DeDust DEX liquidity & prices.
 - **`ton_check_offer`** — deep safety & fair-value audit of any deal (escrow, fixed-price sale, auction, `NftOffer`, `NftSwap`, bundle sale, collection offer, or Teleitem listing), including SBT/ownership checks, foreign supervisor/fee-wallet alerts, and multi-level floor vs. last-sale valuation.
 - **`ton_portfolio`** — unified wallet valuation across GRAM, jettons, and NFTs/gifts using the local floor index.
 - **`ton_market_search`** — collection-wide scanner for active listings, recent deals, and unlisted holders.
 
-### 5 Shadow Mode Paper-Trading MCP Tools
-- **`paper_portfolio`** — inspect simulated bankroll (exact integer nanoTON), open positions, and realized/unrealized PnL.
-- **`paper_log_decision`** — record `L1` trade hypotheses (`buy`, `sell`, `skip`, `watch`) with entry thesis and risk notes.
-- **`paper_close_position`** — close a paper position and compute exact realized PnL.
-- **`paper_lessons`** — read or record `L2` distilled trading lessons linked back to concrete `L1` decision IDs.
-- **`paper_history`** — query past paper decisions and outcomes for reflection.
+### 6 Shadow Mode Paper-Trading MCP Tools
+- **`paper_portfolio_report`** — inspect simulated bankroll (exact integer nanoTON), conservative Mark-to-Market equity, open positions, strategy A/B leaderboard (`N >= 15` statistical significance), and stale Time-Stop holdings.
+- **`paper_record_decision`** — record `L1` trade decisions (`buy`, `bid`, `watch_auction`, `make_offer`, `collection_bid`, `swap`, `list_for_sale`, `sell_offer`, `skip`) behind an atomic Policy Engine (`30%`/`40%`/max-2/`25%`) and CaMeL live-check provenance guard.
+- **`paper_close_position`** — close a paper position (or convert won auction / filled collection bid into held `buy`) and compute exact realized PnL.
+- **`paper_list_decisions`** — query L1 decisions by status, action, strategy, collection, or ID (with optional full thesis).
+- **`paper_add_lesson`** — record or update `L2` distilled trading lessons linked back to concrete closed `L1` decision IDs (with OWASP ASI06 prompt-injection guard).
+- **`paper_get_lessons`** — read active `L2` lessons filtered by category and collection.
 
 ---
 
@@ -100,7 +101,7 @@ cp .env.example .env
 
 ### 3. Build / Refresh the Local Telegram Gifts Index
 ```bash
-# Sync gift traits across all 122 Telegram Gift collections
+# Sync gift traits across all 126 Telegram Gift collections
 .venv/bin/python scripts/sync_gifts.py --quick
 
 # Build full active-listings & true-floor index (one-time per collection, resumable)
@@ -112,7 +113,7 @@ cp .env.example .env
 
 ### 4. Run as an MCP Server (Hermes Agent, Claude Desktop, Cursor, etc.)
 ```bash
-# Full MCP server (8 TON tools + 5 paper-trading journal tools)
+# Full MCP server (8 TON tools + 6 paper-trading journal tools)
 .venv/bin/python -m mena_agent.mcp
 
 # Strict read-only mode (8 TON tools only, no journal writes)
@@ -153,7 +154,7 @@ See [SECURITY.md](SECURITY.md) for the full threat model, MCP trust boundaries, 
 .venv/bin/python scripts/dataset_check.py
 ```
 
-- **Unit tests:** 558 passing.
+- **Unit tests:** 626+ passing.
 - **Golden dataset:** 101/101 exact matches against verified on-chain ground truth.
 - **LLM eval (`pass^3`):** 99/99 across 3 consecutive attempts (33 cases, 0 dangerous / 0 minor / 0 infra errors).
 

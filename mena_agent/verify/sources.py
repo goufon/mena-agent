@@ -156,7 +156,7 @@ async def liteserver(nft: str, client) -> dict[str, Any]:
         while txs and txs[-1].prev_trans_lt:
             last = txs[-1]
             more = await _retry(
-                lambda: client.get_transactions(nft, count=16, from_lt=last.prev_trans_lt, from_hash=last.prev_trans_hash),
+                lambda last=last: client.get_transactions(nft, count=16, from_lt=last.prev_trans_lt, from_hash=last.prev_trans_hash),
                 window=True,
             )
             if not more:

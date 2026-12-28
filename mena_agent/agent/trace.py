@@ -12,7 +12,7 @@ import time
 import uuid
 from pathlib import Path
 
-from mena_agent.redact import SECRET_ENV, collect_secret_values, redact_secrets
+from mena_agent.redact import collect_secret_values, redact_secrets
 
 DIR = Path(".cache/traces")
 

@@ -115,7 +115,7 @@ def card(result: dict, labels: Labels) -> list[str]:
             else:
                 drv_label = f"{drv['kind']}={drv['value']}"
             parts = [
-                f"[{lkind}] {cname}{num}{pat_txt}: {it['price_gram']} GRAM "
+                f"[{lkind}" + (f" · {it['marketplace']}" if it.get("marketplace") else "") + f"] {cname}{num}{pat_txt}: {it['price_gram']} GRAM "
                 f"(−{drv['discount_vs_next_pct']}% к 2-му {drv['next_lowest_gram']} GRAM; "
                 f"3-й {drv['third_lowest_gram']}, медиана {drv['median_gram']}, "
                 f"конкурентов {drv['peers_count']}/{drv['distinct_top15']} цен; "
@@ -124,6 +124,12 @@ def card(result: dict, labels: Labels) -> list[str]:
             ]
             if it.get("contract"):
                 parts.append(f"контракт {labels.tag(it['contract'])}")
+            if it.get("listing_age_days") is not None:
+                parts.append(f"возраст ~{it['listing_age_days']} дн")
+            if drv.get("backdrop_above_model_floor"):
+                parts.append("⚠ фон выше флора модели")
+            if drv.get("asking_above_recent_sales"):
+                parts.append("⚠ витрина выше реальных продаж")
             if it.get("collection_liquidity"):
                 cl = it["collection_liquidity"]
                 tier_u = (cl.get("liquidity_tier") or "").upper()
@@ -156,6 +162,16 @@ def card(result: dict, labels: Labels) -> list[str]:
                 parts.append(f"фикс-флор {o['fixed_floor_gram']} GRAM{sp_txt}")
             if o.get("max_safe_bid_gram"):
                 parts.append(f"безоп. потолок {o['max_safe_bid_gram']} GRAM")
+            if o.get("kill_switch_floor_gram"):
+                parts.append(f"kill-switch {o['kill_switch_floor_gram']} GRAM")
+            if o.get("liquidity_tier"):
+                lt = str(o["liquidity_tier"]).upper()
+                spd_txt = f" ~{o['sales_per_day']}/дн" if o.get("sales_per_day") is not None else ""
+                parts.append(f"ликв. {lt}{spd_txt}")
+            if o.get("expires_at"):
+                parts.append(f"до {str(o['expires_at'])[:16]}")
+            elif o.get("finish_at"):
+                parts.append(f"finish_at={o['finish_at']}")
             if o.get("outbid_viable"):
                 parts.append("можно перебить с запасом")
             if o.get("trait_filtered"):

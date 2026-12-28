@@ -1,7 +1,7 @@
 ---
 name: ton-paper-trader
 description: Multi-channel Shadow Mode paper-trading loop on live TON mainnet (fixed sales, auctions with max_bid, unlisted P2P swaps/offers, on-chain Instant Sell collection bids with kill-switch, and L1/L2 SQLite journal) with zero real funds at risk.
-version: 1.3.0
+version: 1.4.0
 license: MIT
 platforms: [macos, linux]
 metadata:
@@ -24,11 +24,12 @@ Run realistic, multi-channel paper trading on live TON mainnet data to test stra
   - `p2p_arb` — unlisted `make_offer` / `swap` & outbound `sell_offer` (Time-Stop **14d**).
 - **Exact exit fees (NEVER confuse entry fee with resale exit fee!):** `ton_check_offer` shows the *current purchase* contract fee (which can be `0–2%`), but when estimating net profit and `est_fee_gram` for resale, ALWAYS budget the **exit marketplace fee on `target_exit_gram`** (**5%** on Fragment / Getgems / Marketapp + `0.25 GRAM` round-trip gas; `0.1 GRAM` flat on Mena).
 - **Batch size hygiene for `paper_record_decision`:** record decisions in small batches (**1–3 calls per turn**) with dense, factual `thesis` (`150–300` chars) so large JSON tool payloads never truncate or break.
-- **Single-trade cap:** `<= 30%` of virtual equity per position (includes `entry + fees`).
-- **Single-collection cap:** `<= 40%` of virtual equity in one collection (and avoid buying a 3rd gift into a collection that already has 2 unsold open positions).
-- **Free cash reserve:** keep `>= 25%` virtual cash free for sudden snipes or auction opportunities.
+- **Hard code-enforced Policy Engine & CaMeL provenance (MCP server):**
+  - `paper_record_decision` enforces single-trade cap `<= 30%` of equity (including `watch_auction` and `swap`), collection exposure `<= 40%` and max `2` open positions per canonical collection, and free cash reserve `>= 25%` atomically in SQLite.
+  - Before recording `buy` / `bid` / `watch_auction` / `swap`, you MUST call `ton_check_offer` on that exact contract/NFT in the current session (and `ton_nft_history` for unlisted P2P `make_offer`, or `ton_market_search(scope="instant_sell")` for `collection_bid`). Any `critical` signal hard-blocks opening a trade (only `action="skip"` is allowed).
 - **Cheap flips welcome:** gifts in the `2–10 GRAM` range are great if net profit after exit fee + `~0.25 GRAM` round-trip TON gas is `>= +0.5 GRAM` and net ROI `>= +15%`.
-- **Token efficiency:** ALWAYS call `ton_check_offer` and `ton_nft_history` with `response_format="concise"` (use `"detailed"` only if a specific field is missing).
+- **Token efficiency:** ALWAYS call `ton_check_offer` and `ton_nft_history` with `response_format="concise"` (use `"detailed"` only if a specific deep field is missing).
+- **Honest Shadow Mode metrics:** `paper_portfolio_report` reports conservative **Mark-to-Market** equity (`unrealized_mtm_gram`, `mtm_equity_gram`) and marks strategy samples with `N < 15` as statistically insufficient (`мало данных`). Monitor also emits `SYNTHETIC_EXIT_REACHED` when a liquid collection's live fixed floor reaches our `target_exit_gram`.
 
 ## Step 1 — Load State & Past Experience
 1. Call `paper_portfolio_report` (compact summary showing ALL open positions without truncation, strategy ranking, stale Time-Stop holdings, and `recent_skipped`) and `paper_get_lessons`.

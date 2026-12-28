@@ -7,7 +7,6 @@ from datetime import date
 from pathlib import Path
 
 import httpx
-import pytest
 
 FIX = Path(__file__).parent / "fixtures" / "jetton"
 USDT_EQ = "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs"

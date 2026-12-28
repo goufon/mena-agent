@@ -205,16 +205,17 @@ def test_bot_polling_security_callbacks_and_command_registration(reg, tmp_path):
                 "ok": True,
                 "result": [
                     # Unauthorized chat — MUST be ignored!
-                    {"update_id": 100, "message": {"chat": {"id": 999999}, "text": "/portfolio"}},
+                    {"update_id": 100, "message": {"chat": {"id": 999999, "type": "private"}, "from": {"id": 999999}, "text": "/portfolio"}},
                     # Authorized slash command
-                    {"update_id": 101, "message": {"chat": {"id": 752740624}, "text": "/portfolio@mybot"}},
+                    {"update_id": 101, "message": {"chat": {"id": 752740624, "type": "private"}, "from": {"id": 752740624}, "text": "/portfolio@mybot"}},
                     # Authorized inline button press
                     {
                         "update_id": 102,
                         "callback_query": {
                             "id": "cb_42",
+                            "from": {"id": 752740624},
                             "data": "cmd:instant",
-                            "message": {"chat": {"id": 752740624}},
+                            "message": {"chat": {"id": 752740624, "type": "private"}},
                         },
                     },
                 ],

@@ -10,7 +10,6 @@ in the search index. The gift's name is not stored: it is the registry's gift na
 
 from __future__ import annotations
 
-import sqlite3
 import time
 from pathlib import Path
 from typing import Callable

@@ -13,7 +13,7 @@ from fractions import Fraction
 from mena_agent import untrusted
 from mena_agent.chain import auction_data, fragment_data, getgems_swap_data, marketapp_data, offer_data, sale_data
 from mena_agent.chain import toncenter as tc
-from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time
+from mena_agent.chain.units import GRAM_DECIMALS, fmt, iso_time
 from mena_agent.detectors import roles, signals as sig
 from mena_agent.registry import Registry
 from mena_agent.tools.gifts.patterns import detect_patterns
@@ -721,6 +721,8 @@ def analyze_underpriced(
                 "discount_vs_next_pct": drv["discount_vs_next_pct"],
                 "discount_vs_median_pct": drv["discount_vs_median_pct"],
                 "next_vs_collection": drv.get("next_vs_collection"),
+                **({"backdrop_above_model_floor": True} if drv.get("backdrop_above_model_floor") else {}),
+                **({"asking_above_recent_sales": True} if drv.get("asking_above_recent_sales") else {}),
             },
             **({"rank_score": raw_item["rank_score"]} if raw_item.get("rank_score") is not None else {}),
             **({"collection_liquidity": liq_out} if liq_out else {}),

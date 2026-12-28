@@ -101,8 +101,8 @@ def _t(lt, a, b, trace="T"):
     return {"lt": lt, "from": a, "to": b, "trace_id": f"{trace}{lt}"}
 
 
-def _arrival(transfers, deals=_Deals(), kinds=None, codes=None):
-    return wd.arrival(transfers, 100, ME, deals, _Ctx(kinds or {OTHER: True}, codes), _Reg(), COLL)
+def _arrival(transfers, deals=None, kinds=None, codes=None):
+    return wd.arrival(transfers, 100, ME, deals if deals is not None else _Deals(), _Ctx(kinds or {OTHER: True}, codes), _Reg(), COLL)
 
 
 def test_how_a_sold_nft_came_to_the_wallet():
