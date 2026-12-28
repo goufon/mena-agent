@@ -1,7 +1,7 @@
 ---
 name: ton-gift-hunter
 description: Four-channel discovery of undervalued TON Telegram gifts and NFTs across fixed-price sales, live auctions (with strict max_bid planning), unlisted active wallets (P2P swaps/offers & outbound sales), and on-chain Instant Sell collection bids.
-version: 1.4.0
+version: 1.5.0
 license: MIT
 platforms: [macos, linux]
 metadata:
@@ -15,7 +15,7 @@ metadata:
 Scan fixed-price listings, auctions, unlisted wallets, and on-chain Instant Sell collection bids on the TON blockchain using strictly read-only tools.
 
 ## Channel 1 — Underpriced Fixed-Price Sales (Including Cheap High-ROI Flips & Pretty Numbers)
-1. **Whole-market anomaly scan across all 126 Telegram Gift collections:**
+1. **Whole-market anomaly scan across all indexed Telegram Gift collections (registry-driven, currently 126):**
    - Call `ton_market_search(scope="underpriced", deal_kind="sale", max_price_gram=<budget>, driver="auto", limit=10)` (or `driver="pattern"` specifically to hunt underpriced low numbers `#1–#9`, `#10–#99`, `#100–#999`, `repdigit`, short `palindrome` `<= #9999`, true `round_number` where numbers `>= 10 000` must be multiples of `10 000`, and `monochrome`).
    - Automatically refreshes stale indexed collections before scanning and computes peer floors across **all** priced listings (fixed sales + auctions), filtering out whale-walls (`distinct >= 4`) and penalizing stale/illusory asks.
    - **Do NOT skip cheap collections/gifts (`2–10 GRAM`):** any net-positive PnL after marketplace fees AND TON network gas (~`0.25 GRAM` round-trip) is worthwhile (e.g., `>= +0.5 GRAM` net profit and `>= +15%` net ROI).
@@ -25,7 +25,7 @@ Scan fixed-price listings, auctions, unlisted wallets, and on-chain Instant Sell
    - Call `ton_market_search(scope="listings", collection="<Collection Name>")` or `ton_gift_search(collections=["<Name>"], order="on_sale", pattern="<pattern>")` for targeted trait/pattern hunts.
 
 ## Channel 2 — Auctions (Two-Phase Watchlist → Late Entry with Strict `max_bid`)
-1. Call `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=72, max_price_gram=<budget>, driver="auto", limit=10)` to focus on auctions ending within 72h.
+1. Call `ton_market_search(scope="underpriced", deal_kind="auction", max_auction_hours=168, max_price_gram=<budget>, driver="auto", limit=10)` for the full 7-day Fragment Watchlist horizon (0 GRAM lock!), or `max_auction_hours=72` when filtering for imminent bids.
 2. Inspect top auction candidates live via `ton_check_offer(address="<nft>", response_format="concise")` (for Fragment Teleitem auctions, pass the **NFT** address!).
 3. Check `end_time`, **`anti_snipe_sec`** (`3600s` = 60 min on Fragment Teleitem; `step_time` ~5–10 min on Getgems), `last_bid_gram`, `min_bid_gram`, `min_step`, `max_bid_gram` (buyout), leader balance, `collection_liquidity`, **`instant_sell_floor`** (active collection-wide Instant Sell exit floor!), and all floor levels (`model`, `backdrop`, `symbol`, `pattern_floor`, `collection`).
 4. Calculate a **hard ceiling `max_bid`** BEFORE bidding:

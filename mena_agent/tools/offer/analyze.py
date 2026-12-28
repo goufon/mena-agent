@@ -20,7 +20,7 @@ from mena_agent.chain import auction_data, escrow_data, fragment_data, getgems_s
 from mena_agent.chain import toncenter as tc
 from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time
 from mena_agent.detectors import signals as sig
-from mena_agent.registry import Registry, _name_key
+from mena_agent.registry import Registry
 from mena_agent.tools.gifts.patterns import PATTERN_RU
 
 # Mena escrow protocol constants (escrowLimits / swap-limits)

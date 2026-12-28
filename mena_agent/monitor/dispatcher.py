@@ -186,16 +186,11 @@ def _format_event_bullet(ev: MonitorEvent) -> str:
 
 
 _SHARED_HYGIENE = (
-    "Работаем строго в Shadow Mode (реальные средства НЕ тратятся) по скиллам `ton-paper-trader`, `ton-gift-hunter`, `ton-offer-safety`.\n"
-    "Обязательные правила:\n"
-    "- Вызови `paper_portfolio_report` и `paper_get_lessons` первым шагом.\n"
-    "- Передавай `response_format=\"concise\"` в `ton_check_offer` и `ton_nft_history`.\n"
-    "- Записывай `paper_record_decision` СРАЗУ после проверки каждых 1–2 кандидатов (НЕ копи все записи на конец сессии!). Строгий JSON (`true`/`false`/`null` с маленькой буквы), тезис 150–300 символов, полные `EQ…` адреса.\n"
-    "- Свободный кэш НЕ ниже 25% капитала (125 GRAM). Комиссия выхода на перепродаже ВСЕГДА 5% + 0.25 газа (или точная комиссия Instant Sell + 0.35 газа для `auction_instant_arb`).\n"
-    "- Якори цены на `медиану`/`p75` из `driver_sales_30d`; при `two_sample_spread` опирайся на `min` и обычную модель; при `median_outlier` вход возможен, только если сама цена входа ниже медианы с запасом ≥ 15%.\n"
-    "- НИКОГДА не перекрывай `driver_sales_30d` `median`/`p75` тонким неподтверждённым символом (`symbol`) или `ultra_rare_combo`: если текущая мин. ставка/цена УЖЕ выше `p75` подтверждённого драйвера и нет `auction_instant_arb` → ВСЕГДА `skip`!\n"
-    "- Для `watch_auction`: `entry_gram` = жёсткий потолок `max_bid` (< `target_exit_gram`), НИКОГДА не текущая мин. ставка! При `instant_sell_floor.arb_viable == true` можно использовать `strategy=\"auction_instant_arb\"` даже при низкой ликвидности витрины.\n"
-    "- НЕ завершай сессию, пока КАЖДЫЙ проверенный через `ton_check_offer` кандидат не записан в SQLite (`buy`/`bid`/`watch_auction`/`skip`).\n"
+    "Работаем строго в Shadow Mode (0 реальных трат) по загруженным скиллам `ton-paper-trader`, `ton-gift-hunter`, `ton-offer-safety` (единый источник правил).\n"
+    "Операционная гигиена сессии:\n"
+    "- Первым шагом вызови `paper_portfolio_report` и `paper_get_lessons`.\n"
+    "- Вызывай `ton_check_offer` и `ton_nft_history` с `response_format=\"concise\"`; записывай решения через `paper_record_decision` сразу малыми батчами (1–2 шт. за ход, строгий JSON, полные `EQ…` адреса, тезис 150–300 символов).\n"
+    "- Помни: Policy Engine и CaMeL в MCP жёстко проверяют живой вызов `ton_check_offer`/`ton_nft_history`/`instant_sell`, лимиты `30%/40%/2-поз/25% кэша` и блокируют `CRITICAL`-сигналы; на аукционах не перекрывай `driver_sales_30d` (`median`/`p75`) неподтверждённым `symbol`/`ultra_rare_combo` и не завершай сессию без записи каждого проверенного лота.\n"
 )
 
 

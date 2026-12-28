@@ -1,0 +1,30 @@
+# Reproducible runtime + test dependency lockfile for mena-agent (Python 3.12+ / 3.13 CI).
+# Note: pycparser==3.12 requires Python >= 3.11; Python 3.10 users install via `pip install -e ".[dev]"`.
+# Audited in CI via `pip-audit -r requirements-lock.txt --no-deps --disable-pip --strict`.
+# Regenerate when bumping dependencies in pyproject.toml and re-verify with pip-audit.
+anyio==4.15.1
+bitarray==3.12.3
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.2
+h11==0.16.0
+httpcore==1.0.9
+httpx==0.28.1
+idna==3.20
+iniconfig==2.3.1
+packaging==26.3
+pluggy==1.7.0
+pycparser==3.12
+pycryptodomex==3.24.1
+Pygments==2.21.0
+PyNaCl==1.6.2
+pytest==9.1.1
+python-dotenv==1.2.4
+pytoniq-core==0.2.1
+requests==2.34.2
+ruff==0.17.8
+setuptools==84.2.1
+tomli==2.5.0
+typing_extensions==4.16.0
+urllib3==2.8.0
+x25519==0.0.2

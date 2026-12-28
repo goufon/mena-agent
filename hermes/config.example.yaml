@@ -1,5 +1,5 @@
 # Пример фрагмента для ~/.hermes/config.yaml
-# Подключает локальный MCP-сервер mena-agent (8 read-only TON-тулзов + 5 локальных тулзов Shadow Mode).
+# Подключает локальный MCP-сервер mena-agent (8 read-only TON-тулзов + 6 локальных тулзов Shadow Mode).
 # Замените пути на фактическое расположение репозитория mena-agent на вашей машине.
 
 mcp_servers:

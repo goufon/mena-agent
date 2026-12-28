@@ -263,18 +263,22 @@ def test_wave1_c6_unknown_unsupported_and_corrupted_contract_no_offer_error(reg)
     v4_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "fixprice_sale" and cc.version == "v4r1")
     unknown_hash = "Z" * 43 + "="
 
+    class _TC:
+        def __init__(self, code_hash: str, data_boc: str):
+            self._code_hash = code_hash
+            self._data_boc = data_boc
+
+        def get(self, path: str, params=None):
+            if path == "/accountStates":
+                return {"accounts": [{"address": SALE_CONTRACT.upper(), "status": "active", "code_hash": self._code_hash, "data_boc": self._data_boc}]}
+            return {}
+
     for label, ch, boc, expect_code in (
         ("unknown", unknown_hash, "te6ccgEBAQEAAgAAAA==", "unknown_contract_code"),
         ("v2_unsupported", v2_hash, "te6ccgEBAQEAAgAAAA==", "contract_data_unreadable"),
         ("v4_corrupted", v4_hash, "te6ccgEBAQEAAgAAAA==", "contract_data_unreadable"),
     ):
-        class _TC:
-            def get(self, path: str, params=None):
-                if path == "/accountStates":
-                    return {"accounts": [{"address": SALE_CONTRACT.upper(), "status": "active", "code_hash": ch, "data_boc": boc}]}
-                return {}
-
-        res = check_offer_contract(SALE_CONTRACT, response_format="concise", client=_TC())
+        res = check_offer_contract(SALE_CONTRACT, response_format="concise", client=_TC(ch, boc))
         assert not res.get("errors"), f"{label}: unexpected errors {res.get('errors')}"
         codes = {s["code"] for s in res.get("signals") or []}
         assert expect_code in codes, f"{label}: expected {expect_code}, got {codes}"

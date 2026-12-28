@@ -469,10 +469,10 @@ def test_card_says_what_is_not_visible():
 
 
 def test_card_for_no_match_and_unknown_collection():
-    assert any("Backdrop" not in l and "Midnight Blue" in l
-               for l in card_lines({"shown": [], "total": 0, "errors": [], "no_match": {"backdrop": ["Midnight Blue"]}}))
-    assert any("нет в реестре" in l
-               for l in card_lines({"shown": [], "total": 0, "errors": [], "unknown_collections": {"Capz": []}}))
+    assert any("Backdrop" not in line and "Midnight Blue" in line
+               for line in card_lines({"shown": [], "total": 0, "errors": [], "no_match": {"backdrop": ["Midnight Blue"]}}))
+    assert any("нет в реестре" in line
+               for line in card_lines({"shown": [], "total": 0, "errors": [], "unknown_collections": {"Capz": []}}))
 
 
 def test_guard_rejects_four_collections_and_page_zero():

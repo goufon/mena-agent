@@ -180,7 +180,6 @@ def test_invalid_address_makes_no_network_call():
 
 def _confirmed_fee_wallets():
     import dataclasses
-    from mena_agent.registry import Registry
     reg = load()
     wallets = {a: dataclasses.replace(w, confirmed=True) for a, w in reg.fee_wallets.items()}
     return dataclasses.replace(reg, fee_wallets=wallets)  # keep contract codes: ADR-0063 needs them

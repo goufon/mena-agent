@@ -155,7 +155,7 @@ def test_trace_keeps_every_event_and_no_secrets(tmp_path, monkeypatch):
     leaky = {**RESULT, "errors": ["ключ gsk_secret_value"]}
     result, _ = go(call(), say("ok"), tool=lambda *a: leaky, tmp=tmp_path)
     text = open(result.trace_path).read()
-    assert [json.loads(l)["event"] for l in text.splitlines()] == ["start", "model", "tool", "model", "end"]
+    assert [json.loads(line)["event"] for line in text.splitlines()] == ["start", "model", "tool", "model", "end"]
     assert "gsk_secret_value" not in text
 
 

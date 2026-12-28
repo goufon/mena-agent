@@ -1,4 +1,4 @@
-"""Deterministic Shadow Mode watcher for open TON positions & 122-collection market anomalies.
+"""Deterministic Shadow Mode watcher for open TON positions & Telegram Gift market anomalies.
 
 Strictly read-only against the TON blockchain (only local SQLite journal + monitor cache writes).
 Uses batched `/accountStates` and `/nft/items` calls so checking 25+ open positions costs 2-3 HTTP
@@ -983,7 +983,7 @@ def run_watch_cycle(
     history_fn: Callable = get_nft_history,
     now: Callable[[], float] = time.time,
 ) -> dict:
-    """Run one deterministic read-only monitoring pass over open paper positions and (optionally) the 122-collection market."""
+    """Run one deterministic read-only monitoring pass over open paper positions and (optionally) the Telegram Gift market."""
     cfg = config or MonitorConfig()
     reg = registry or load_registry()
     ts = int(now())
@@ -1283,7 +1283,7 @@ def run_watch_cycle(
                         ))
                     prev_owners[key] = {"owner": cur_owner, "on_sale": snap["on_sale"]}
 
-        # --- Check 4: Whole-Market 122-Collection Anomaly Snipe Scan ---
+        # --- Check 4: Whole-Market Telegram Gift Anomaly Snipe Scan ---
         if cfg.scan_market and s is not None:
             if cfg.refresh_stale:
                 try:

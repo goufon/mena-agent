@@ -7,7 +7,7 @@
 Команда `python -m mena_agent.mcp` поднимает локальный MCP-сервер (JSON-RPC 2.0 по stdio) без внешних зависимостей:
 
 - **8 read-only TON-инструментов:** `ton_nft_history`, `ton_wallets`, `ton_trader_profile`, `ton_gift_search`, `ton_jetton`, `ton_check_offer`, `ton_portfolio`, `ton_market_search`.
-- **5 локальных инструментов бумажного журнала (SQLite `.cache/paper_journal.sqlite`):** `paper_record_decision`, `paper_close_position`, `paper_portfolio_report`, `paper_add_lesson`, `paper_get_lessons`.
+- **6 локальных инструментов бумажного журнала (SQLite `.cache/paper_journal.sqlite`):** `paper_record_decision`, `paper_close_position`, `paper_portfolio_report`, `paper_list_decisions`, `paper_add_lesson`, `paper_get_lessons`.
 - Если передать флаг `--readonly-only`, сервер отдаст строго 8 read-only TON-тулзов без журнала.
 - Никаких приватных ключей, подписи транзакций и отправки в блокчейн на Этапе 3 нет.
 
@@ -30,6 +30,6 @@ ln -sfn "$PWD/hermes/skills/ton-trading/ton-paper-trader" ~/.hermes/skills/ton-t
 ## Проверка MCP-сервера без Hermes
 
 ```bash
-printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' \
+printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' \
   | .venv/bin/python -m mena_agent.mcp
 ```

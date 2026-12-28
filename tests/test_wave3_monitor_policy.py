@@ -6,11 +6,9 @@ H7 fail-closed snipes, M2 trait pagination/CollectionOffer, M3 exact SQL deltas,
 from __future__ import annotations
 
 import base64
-import io
 import json
 import os
 import threading
-import time
 from html.parser import HTMLParser
 
 import httpx
@@ -1042,7 +1040,7 @@ def test_review_round2_alias_caps_swap_cap_auction_live_price_and_poison_pill(re
     def tg_handler(req: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={
             "ok": True,
-            "result": [{"update_id": 500, "message": {"chat": {"id": 42}, "text": "/portfolio"}}],
+            "result": [{"update_id": 500, "message": {"chat": {"id": 42, "type": "private"}, "from": {"id": 42}, "text": "/portfolio"}}],
         })
 
     with httpx.Client(transport=httpx.MockTransport(tg_handler)) as hc:

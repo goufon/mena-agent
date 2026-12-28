@@ -139,8 +139,23 @@ def card(result: dict, labels: Labels) -> list[str]:
                 co_parts.append(f"до {coff['finish_at']}")
             lines.append("  Коллекционный оффер: " + "; ".join(co_parts))
 
-    # Gift price guides (Level B — peers excluding self + model/collection baseline + own sales stats)
+    # Compact per-NFT, per-jetton, and per-wallet lines so concise cards never drop addresses or balances
     for n in result.get("nfts") or []:
+        if not isinstance(n, dict) or not n.get("address"):
+            continue
+        side_num = "1" if n.get("side") == "side1" else ("2" if n.get("side") == "side2" else str(n.get("side") or "?"))
+        n_parts = [f"сторона {side_num}"]
+        if n.get("collection_registry_name"):
+            n_parts.append(f"коллекция {n['collection_registry_name']}")
+        elif n.get("collection_in_registry") is False:
+            n_parts.append("коллекция не в реестре")
+        if n.get("found") is False:
+            n_parts.append("НЕ НАЙДЕН")
+        if n.get("burned"):
+            n_parts.append("СОЖЖЁН")
+        if n.get("is_sbt"):
+            n_parts.append("SBT")
+        lines.append(f"  NFT {labels.tag(n['address'])}: " + ", ".join(n_parts))
         gf = n.get("gift_price_guide")
         if gf:
             traits = ", ".join(f"{k}={v}" for k, v in (gf.get("traits") or {}).items())
@@ -258,6 +273,44 @@ def card(result: dict, labels: Labels) -> list[str]:
             if ss.get("wash_trade_warning"):
                 s_parts.append("⚠ был круговой оборот")
             lines.append(f"  История продаж NFT {labels.tag(n['address'])}: " + "; ".join(s_parts))
+
+    for j in result.get("jettons") or []:
+        if not isinstance(j, dict) or not j.get("address"):
+            continue
+        if j.get("checked") is False:
+            lines.append(f"  Жетон {labels.tag(j['address'])}: не проверен (лимит)")
+            continue
+        sym = j.get("registry_symbol") or ("в списке Tonkeeper" if j.get("in_tonkeeper_list") else "непроверенный жетон")
+        j_parts = [sym]
+        amts = [
+            f"ст.{'1' if a.get('side') == 'side1' else '2'}: {a['human']}"
+            for a in (j.get("amounts") or [])
+            if isinstance(a, dict) and a.get("human") is not None
+        ]
+        if amts:
+            j_parts.append(", ".join(amts))
+        pnow = j.get("price_now")
+        if isinstance(pnow, dict) and pnow.get("gram") is not None:
+            usd = f" (≈ {pnow['usd']} $)" if pnow.get("usd") else ""
+            j_parts.append(f"цена {pnow['gram']} GRAM{usd}")
+        elif isinstance(pnow, (str, int, float)):
+            j_parts.append(f"цена {pnow}")
+        lines.append(f"  Жетон {labels.tag(j['address'])}: " + "; ".join(j_parts))
+
+    w_block = result.get("wallets")
+    w_list = w_block.get("wallets") if isinstance(w_block, dict) else (w_block if isinstance(w_block, list) else [])
+    for w in w_list or []:
+        if not isinstance(w, dict) or not w.get("address"):
+            continue
+        w_parts = []
+        if w.get("balance_gram") is not None:
+            w_parts.append(f"баланс {w['balance_gram']} GRAM")
+        if w.get("days") is not None:
+            w_parts.append(f"возраст {w['days']} дн")
+        if w.get("funder_role"):
+            w_parts.append(f"фондирован: {w['funder_role']}")
+        if w_parts:
+            lines.append(f"  Кошелёк {labels.tag(w['address'])}: " + ", ".join(w_parts))
 
     # Side valuation summary (printed when there is priced NFT/jetton/fee/risk-exclusion info)
     if (v := result.get("valuation")) and "side1" in v and "side2" in v:

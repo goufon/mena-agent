@@ -2,8 +2,6 @@
 
 import json
 
-import pytest
-
 from mena_agent.tools.nft_history import get_nft_history
 from mena_agent.tools.nft_history.present import LAST_SWAPS, concise, short_contract
 

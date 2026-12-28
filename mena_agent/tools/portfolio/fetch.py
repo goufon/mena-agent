@@ -12,7 +12,6 @@ Core queries:
 from __future__ import annotations
 
 import time
-from pathlib import Path
 
 from mena_agent.chain import toncenter as tc
 from mena_agent.chain.bundle_fetch import raw_upper

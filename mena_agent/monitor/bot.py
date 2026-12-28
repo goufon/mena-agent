@@ -586,6 +586,7 @@ def poll_telegram_commands_once(
     poll_timeout: int = 15,
     bot_token: str | None = None,
     chat_id: str | None = None,
+    user_id: str | None = None,
     journal_path: Path | str = DEFAULT_JOURNAL_PATH,
     gifts_path: Path | str = DEFAULT_GIFTS_PATH,
     registry: Registry | None = None,
@@ -594,6 +595,7 @@ def poll_telegram_commands_once(
     """Execute one `getUpdates` poll, answer authorized commands/buttons, return `(next_offset, handled, error)`."""
     tok = (bot_token if bot_token is not None else os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
     auth_cid = (chat_id if chat_id is not None else os.getenv("TELEGRAM_CHAT_ID") or "").strip()
+    auth_uid = (user_id if user_id is not None else os.getenv("TELEGRAM_USER_ID") or "").strip()
     if not tok or not auth_cid:
         return offset, 0, None
 
@@ -623,23 +625,41 @@ def poll_telegram_commands_once(
 
             cmd_text: str | None = None
             src_chat: str | None = None
+            src_chat_type: str | None = None
+            src_user: str | None = None
             cb_id: str | None = None
 
             if msg := upd.get("message"):
-                src_chat = str((msg.get("chat") or {}).get("id") or "")
+                chat_obj = msg.get("chat") or {}
+                src_chat = str(chat_obj.get("id") or "")
+                src_chat_type = str(chat_obj.get("type") or "")
+                from_obj = msg.get("from")
+                if isinstance(from_obj, dict) and from_obj.get("id") is not None:
+                    src_user = str(from_obj["id"])
                 txt = (msg.get("text") or "").strip()
                 if txt.startswith("/"):
                     cmd_text = txt
             elif cb := upd.get("callback_query"):
                 cb_id = str(cb.get("id") or "")
-                src_chat = str(((cb.get("message") or {}).get("chat") or {}).get("id") or "")
+                chat_obj = (cb.get("message") or {}).get("chat") or {}
+                src_chat = str(chat_obj.get("id") or "")
+                src_chat_type = str(chat_obj.get("type") or "")
+                from_obj = cb.get("from")
+                if isinstance(from_obj, dict) and from_obj.get("id") is not None:
+                    src_user = str(from_obj["id"])
                 data = str(cb.get("data") or "").strip()
                 if data.startswith("cmd:"):
                     cmd_text = data
 
-            # Strictly ignore unauthorized chats!
+            # Strictly ignore unauthorized chats AND unauthorized senders (fail-closed, L5)
             if src_chat != auth_cid:
                 continue
+            if auth_uid:
+                if src_user != auth_uid:
+                    continue
+            elif src_chat_type == "private" or auth_cid.isdigit():
+                if src_user != auth_cid:
+                    continue
             if cb_id:
                 _answer_callback(hc, tok, cb_id)
             if not cmd_text:
@@ -679,6 +699,7 @@ def poll_telegram_until(
     offset: int | None = None,
     bot_token: str | None = None,
     chat_id: str | None = None,
+    user_id: str | None = None,
     journal_path: Path | str = DEFAULT_JOURNAL_PATH,
     gifts_path: Path | str = DEFAULT_GIFTS_PATH,
     registry: Registry | None = None,
@@ -698,6 +719,7 @@ def poll_telegram_until(
                 poll_timeout=wait_s,
                 bot_token=bot_token,
                 chat_id=chat_id,
+                user_id=user_id,
                 journal_path=journal_path,
                 gifts_path=gifts_path,
                 registry=reg,

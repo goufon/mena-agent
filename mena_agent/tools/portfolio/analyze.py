@@ -109,10 +109,12 @@ def analyze(bundle: dict, registry: Registry) -> dict:
                     jetton=minter, where=instr["where"],
                 ))
             for candidate in (raw_sym, raw_name):
-                if candidate and registry.jettons_by_name(candidate):
+                matches = registry.jettons_by_name(candidate) if candidate else None
+                if matches:
+                    matched_label = matches[0].symbol or matches[0].name
                     found_signals.append(_signal(
                         "fake_jetton_symbol", "warning",
-                        f"в портфеле есть непроверенный жетон с именем/символом как у проверенного («{clean_sym['text'] or clean_name['text']}»)",
+                        f"в портфеле есть непроверенный жетон с именем/символом как у проверенного («{matched_label}»)",
                         jetton=minter,
                     ))
                     break

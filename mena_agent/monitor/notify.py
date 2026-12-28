@@ -17,12 +17,23 @@ import html
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 import httpx
+
+from mena_agent.registry import load as load_registry
 
 TELEGRAM_MAX_LEN = 3900
 _MSK = timezone(timedelta(hours=3))
 _SLUG_RE = re.compile(r"[^a-z0-9]")
+
+
+@lru_cache(maxsize=1)
+def _gift_collections_count() -> int:
+    try:
+        return sum(1 for c in load_registry().collections.values() if c.gift)
+    except Exception:
+        return 126
 
 PORTFOLIO_EVENT_KINDS = frozenset({
     "AUCTION_ENDING_SOON",
@@ -562,7 +573,7 @@ def format_telegram_messages(res: dict, *, only_actionable: bool = True) -> list
 
         def _snipe_msg(subtitle: str, *blocks: str) -> str:
             return "\n".join([
-                "🎯 <b>НОВЫЕ КАНДИДАТЫ · Рынок 122 коллекций</b>",
+                f"🎯 <b>НОВЫЕ КАНДИДАТЫ · Рынок {_gift_collections_count()} коллекций</b>",
                 f"<i>{_esc(ts_msk)} · {subtitle}</i>",
                 "",
                 "\n\n".join(b for b in blocks if b),
@@ -582,7 +593,7 @@ def format_telegram_messages(res: dict, *, only_actionable: bool = True) -> list
 
     if floor_drops:
         messages.append("\n".join([
-            "📉 <b>ПРОСАДКА ФЛОРА · Рынок 122 коллекций</b>",
+            f"📉 <b>ПРОСАДКА ФЛОРА · Рынок {_gift_collections_count()} коллекций</b>",
             f"<i>{_esc(ts_msk)} · коллекций: {len(floor_drops)}</i>",
             "",
             _render_floor_drop_block(floor_drops),

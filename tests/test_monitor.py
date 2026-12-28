@@ -115,7 +115,7 @@ def test_monitor_detects_ending_soon_outbid_won_buy_sold_and_p2p_change(reg, tmp
     gg_fee = next(a for a, f in reg.fee_wallets.items() if f.marketplace == "Getgems" and f.confirmed)
 
     with PaperJournal(tmp_path / "journal.sqlite", starting_bankroll_gram=200) as j:
-        b_soon = j.record_decision(
+        j.record_decision(
             action="bid", entry_gram=15, asset_address=to_friendly(NFT_SOON),
             contract_address=to_friendly(NFT_SOON), collection=gift_coll.name, marketplace="Fragment",
             offer_checked=True, thesis="Auction ending in 15 min below max_bid", now_ts=NOW - 3600,
@@ -131,12 +131,12 @@ def test_monitor_detects_ending_soon_outbid_won_buy_sold_and_p2p_change(reg, tmp
             collection=gift_coll.name, marketplace="Fragment",
             offer_checked=True, thesis="Auction finished at 14 GRAM <= 20 GRAM", now_ts=NOW - 7200,
         )
-        d_buy = j.record_decision(
+        j.record_decision(
             action="buy", entry_gram=12, asset_address=to_friendly(NFT_BUY),
             contract_address=to_friendly(SALE_BUY), collection=gift_coll.name, marketplace="Getgems",
             offer_checked=True, thesis="Fixed buy listing sold on mainnet", now_ts=NOW - 7200,
         )
-        d_p2p = j.record_decision(
+        j.record_decision(
             action="make_offer", entry_gram=9, asset_address=to_friendly(NFT_P2P),
             contract_address=None, collection=gift_coll.name, marketplace="Getgems",
             offer_checked=True, thesis="Unlisted P2P offer", now_ts=NOW - 3600,
