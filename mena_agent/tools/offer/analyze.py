@@ -542,8 +542,8 @@ def _check_contract(
                 ))
             elif not ad.activated:
                 found.append(_signal(
-                    "auction_not_activated", "warning",
-                    "контракт аукциона ещё не активирован (NFT ещё не передан на контракт)",
+                    "auction_not_activated", "critical",
+                    "контракт аукциона ещё не активирован (NFT ещё не передан на контракт) — делать ставки нельзя",
                     contract=addr,
                 ))
             elif now_ts and ad.end_time and now_ts > ad.end_time:
@@ -731,9 +731,15 @@ def _check_contract(
                 ))
             elif bd.state == 0:
                 found.append(_signal(
-                    "bundle_not_activated", "warning",
-                    f"набор NFT ещё не активирован: продавец внёс {bd.nfts_received_count} из {bd.nfts_total_count} NFT",
+                    "bundle_not_activated", "critical",
+                    f"набор NFT ещё не активирован: продавец внёс {bd.nfts_received_count} из {bd.nfts_total_count} NFT — покупать нельзя",
                     contract=addr, nfts_received=bd.nfts_received_count, nfts_total=bd.nfts_total_count,
+                ))
+            elif bd.state not in (0, 1, 2, 3):
+                found.append(_signal(
+                    "contract_data_unreadable", "critical",
+                    f"неизвестное состояние контракта продажи набора NFT (state={bd.state}) — покупать нельзя",
+                    contract=addr, state=bd.state_name,
                 ))
             if bd.state in (0, 1) and now_ts and bd.expires_at and now_ts >= bd.expires_at:
                 found.append(_signal(
@@ -1200,26 +1206,48 @@ def _check_nfts(
                 nft=addr, side=side_key,
             ))
 
-        # Honeypot check: on a fixprice_sale of a Fragment Teleitem NFT, an active on-NFT auction causes
-        # the NFT transfer (0x5fcc3d14) to bounce with exit=214 AFTER the sale contract pays out GRAM!
-        if offer.get("kind") == "sale" and (contract_summary or {}).get("kind") == "fixprice_sale":
+        # Honeypot check #1 (exit=214): on an active external fixprice_sale / bundle_sale / Getgems auction
+        # wrapping a Fragment Teleitem NFT, an active on-NFT auction causes nft_transfer (0x5fcc3d14) to
+        # bounce with exit=214 AFTER the sale/auction contract pays out GRAM!
+        cs = contract_summary or {}
+        c_kind = cs.get("kind")
+        contract_addr = (offer.get("contract") or {}).get("address")
+        c_auc = cs.get("auction") if isinstance(cs.get("auction"), dict) else None
+        c_active_escrow = bool(contract_addr) and contract_addr != addr and (
+            (c_kind == "fixprice_sale" and cs.get("sale_complete") is False)
+            or (c_kind == "bundle_sale" and cs.get("sale_complete") is False)
+            or (
+                c_kind == "auction"
+                and c_auc is not None
+                and not c_auc.get("ended")
+                and not c_auc.get("canceled")
+            )
+        )
+        td_nft = None
+        if c_active_escrow:
             nst = nft_acc_states.get(addr) or {}
             ncc = registry.contract_codes.get(nst.get("code_hash")) if nst.get("code_hash") else None
-            if ncc is not None and ncc.type == "telemint" and nst.get("data_boc"):
-                td_nft = fragment_data.details(nst["data_boc"])
-                if td_nft is not None and td_nft.has_auction:
+            if ncc is not None and ncc.type == "telemint":
+                td_nft = fragment_data.details(nst.get("data_boc"))
+                if td_nft is None:
+                    found.append(_signal(
+                        "contract_data_unreadable", "critical",
+                        "не удалось прочитать data_boc Teleitem NFT — невозможно исключить скрытый аукцион (exit=214) или фантомное владение",
+                        nft=addr, side=side_key, contract=contract_addr,
+                    ))
+                elif td_nft.has_auction:
                     entry_out["auction_locked"] = True
                     found.append(_signal(
                         "nft_auction_locked", "critical",
                         "HONEYPOT (exit=214): на самом Teleitem NFT прямо сейчас запущен активный аукцион Fragment! "
-                        "При покупке этого fixprice_sale деньги уйдут продавцу, а передача NFT будет отклонена "
+                        "При покупке этого контракта деньги уйдут продавцу, а передача NFT будет отклонена "
                         "с ошибкой 214 (err::forbidden_auction) без возврата средств",
                         nft=addr, side=side_key,
                         auction_end=iso_time(td_nft.end_time) if td_nft.end_time else None,
                     ))
 
-        # 1. Ownership check (skip if contract is already deployed and currently holds the NFT)
-        contract_addr = (offer.get("contract") or {}).get("address")
+        # 1. Ownership & escrow-custody check
+        raw_nft_owner = snap.get("owner")
         if burned:
             found.append(_signal("nft_burned", "critical", "NFT в оффере сожжён (владельца нет)", nft=addr, side=side_key))
         elif actual_owner in registry.gift_gateways:
@@ -1228,12 +1256,27 @@ def _check_nfts(
                 "подарок находится на шлюзе Telegram (заведён обратно в Telegram) — на блокчейне сторона им не владеет",
                 nft=addr, side=side_key,
             ))
-        elif expected_owner and actual_owner and actual_owner != expected_owner and actual_owner != contract_addr:
-            found.append(_signal(
-                "nft_not_owned_by_side", "critical",
-                "заявленный NFT сейчас принадлежит другому адресу, а не предлагающей стороне",
-                nft=addr, side=side_key, expected_owner=expected_owner, actual_owner=actual_owner,
-            ))
+        else:
+            if expected_owner and actual_owner and actual_owner != expected_owner and actual_owner != contract_addr:
+                found.append(_signal(
+                    "nft_not_owned_by_side", "critical",
+                    "заявленный NFT сейчас принадлежит другому адресу, а не предлагающей стороне",
+                    nft=addr, side=side_key, expected_owner=expected_owner, actual_owner=actual_owner,
+                ))
+            # Honeypot check #2 (exit=216): active external sale / bundle_sale / auction MUST hold the NFT
+            # as its raw on-chain owner (`snap["owner"] == contract_addr` AND live `td_nft.owner == contract_addr`).
+            escrow_mismatch = (raw_nft_owner != contract_addr) or (td_nft is not None and td_nft.owner != contract_addr)
+            if c_active_escrow and escrow_mismatch:
+                entry_out["in_sale_contract"] = False
+                found.append(_signal(
+                    "nft_not_in_sale_contract", "critical",
+                    "HONEYPOT / ФАНТОМНЫЙ ЛИСТИНГ (exit=216): NFT сейчас НЕ находится на контракте сделки "
+                    "(фактический владелец NFT в блокчейне — другой адрес, а не этот контракт). При покупке или выкупе "
+                    "деньги уйдут продавцу, а передача NFT (0x5fcc3d14) отклонится с exit=216 (err::forbidden_not_owner) "
+                    "без возврата средств",
+                    nft=addr, side=side_key, contract=contract_addr,
+                    actual_nft_owner=(td_nft.owner if (td_nft is not None and td_nft.owner != contract_addr) else raw_nft_owner),
+                ))
 
         # 2. Collection check (registry + name impersonation)
         coll_addr = snap.get("collection_address")

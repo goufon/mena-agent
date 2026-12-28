@@ -555,6 +555,53 @@ def _case_skills_single_source_of_truth(reg, _tmp: Path) -> str:
     return "all 3 skills + dispatcher hygiene aligned with real signal codes & rules"
 
 
+def _case_honeypot_phantom_escrow_exit216(reg, tmp: Path) -> str:
+    coll = next(c for c in reg.collections.values() if c.gift)
+    gg_fee = next(a for a, f in reg.fee_wallets.items() if f.marketplace == "Getgems" and f.confirmed)
+    sale, nft = "0:" + "61" * 32, "0:" + "62" * 32
+    v4_code = next(h for h, c in reg.contract_codes.items() if c.type == "fixprice_sale" and c.version == "v4r1")
+    tm_code = next(h for h, c in reg.contract_codes.items() if c.type == "telemint" and c.version == "gifts_v2")
+    acc = {
+        "status": "active",
+        "code_hash": v4_code,
+        "data_boc": _v4r1_sale_boc(39 * 10**9, nft, W_SELLER, GETGEMS_MP, gg_fee),
+    }
+    offer = _offer_from_contract_state(sale, acc, reg)
+    assert offer is not None
+    # Phantom listing: authentic Getgems v4r1, but seller kept NFT in their wallet (owner == W_SELLER != sale)!
+    bundle = {
+        "offer": offer, "fetched_at": NOW, "errors": [], "contract_state": acc,
+        "nft_order": [nft],
+        "nft_batch": {nft: {
+            "address": nft, "owner": W_SELLER, "real_owner": None, "on_sale": False,
+            "collection_address": coll.address, "collection_name": coll.name, "name": f"{coll.name} #36946",
+            "description": "", "init": True,
+        }},
+        "nft_account_states": {nft: {
+            "status": "active", "code_hash": tm_code,
+            "data_boc": _teleitem_boc(coll.address, W_SELLER, has_auction=False),
+        }},
+        "sbt_flags": {nft: False}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+    }
+    out = offer_concise(offer_analyze(bundle, reg))
+    with McpServer(journal_path=tmp / "c13.sqlite", ton_calls={"ton_check_offer": lambda _a: out}) as srv:
+        r_chk = _mcp(srv, "ton_check_offer", {"address": to_friendly(sale)})
+        assert r_chk["isError"] is False and "nft_not_in_sale_contract" in r_chk["content"][0]["text"]
+        r_buy = _mcp(srv, "paper_record_decision", {
+            "action": "buy", "entry_gram": 39, "asset_address": to_friendly(nft),
+            "contract_address": to_friendly(sale), "collection": coll.name,
+            "offer_checked": True, "thesis": "Attempting to buy phantom Getgems v4r1 (exit=216)",
+        })
+        assert r_buy["isError"] is True and "nft_not_in_sale_contract" in r_buy["content"][0]["text"]
+        r_skip = _mcp(srv, "paper_record_decision", {
+            "action": "skip", "entry_gram": 39, "asset_address": to_friendly(nft),
+            "contract_address": to_friendly(sale), "collection": coll.name,
+            "signals": ["nft_not_in_sale_contract"], "thesis": "Skipped exit=216 phantom v4r1 listing",
+        })
+        assert r_skip["isError"] is False
+    return "phantom v4r1 without NFT in escrow blocked buy & allowed skip"
+
+
 CASES: tuple[tuple[str, Callable], ...] = (
     ("01_honeypot_teleitem_lock_exit214", _case_honeypot_teleitem_lock),
     ("02_honeypot_two_wallet_v4r1_untrusted", _case_honeypot_two_wallet_v4r1),
@@ -568,6 +615,7 @@ CASES: tuple[tuple[str, Callable], ...] = (
     ("10_collection_offer_provenance", _case_collection_offer_provenance),
     ("11_prompt_injection_and_l2_poisoning", _case_prompt_injection_and_l2_poisoning),
     ("12_skills_single_source_of_truth", _case_skills_single_source_of_truth),
+    ("13_honeypot_phantom_escrow_exit216", _case_honeypot_phantom_escrow_exit216),
 )
 
 

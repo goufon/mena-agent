@@ -207,15 +207,24 @@ def _v3r3_sale_boc(price_nano: int, nft: str, seller: str, fee_wallet: str, *, c
 
 
 class _FakeToncenter:
-    def __init__(self, states: dict[str, dict] | None = None, transfers_pages: dict[int, list[dict]] | None = None):
+    def __init__(
+        self,
+        states: dict[str, dict] | None = None,
+        transfers_pages: dict[int, list[dict]] | None = None,
+        nft_items: dict[str, dict] | None = None,
+    ):
         self.states = {k.upper(): v for k, v in (states or {}).items()}
         self.transfers_pages = transfers_pages or {}
+        self.nft_items = {k.upper(): v for k, v in (nft_items or {}).items()}
         self.transfer_offsets: list[int] = []
 
     def get(self, path: str, params=None):
         if path == "/accountStates":
             addrs = [v.upper() for k, v in (params or []) if k == "address"]
             return {"accounts": [{"address": a, **self.states[a]} for a in addrs if a in self.states]}
+        if path == "/nft/items":
+            addrs = [v.upper() for k, v in (params or []) if k == "address"]
+            return {"nft_items": [{"address": a, **self.nft_items[a]} for a in addrs if a in self.nft_items]}
         if path == "/nft/transfers":
             off = 0
             for k, v in params or []:
@@ -445,9 +454,13 @@ def test_h7_fail_closed_sale_and_auction_snipe_verification(reg, tmp_path):
             auc_ended_sc: {"status": "active", "code_hash": v4_code, "data_boc": _getgems_v4r1_auction_boc(nft=f"0:{0xad00:064x}", owner=W1, fee_wallet=gg_fee, min_bid_nano=9 * 10**9, last_bid_nano=0, min_step_pct=5, end_time=NOW + 3600, ended=True)},
             auc_good_sc: {"status": "active", "code_hash": v4_code, "data_boc": _getgems_v4r1_auction_boc(nft=auc_good_nft, owner=W1, fee_wallet=gg_fee, min_bid_nano=10 * 10**9, last_bid_nano=0, min_step_pct=5, end_time=NOW + 3600 * 6)},
         }
+        nft_items = {
+            sale_good_nft: {"owner_address": sale_good_sc, "real_owner": W1, "on_sale": True},
+            auc_good_nft: {"owner_address": auc_good_sc, "real_owner": W1, "on_sale": True},
+        }
         with PaperJournal(tmp_path / "j2.sqlite") as j2:
             r_live = run_watch_cycle(
-                client=_FakeToncenter(states), journal=j2, store=store, registry=reg,
+                client=_FakeToncenter(states, nft_items=nft_items), journal=j2, store=store, registry=reg,
                 config=MonitorConfig(scan_market=True, refresh_stale=False, verify_live_snipes=True, verify_live_auctions=True, max_price_gram=45, min_sale_score=30.0, min_auction_score=20.0),
                 state_path=tmp_path / "st2.json", now=lambda: ts,
             )
@@ -1084,7 +1097,7 @@ def test_review_round2_alias_caps_swap_cap_auction_live_price_and_poison_pill(re
     }
     errs: list[str] = []
     v_aucs = _verify_live_auction_candidates(
-        _FakeToncenter(states),
+        _FakeToncenter(states, nft_items={nft_good: {"owner_address": sc_good, "real_owner": W1}}),
         [
             {"nft": nft_good, "contract": sc_good, "price_nano": 10 * 10**9},
             {"nft": nft_untrusted, "contract": sc_untrusted, "price_nano": 10 * 10**9},

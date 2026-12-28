@@ -259,21 +259,23 @@ def collect_deals(
 
 
 def enrich_deal_nfts(client: ToncenterClient, bundle: dict, nft_addresses: list[str]) -> None:
-    """One batched /nft/items call to attach collection & name metadata to NFTs found in deals."""
-    unique = list(dict.fromkeys(a for a in nft_addresses if a))[:50]
+    """Batched /nft/items calls (50 per req) to attach owner, collection & metadata to all NFTs in deals."""
+    unique = list(dict.fromkeys(a for a in nft_addresses if a))
     if not unique:
         return
-    try:
-        ans = client.get("/nft/items", [("address", raw_upper(a)) for a in unique] + [("limit", len(unique))])
-    except ToncenterError as exc:
-        bundle["errors"].append(f"nft/items (deals): {exc}")
-        return
-    meta = ans.get("metadata") or {}
     snaps = bundle.setdefault("nft_snapshots", {})
-    for raw_item in ans.get("nft_items") or []:
-        norm = _normalize_nft_item(raw_item, meta)
-        if norm:
-            snaps[norm["address"]] = norm
+    for start in range(0, len(unique), 50):
+        chunk = unique[start:start + 50]
+        try:
+            ans = client.get("/nft/items", [("address", raw_upper(a)) for a in chunk] + [("limit", len(chunk))])
+        except ToncenterError as exc:
+            bundle["errors"].append(f"nft/items (deals): {exc}")
+            continue
+        meta = ans.get("metadata") or {}
+        for raw_item in ans.get("nft_items") or []:
+            norm = _normalize_nft_item(raw_item, meta)
+            if norm:
+                snaps[norm["address"]] = norm
 
 
 def collect_holders(

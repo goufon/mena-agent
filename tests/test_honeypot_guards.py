@@ -665,3 +665,448 @@ def test_wave1_review_fixes_watch_promote_critical_codes_snake_depth_and_complet
         only_gifts=False,
     )
     assert res_is2["items"][0]["active"] is False
+
+
+def test_phantom_escrow_exit216_and_external_auction_exit214_guards(reg, tmp_path):
+    """End-to-end exit=216 phantom listing (authentic Getgems v4r1, gift_v1, bundle_sale, external auction)
+    + external auction / bundle_sale Teleitem exit=214 checks across offer_analyze, MCP CaMeL, watcher & deals."""
+    from mena_agent.mcp import McpServer
+    from mena_agent.monitor.watcher import _verify_live_auction_candidates, _verify_live_sale_candidates
+    from mena_agent.ton.address import to_friendly
+    from mena_agent.tools.market.analyze import analyze_deals, analyze_listings
+    from mena_agent.tools.offer import _offer_from_contract_state, concise as offer_concise
+    from tests.test_marketapp_data import NFT1 as MA_NFT1, NFT2 as MA_NFT2, NFT3 as MA_NFT3, make_bundle_boc
+
+    v4_sale_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "fixprice_sale" and cc.version == "v4r1")
+    gift_v1_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "fixprice_sale" and cc.version == "gift_v1")
+    v4_auc_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "auction" and cc.version == "v4r1")
+    bundle_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "bundle_sale")
+    tm_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "telemint" and cc.version == "gifts_v2")
+    gift_coll = next(c for c in reg.collections.values() if c.gift)
+    third_party = "0:" + "7" * 64
+
+    def _gift_v1_boc(price_nano: int, nft: str, seller: str, state: int = 1) -> str:
+        fee_c = begin_cell().store_address(Address(GETGEMS_FEE)).store_uint(200, 16).end_cell()
+        info_c = begin_cell().store_address(Address(seller)).store_address(Address(nft)).store_coins(price_nano).store_uint(1, 64).store_ref(fee_c).end_cell()
+        return base64.b64encode(begin_cell().store_coins(price_nano).store_uint(state, 8).store_ref(info_c).end_cell().to_boc()).decode()
+
+    def _ext_v4_auc_boc(nft: str, seller: str) -> str:
+        fees = begin_cell().store_address(Address(GETGEMS_FEE)).store_address(Address(ROYALTY)).store_uint(5, 32).store_uint(100, 32).store_uint(5, 32).store_uint(100, 32).end_cell()
+        const = begin_cell().store_address(Address(GETGEMS_SALES)).store_coins(10 * 10**9).store_coins(0).store_uint(5, 7).store_uint(300, 17).store_address(Address(nft)).store_uint(NOW - 300, 32).end_cell()
+        root = (
+            begin_cell()
+            .store_bit(0).store_bit(0).store_address(None).store_coins(0).store_uint(0, 32).store_uint(NOW + 7200, 32)
+            .store_address(Address(seller)).store_uint(0, 64).store_bit(0)
+            .store_ref(fees).store_ref(const).end_cell()
+        )
+        return base64.b64encode(root.to_boc()).decode()
+
+    # 1. Authentic Getgems v4r1 where seller KEPT the NFT in their own wallet (exact EQBOZ1o6... pattern!)
+    v4_boc = _make_v4r1_boc(marketplace=GETGEMS_SALES, owner=SELLER, nft=NFT, price_nano=39 * 10**9, fee_u17=5000, roy_u17=5000)
+    acc_v4 = {"status": "active", "code_hash": v4_sale_hash, "data_boc": v4_boc}
+    offer_v4 = _offer_from_contract_state(SALE_CONTRACT, acc_v4, reg)
+    assert offer_v4 is not None
+    res_phantom_v4 = analyze_offer(
+        {
+            "offer": offer_v4, "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": SALE_CONTRACT, **acc_v4},
+            "nft_order": [NFT],
+            "nft_batch": {NFT: {"address": NFT, "owner": SELLER, "real_owner": None, "on_sale": False, "collection_address": gift_coll.address}},
+            "nft_account_states": {NFT: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=SELLER, has_auction=False)}},
+            "sbt_flags": {NFT: False}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    )
+    crit_v4 = {s["code"] for s in res_phantom_v4["signals"] if s["severity"] == "critical"}
+    assert "nft_not_in_sale_contract" in crit_v4
+    # MCP CaMeL MUST block `buy` on this phantom v4r1 even though marketplace is authentic Getgems!
+    with McpServer(journal_path=tmp_path / "p216.sqlite", ton_calls={"ton_check_offer": lambda _a: offer_concise(res_phantom_v4)}) as srv:
+        r_chk, _ = srv.call_tool("ton_check_offer", {"address": to_friendly(SALE_CONTRACT)})
+        assert r_chk["isError"] is False and "nft_not_in_sale_contract" in r_chk["content"][0]["text"]
+        r_buy, _ = srv.call_tool("paper_record_decision", {
+            "action": "buy", "entry_gram": 39, "asset_address": to_friendly(NFT),
+            "contract_address": to_friendly(SALE_CONTRACT), "collection": gift_coll.name,
+            "offer_checked": True, "thesis": "Trying to buy phantom Getgems v4r1 without NFT in escrow",
+        })
+        assert r_buy["isError"] is True and "nft_not_in_sale_contract" in r_buy["content"][0]["text"]
+
+    # 2. Completed v4r1 (complete=True) where NFT already left contract -> NO spurious nft_not_in_sale_contract
+    v4_done = _make_v4r1_boc(marketplace=GETGEMS_SALES, owner=SELLER, nft=NFT, price_nano=39 * 10**9, fee_u17=5000, roy_u17=5000, complete=True)
+    acc_done = {"status": "active", "code_hash": v4_sale_hash, "data_boc": v4_done}
+    res_done = analyze_offer(
+        {
+            "offer": _offer_from_contract_state(SALE_CONTRACT, acc_done, reg), "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": SALE_CONTRACT, **acc_done},
+            "nft_order": [NFT],
+            "nft_batch": {NFT: {"address": NFT, "owner": third_party, "real_owner": None, "on_sale": False}},
+            "nft_account_states": {}, "sbt_flags": {NFT: False}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    )
+    done_codes = {s["code"] for s in res_done["signals"]}
+    assert "sale_already_complete" in done_codes and "nft_not_in_sale_contract" not in done_codes
+
+    # 3. Phantom gift_v1 (seller owns NFT) -> CRITICAL nft_not_in_sale_contract
+    g1_boc = _gift_v1_boc(222 * 10**9, NFT, SELLER, state=1)
+    acc_g1 = {"status": "active", "code_hash": gift_v1_hash, "data_boc": g1_boc}
+    res_g1 = analyze_offer(
+        {
+            "offer": _offer_from_contract_state(SALE_CONTRACT, acc_g1, reg), "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": SALE_CONTRACT, **acc_g1},
+            "nft_order": [NFT],
+            "nft_batch": {NFT: {"address": NFT, "owner": SELLER, "real_owner": None, "on_sale": False}},
+            "nft_account_states": {}, "sbt_flags": {NFT: False}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    )
+    assert "nft_not_in_sale_contract" in {s["code"] for s in res_g1["signals"] if s["severity"] == "critical"}
+
+    # 4. Active bundle_sale missing 1 NFT in escrow AND wrapping a Teleitem with exit=214 lock -> BOTH caught!
+    bn_boc = make_bundle_boc(state=1, expires_at=NOW + 86400)
+    acc_bn = {"status": "active", "code_hash": bundle_hash, "data_boc": bn_boc}
+    res_bn = analyze_offer(
+        {
+            "offer": _offer_from_contract_state(SALE_CONTRACT, acc_bn, reg), "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": SALE_CONTRACT, **acc_bn},
+            "nft_order": [MA_NFT1, MA_NFT2, MA_NFT3],
+            "nft_batch": {
+                MA_NFT1: {"address": MA_NFT1, "owner": SALE_CONTRACT, "real_owner": None, "on_sale": False},
+                MA_NFT2: {"address": MA_NFT2, "owner": SELLER, "real_owner": None, "on_sale": False},  # phantom!
+                MA_NFT3: {"address": MA_NFT3, "owner": SALE_CONTRACT, "real_owner": None, "on_sale": False},
+            },
+            "nft_account_states": {
+                MA_NFT1: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=SALE_CONTRACT, has_auction=True)},
+            },
+            "sbt_flags": {}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    )
+    bn_crits = {s["code"] for s in res_bn["signals"] if s["severity"] == "critical"}
+    assert {"nft_not_in_sale_contract", "nft_auction_locked"} <= bn_crits
+
+    # 5. Active external Getgems NftAuction: catches BOTH phantom escrow (exit=216) AND Teleitem lock (exit=214)!
+    auc_boc = _ext_v4_auc_boc(NFT, SELLER)
+    acc_auc = {"status": "active", "code_hash": v4_auc_hash, "data_boc": auc_boc}
+    res_auc = analyze_offer(
+        {
+            "offer": _offer_from_contract_state(SALE_CONTRACT, acc_auc, reg), "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": SALE_CONTRACT, **acc_auc},
+            "nft_order": [NFT],
+            "nft_batch": {NFT: {"address": NFT, "owner": SELLER, "real_owner": None, "on_sale": False}},
+            "nft_account_states": {NFT: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=SELLER, has_auction=True)}},
+            "sbt_flags": {}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    )
+    auc_crits = {s["code"] for s in res_auc["signals"] if s["severity"] == "critical"}
+    assert {"nft_not_in_sale_contract", "nft_auction_locked"} <= auc_crits
+
+    # 6. watcher._verify_live_sale_candidates & _verify_live_auction_candidates reject Teleitem & non-Teleitem phantoms
+    class _WatchTC:
+        def __init__(self, states: dict, items: dict):
+            self._s = {k.upper(): v for k, v in states.items()}
+            self._i = {k.upper(): v for k, v in items.items()}
+
+        def get(self, path: str, params=None):
+            addrs = [v.upper() for k, v in (params or []) if k == "address"]
+            if path == "/accountStates":
+                return {"accounts": [{"address": a, **self._s[a]} for a in addrs if a in self._s]}
+            if path == "/nft/items":
+                return {"nft_items": [{"address": a, **self._i[a]} for a in addrs if a in self._i]}
+            return {}
+
+    # Teleitem phantom sale (td_nft.owner == SELLER != SALE_CONTRACT) -> dropped with 0 extra /nft/items!
+    assert _verify_live_sale_candidates(
+        _WatchTC({
+            SALE_CONTRACT: acc_v4,
+            NFT: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=SELLER, has_auction=False)},
+        }, {}),
+        [{"nft": NFT, "contract": SALE_CONTRACT, "price_nano": 39 * 10**9}],
+        reg, ts=NOW, max_age_days=14, stale_snipes={}, errors=[],
+    ) == []
+    # Teleitem legitimate sale (td_nft.owner == SALE_CONTRACT, has_auction=False) -> passes!
+    assert len(_verify_live_sale_candidates(
+        _WatchTC({
+            SALE_CONTRACT: acc_v4,
+            NFT: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=SALE_CONTRACT, has_auction=False)},
+        }, {}),
+        [{"nft": NFT, "contract": SALE_CONTRACT, "price_nano": 39 * 10**9}],
+        reg, ts=NOW, max_age_days=14, stale_snipes={}, errors=[],
+    )) == 1
+    # Non-Teleitem phantom external auction (raw_owner == SELLER != SALE_CONTRACT) -> dropped!
+    assert _verify_live_auction_candidates(
+        _WatchTC({SALE_CONTRACT: acc_auc}, {NFT: {"owner_address": SELLER}}),
+        [{"nft": NFT, "contract": SALE_CONTRACT, "price_nano": 10 * 10**9}],
+        reg, ts=NOW, errors=[],
+    ) == []
+
+    # 7. market.analyze_deals & analyze_listings filter out phantom sale contracts (owner != contract)
+    deals_res = analyze_deals(
+        {
+            "fetched_at": NOW, "errors": [], "deployed_order": [SALE_CONTRACT],
+            "account_states": {SALE_CONTRACT: acc_v4},
+            "nft_snapshots": {NFT: {"address": NFT, "owner": SELLER, "collection_address": gift_coll.address}},
+            "mena_listings": [],
+        },
+        reg,
+    )
+    assert deals_res["items"] == []
+    listings_res = analyze_listings(
+        {
+            "fetched_at": NOW, "errors": [], "collection_address": gift_coll.address,
+            "nfts": [{"address": NFT, "owner": SELLER, "real_owner": SELLER, "on_sale": True, "sale_contract": SALE_CONTRACT, "name": "Bear #1"}],
+            "account_states": {SALE_CONTRACT: acc_v4},
+            "mena_listings": [],
+        },
+        reg,
+    )
+    assert listings_res["items"] == []
+
+
+def test_pr37_round1_review_regressions(reg, tmp_path):
+    """Covers all PR #37 Round 1 adversarial review findings (HIGH #1-#6, MEDIUM #1-#4, LOW #1-#2)."""
+    from mena_agent.mcp import McpServer
+    from mena_agent.monitor.watcher import _verify_live_auction_candidates, _verify_live_sale_candidates
+    from mena_agent.ton.address import to_friendly
+    from mena_agent.ton.toncenter import ToncenterError
+    from mena_agent.tools.market.analyze import analyze_deals
+    from mena_agent.tools.offer import _offer_from_contract_state, concise as offer_concise
+    from mena_agent.tools.offer.fetch import _batch_nft_account_states, collect as collect_offer
+    from tests.test_marketapp_data import NFT1 as MA_NFT1, NFT2 as MA_NFT2, NFT3 as MA_NFT3, make_bundle_boc
+
+    v4_sale_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "fixprice_sale" and cc.version == "v4r1")
+    v4_auc_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "auction" and cc.version == "v4r1")
+    offer_v1_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "offer" and cc.version == "v1r3")
+    bundle_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "bundle_sale")
+    tm_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "telemint" and cc.version == "gifts_v2")
+    gift_coll = next(c for c in reg.collections.values() if c.gift)
+    sale_real = "0:" + "55" * 32
+    buyer = "0:" + "66" * 32
+
+    # 1. HIGH #1 + MEDIUM #3: NftOffer in analyze_deals is NOT dropped (seller owns NFT),
+    #    while fixprice_sale with missing snapshot fails closed, and _requires_escrow never leaks!
+    offer_fees = begin_cell().store_address(Address(GETGEMS_FEE)).store_uint(5, 32).store_uint(100, 32).store_address(Address(ROYALTY)).store_uint(5, 32).store_uint(100, 32).end_cell()
+    nft_offer_boc = base64.b64encode(
+        begin_cell()
+        .store_bit(0).store_uint(NOW - 60, 32).store_uint(NOW + 86400, 32).store_uint(0, 32)
+        .store_address(Address(GETGEMS_SALES)).store_address(Address(NFT)).store_address(Address(buyer))
+        .store_coins(15 * 10**9).store_bit(1).store_ref(offer_fees).end_cell().to_boc()
+    ).decode()
+    acc_nft_offer = {"status": "active", "code_hash": offer_v1_hash, "data_boc": nft_offer_boc}
+    v4_boc = _make_v4r1_boc(marketplace=GETGEMS_SALES, owner=SELLER, nft=NFT, price_nano=39 * 10**9, fee_u17=5000, roy_u17=5000)
+    acc_v4 = {"status": "active", "code_hash": v4_sale_hash, "data_boc": v4_boc}
+    deals_offer = analyze_deals(
+        {
+            "fetched_at": NOW, "errors": [], "deployed_order": [sale_real, SALE_CONTRACT],
+            "account_states": {sale_real: acc_nft_offer, SALE_CONTRACT: acc_v4},
+            # NFT is owned by SELLER (normal for NftOffer!) and SALE_CONTRACT has missing/wrong owner
+            "nft_snapshots": {NFT: {"address": NFT, "owner": SELLER, "collection_address": gift_coll.address}},
+            "mena_listings": [],
+        },
+        reg,
+    )
+    assert len(deals_offer["items"]) == 1
+    assert deals_offer["items"][0]["contract"] == sale_real
+    assert "_requires_escrow" not in deals_offer["items"][0]
+    # Missing snapshot for escrow sale -> fail closed!
+    deals_missing_snap = analyze_deals(
+        {
+            "fetched_at": NOW, "errors": [], "deployed_order": [SALE_CONTRACT],
+            "account_states": {SALE_CONTRACT: acc_v4}, "nft_snapshots": {}, "mena_listings": [],
+        },
+        reg,
+    )
+    assert deals_missing_snap["items"] == []
+
+    # 2. HIGH #2: CaMeL no cross-contract poisoning — phantom SALE_CONTRACT on innocent NFT
+    #    blocks SALE_CONTRACT (and contractless buy), but does NOT block clean SALE_REAL or native Fragment!
+    acc_v4_real = {"status": "active", "code_hash": v4_sale_hash, "data_boc": v4_boc}
+    out_phantom = offer_concise(analyze_offer(
+        {
+            "offer": _offer_from_contract_state(SALE_CONTRACT, acc_v4, reg), "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": SALE_CONTRACT, **acc_v4},
+            "nft_order": [NFT],
+            "nft_batch": {NFT: {"address": NFT, "owner": SELLER, "real_owner": None, "on_sale": False, "collection_address": gift_coll.address}},
+            "nft_account_states": {NFT: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=SELLER, has_auction=False)}},
+            "sbt_flags": {NFT: False}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    ))
+    out_real = offer_concise(analyze_offer(
+        {
+            "offer": _offer_from_contract_state(sale_real, acc_v4_real, reg), "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": sale_real, **acc_v4_real},
+            "nft_order": [NFT],
+            "nft_batch": {NFT: {"address": NFT, "owner": sale_real, "real_owner": SELLER, "on_sale": True, "collection_address": gift_coll.address}},
+            "nft_account_states": {NFT: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=sale_real, has_auction=False)}},
+            "sbt_flags": {NFT: False}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    ))
+    with McpServer(
+        journal_path=tmp_path / "camel_iso.sqlite",
+        ton_calls={"ton_check_offer": lambda a: out_phantom if a["address"] == to_friendly(SALE_CONTRACT) else out_real},
+    ) as srv:
+        assert srv.call_tool("ton_check_offer", {"address": to_friendly(SALE_CONTRACT)})[0]["isError"] is False
+        assert srv.call_tool("ton_check_offer", {"address": to_friendly(sale_real)})[0]["isError"] is False
+        # Buying via phantom contract STILL blocked!
+        assert srv.call_tool("paper_record_decision", {
+            "action": "buy", "entry_gram": 39, "asset_address": to_friendly(NFT),
+            "contract_address": to_friendly(SALE_CONTRACT), "collection": gift_coll.name, "thesis": "phantom",
+        })[0]["isError"] is True
+        # Buying without contract_address STILL blocked (asset_only guard)!
+        assert srv.call_tool("paper_record_decision", {
+            "action": "buy", "entry_gram": 39, "asset_address": to_friendly(NFT),
+            "collection": gift_coll.name, "thesis": "no contract",
+        })[0]["isError"] is True
+        # Buying the innocent NFT via clean SALE_REAL succeeds (no cross-contract DoS)!
+        assert srv.call_tool("paper_record_decision", {
+            "action": "buy", "entry_gram": 39, "asset_address": to_friendly(NFT),
+            "contract_address": to_friendly(sale_real), "collection": gift_coll.name, "thesis": "clean real listing",
+        })[0]["isError"] is False
+
+    # 3. HIGH #3: _batch_nft_account_states propagates ToncenterError into errors!
+    class _FailingTC:
+        def get(self, path: str, params=None):
+            raise ToncenterError("HTTP 429 rate limited")
+
+    errs_b: list[str] = []
+    assert _batch_nft_account_states(_FailingTC(), [NFT], errs_b) == {}
+    assert errs_b and "429" in errs_b[0]
+
+    # 4. HIGH #4: 6-NFT bundle_sale fetches /accountStates for ALL 6 NFTs (not truncated at MAX_DEEP_NFTS=5)
+    six_nfts = [f"0:{0x90 + i:064x}" for i in range(6)]
+    seen_acc_addrs: list[str] = []
+
+    class _SixNftTC:
+        def get(self, path: str, params=None):
+            if path == "/accountStates":
+                addrs = [v for k, v in (params or []) if k == "address"]
+                if any(k == "include_boc" and v == "true" for k, v in (params or [])):
+                    seen_acc_addrs.extend(a.lower() for a in addrs)
+                return {"accounts": []}
+            return {}
+
+    offer_6 = adapters.from_sale(six_nfts[0], 10 * 10**9, seller=SELLER, contract=SALE_CONTRACT, platform="marketapp")
+    offer_6["sides"]["side1"]["nfts"] = six_nfts
+    collect_offer(
+        _SixNftTC(), offer_6, reg,
+        wallets_fn=lambda *a, **kw: {"wallets": [], "links": [], "paid_cycles": [], "round_trips": {}, "errors": []},
+        nft_fn=lambda *a, **kw: {}, jetton_fn=lambda *a, **kw: {}, max_deep_nfts=0,
+    )
+    assert set(six_nfts) <= set(seen_acc_addrs)
+
+    # 5. HIGH #5: NOT_ACTIVATED bundle_sale (state=0) emits critical bundle_not_activated,
+    #    nft_not_in_sale_contract & nft_auction_locked!
+    bn_unact = make_bundle_boc(state=0, expires_at=NOW + 86400)
+    acc_bn0 = {"status": "active", "code_hash": bundle_hash, "data_boc": bn_unact}
+    res_bn0 = analyze_offer(
+        {
+            "offer": _offer_from_contract_state(SALE_CONTRACT, acc_bn0, reg), "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": SALE_CONTRACT, **acc_bn0},
+            "nft_order": [MA_NFT1, MA_NFT2, MA_NFT3],
+            "nft_batch": {n: {"address": n, "owner": SELLER, "real_owner": None, "on_sale": False} for n in (MA_NFT1, MA_NFT2, MA_NFT3)},
+            "nft_account_states": {MA_NFT1: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=SELLER, has_auction=True)}},
+            "sbt_flags": {}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    )
+    bn0_crits = {s["code"] for s in res_bn0["signals"] if s["severity"] == "critical"}
+    assert {"bundle_not_activated", "nft_not_in_sale_contract", "nft_auction_locked"} <= bn0_crits
+
+    # 6. MEDIUM #4 + LOW #1: Teleitem missing data_boc -> critical contract_data_unreadable;
+    #    live td_nft.owner mismatch overrides stale nft_batch; concise() keeps in_sale_contract & auction_locked!
+    res_missing_boc = analyze_offer(
+        {
+            "offer": _offer_from_contract_state(SALE_CONTRACT, acc_v4, reg), "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": SALE_CONTRACT, **acc_v4},
+            "nft_order": [NFT],
+            "nft_batch": {NFT: {"address": NFT, "owner": SALE_CONTRACT, "real_owner": SELLER, "on_sale": True}},
+            "nft_account_states": {NFT: {"status": "active", "code_hash": tm_hash, "data_boc": None}},
+            "sbt_flags": {NFT: False}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    )
+    assert "contract_data_unreadable" in {s["code"] for s in res_missing_boc["signals"] if s["severity"] == "critical"}
+    res_stale_batch = analyze_offer(
+        {
+            "offer": _offer_from_contract_state(SALE_CONTRACT, acc_v4, reg), "fetched_at": NOW, "errors": [],
+            "contract_state": {"deployed": True, "address": SALE_CONTRACT, **acc_v4},
+            "nft_order": [NFT],
+            "nft_batch": {NFT: {"address": NFT, "owner": SALE_CONTRACT, "real_owner": SELLER, "on_sale": True}},
+            "nft_account_states": {NFT: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=SELLER, has_auction=True)}},
+            "sbt_flags": {NFT: False}, "deep_nfts": {}, "jettons": {}, "wallets": {},
+        },
+        reg,
+    )
+    stale_short = offer_concise(res_stale_batch)
+    assert stale_short["nfts"][0]["in_sale_contract"] is False
+    assert stale_short["nfts"][0]["auction_locked"] is True
+
+    # 7. HIGH #6 + MEDIUM #1 + MEDIUM #2 + LOW #2: watcher.py edge cases
+    class _WatchTC:
+        def __init__(self, states: dict, items: dict):
+            self._s = {k.upper(): v for k, v in states.items()}
+            self._i = {k.upper(): v for k, v in items.items()}
+
+        def get(self, path: str, params=None):
+            addrs = [v.upper() for k, v in (params or []) if k == "address"]
+            if path == "/accountStates":
+                return {"accounts": [{"address": a, **self._s[a]} for a in addrs if a in self._s]}
+            if path == "/nft/items":
+                return {"nft_items": [{"address": a, **self._i[a]} for a in addrs if a in self._i]}
+            return {}
+
+    # Teleitem with missing data_boc must NOT fall through to /nft/items!
+    assert _verify_live_sale_candidates(
+        _WatchTC({SALE_CONTRACT: acc_v4, NFT: {"status": "active", "code_hash": tm_hash, "data_boc": None}}, {NFT: {"owner_address": SALE_CONTRACT}}),
+        [{"nft": NFT, "contract": SALE_CONTRACT, "price_nano": 39 * 10**9}],
+        reg, ts=NOW, max_age_days=14, stale_snipes={}, errors=[],
+    ) == []
+
+    # Self-referencing external auction (nft == contract) dropped fail-closed!
+    fees_ok = begin_cell().store_address(Address(GETGEMS_FEE)).store_address(Address(ROYALTY)).store_uint(5, 32).store_uint(100, 32).store_uint(5, 32).store_uint(100, 32).end_cell()
+    const_self = begin_cell().store_address(Address(GETGEMS_SALES)).store_coins(10 * 10**9).store_coins(0).store_uint(5, 7).store_uint(300, 17).store_address(Address(SALE_CONTRACT)).store_uint(NOW - 300, 32).end_cell()
+    self_auc_boc = base64.b64encode(
+        begin_cell().store_bit(0).store_bit(0).store_address(None).store_coins(0).store_uint(0, 32).store_uint(NOW + 7200, 32)
+        .store_address(Address(SELLER)).store_uint(0, 64).store_bit(0).store_ref(fees_ok).store_ref(const_self).end_cell().to_boc()
+    ).decode()
+    assert _verify_live_auction_candidates(
+        _WatchTC({SALE_CONTRACT: {"status": "active", "code_hash": v4_auc_hash, "data_boc": self_auc_boc}}, {}),
+        [{"nft": SALE_CONTRACT, "contract": SALE_CONTRACT, "price_nano": 10 * 10**9}],
+        reg, ts=NOW, errors=[],
+    ) == []
+
+    # Old phantom non-Teleitem sale (>14d) must NOT poison stale_snipes!
+    old_st = begin_cell().store_address(Address(GETGEMS_FEE)).store_address(Address(ROYALTY)).store_uint(5000, 17).store_uint(5000, 17).store_address(Address(NFT)).store_uint(NOW - 30 * 86400, 32).end_cell()
+    old_v4_boc = base64.b64encode(
+        begin_cell().store_uint(0, 1).store_address(Address(GETGEMS_SALES)).store_address(Address(SELLER))
+        .store_coins(10 * 10**9).store_uint(0, 32).store_uint(0, 64).store_ref(old_st).store_uint(0, 1).end_cell().to_boc()
+    ).decode()
+    stale_map: dict = {}
+    assert _verify_live_sale_candidates(
+        _WatchTC({SALE_CONTRACT: {"status": "active", "code_hash": v4_sale_hash, "data_boc": old_v4_boc}}, {NFT: {"owner_address": SELLER}}),
+        [{"nft": NFT, "contract": SALE_CONTRACT, "price_nano": 10 * 10**9}],
+        reg, ts=NOW, max_age_days=14, stale_snipes=stale_map, errors=[],
+    ) == []
+    assert stale_map == {}
+
+    # Mixed non-Teleitem (#0) + Teleitem (#1) preserves original rank order [0, 1]!
+    nft2 = "0:" + "88" * 32
+    v4_boc2 = _make_v4r1_boc(marketplace=GETGEMS_SALES, owner=SELLER, nft=nft2, price_nano=39 * 10**9, fee_u17=5000, roy_u17=5000)
+    ranked = _verify_live_sale_candidates(
+        _WatchTC(
+            {
+                SALE_CONTRACT: acc_v4,
+                sale_real: {"status": "active", "code_hash": v4_sale_hash, "data_boc": v4_boc2},
+                nft2: {"status": "active", "code_hash": tm_hash, "data_boc": _make_teleitem_auction_boc(owner=sale_real, has_auction=False)},
+            },
+            {NFT: {"owner_address": SALE_CONTRACT}},
+        ),
+        [
+            {"nft": NFT, "contract": SALE_CONTRACT, "price_nano": 39 * 10**9},
+            {"nft": nft2, "contract": sale_real, "price_nano": 39 * 10**9},
+        ],
+        reg, ts=NOW, max_age_days=14, stale_snipes={}, errors=[],
+    )
+    assert [c["nft"] for c, _, _ in ranked] == [NFT, nft2]

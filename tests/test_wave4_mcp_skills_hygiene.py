@@ -411,7 +411,7 @@ def test_notify_uses_dynamic_registry_gift_count():
     assert "122 коллекций" not in msgs[0]
 
 
-def test_offline_trader_eval_harness_all_12_cases_pass():
+def test_offline_trader_eval_harness_all_cases_pass():
     import importlib.util
 
     script = Path(__file__).resolve().parents[1] / "scripts" / "eval_trader.py"
@@ -424,6 +424,6 @@ def test_offline_trader_eval_harness_all_12_cases_pass():
         results = mod.run_eval()
     finally:
         sys.modules.pop(spec.name, None)
-    assert len(results) == 12
+    assert len(results) == 13
     failed = [(r.case_id, r.detail) for r in results if not r.passed]
     assert not failed, f"eval_trader failures: {failed}"

@@ -370,6 +370,7 @@ def _fetch_nft_items(client: ToncenterClient, addrs: list[str], errors: list[str
             if a:
                 out[a] = {
                     "owner": tc.raw(item.get("real_owner")) or tc.raw(item.get("owner_address")),
+                    "raw_owner": tc.raw(item.get("owner_address")),
                     "on_sale": bool(item.get("on_sale") or item.get("sale_contract_address")),
                     "sale_contract": tc.raw(item.get("sale_contract_address")),
                 }
@@ -452,9 +453,25 @@ def _verify_live_sale_candidates(
             addrs_to_fetch.append(c["nft"])
     states = _fetch_account_states(client, list(dict.fromkeys(addrs_to_fetch)), errors) if addrs_to_fetch else {}
     gift_v1_lookups = 0
-    verified: list[tuple[dict, int | None, str | None]] = []
+    verified_ranked: list[tuple[int, dict, int | None, str | None]] = []
+    need_escrow_items: list[tuple[int, dict, str, str, str | None, int | None, str]] = []
 
-    for cand in candidates:
+    def _check_age_and_record(
+        cand: dict, nft_addr: str, caddr: str, cc_ver: str, created_ts: int | None,
+    ) -> tuple[bool, int | None]:
+        nonlocal gift_v1_lookups
+        if created_ts is None and cc_ver == "gift_v1" and caddr and gift_v1_lookups < 5:
+            gift_v1_lookups += 1
+            created_ts = _fetch_contract_created_ts(client, caddr, errors)
+        age_days: int | None = None
+        if created_ts is not None and created_ts > 0 and ts >= created_ts:
+            age_days = max(0, int((ts - created_ts) // 86400))
+            if max_age_days >= 0 and age_days > max_age_days:
+                stale_snipes[nft_addr] = {"ts": ts, "price_nano": int(cand["price_nano"])}
+                return False, age_days
+        return True, age_days
+
+    for idx, cand in enumerate(candidates):
         caddr = cand.get("contract")
         if not caddr:
             # Fragment Buy-Now (`sale_contract=None`): verify live Teleitem state on-chain!
@@ -475,7 +492,7 @@ def _verify_live_sale_candidates(
                 continue
             if td_bn.max_bid_nano <= 0 or td_bn.max_bid_nano > int(cand["price_nano"]) * 105 // 100:
                 continue
-            verified.append((cand, None, "Fragment"))
+            verified_ranked.append((idx, cand, None, "Fragment"))
             continue
         st = states.get(caddr)
         # Fail closed (H7): never emit an alert if live contract state is missing or unparseable!
@@ -496,46 +513,55 @@ def _verify_live_sale_candidates(
                 continue
             if td_bn.max_bid_nano <= 0 or td_bn.max_bid_nano > int(cand["price_nano"]) * 105 // 100:
                 continue
-            verified.append((cand, None, "Fragment"))
+            verified_ranked.append((idx, cand, None, "Fragment"))
             continue
         if cc.type != "fixprice_sale" or cc.version not in sale_data.VERSIONS:
             continue
         sd = sale_data.details(st["data_boc"], cc.version)
-        if sd is None:
+        if sd is None or sd.complete:
             continue
-        if sd.complete:
-            continue
-        if cand.get("nft") and sd.nft and sd.nft != cand["nft"]:
+        nft_addr = cand.get("nft")
+        if not nft_addr or (sd.nft and sd.nft != nft_addr) or nft_addr == caddr:
             continue
         if any(
             sale_data.invalid_workchain(a) is not None
             for a in (sd.owner, sd.nft, sd.fee_wallet, sd.royalty_address, sd.marketplace)
         ):
             continue
-        # Drop Teleitem auction-lock & self-deployed marketplace honeypots before alerting!
+        # Drop Teleitem auction-lock (exit=214), phantom escrow (exit=216) & self-deployed marketplace honeypots!
         if sale_data.is_untrusted_marketplace(sd, cc.version, registry) is not None:
             continue
-        nft_st = states.get(cand.get("nft") or "") or {}
-        nft_cc = registry.contract_codes.get(nft_st.get("code_hash")) if nft_st.get("code_hash") else None
-        if nft_cc is not None and nft_cc.type == "telemint" and nft_st.get("data_boc"):
-            td_nft = fragment_data.details(nft_st["data_boc"])
-            if td_nft is not None and td_nft.has_auction:
-                continue
         if sd.nano <= 0 or sd.nano > int(cand["price_nano"]) * 105 // 100:
             continue
-        mp = _detect_sale_marketplace(registry, sd.fee_wallet, sd.marketplace)
-        created_ts = sd.created_at
-        if created_ts is None and cc.version == "gift_v1" and caddr and gift_v1_lookups < 5:
-            gift_v1_lookups += 1
-            created_ts = _fetch_contract_created_ts(client, caddr, errors)
-        age_days: int | None = None
-        if created_ts is not None and created_ts > 0 and ts >= created_ts:
-            age_days = max(0, int((ts - created_ts) // 86400))
-            if max_age_days >= 0 and age_days > max_age_days:
-                stale_snipes[cand["nft"]] = {"ts": ts, "price_nano": int(cand["price_nano"])}
+        escrow_verified = False
+        nft_st = states.get(nft_addr) or {}
+        nft_cc = registry.contract_codes.get(nft_st.get("code_hash")) if nft_st.get("code_hash") else None
+        if nft_cc is not None and nft_cc.type == "telemint":
+            # Fail closed on missing/unreadable Teleitem data_boc so exit=214 can never be bypassed via /nft/items
+            td_nft = fragment_data.details(nft_st.get("data_boc"))
+            if td_nft is None or td_nft.has_auction or td_nft.owner != caddr:
                 continue
-        verified.append((cand, age_days, mp))
-    return verified
+            escrow_verified = True
+        mp = _detect_sale_marketplace(registry, sd.fee_wallet, sd.marketplace)
+        if escrow_verified:
+            ok_age, age_days = _check_age_and_record(cand, nft_addr, caddr, cc.version, sd.created_at)
+            if ok_age:
+                verified_ranked.append((idx, cand, age_days, mp))
+        else:
+            # Defer gift_v1 RPC & stale_snipes recording until after raw_owner == caddr is proven
+            need_escrow_items.append((idx, cand, nft_addr, caddr, mp, sd.created_at, cc.version))
+
+    if need_escrow_items:
+        snaps = _fetch_nft_items(client, [x[2] for x in need_escrow_items], errors)
+        for idx, cand, nft_addr, caddr, mp, created_ts, cc_ver in need_escrow_items:
+            sn = snaps.get(nft_addr)
+            if sn is None or sn.get("raw_owner") != caddr:
+                continue
+            ok_age, age_days = _check_age_and_record(cand, nft_addr, caddr, cc_ver, created_ts)
+            if ok_age:
+                verified_ranked.append((idx, cand, age_days, mp))
+    verified_ranked.sort(key=lambda x: x[0])
+    return [(cand, age_days, mp) for _, cand, age_days, mp in verified_ranked]
 
 
 def _verify_live_auction_candidates(
@@ -549,9 +575,9 @@ def _verify_live_auction_candidates(
 ) -> list[tuple[dict, int | None, str | None]]:
     """Fail-closed live on-chain verification for auction snipe candidates (H7 / C4 / ADR-0009).
 
-    Drops ended, canceled, buy-now, untrusted-marketplace, extreme-fee, Teleitem-locked,
-    broken, invalid-workchain, mismatched-NFT, or >5% bid-up auctions, and propagates the
-    true live minimum next bid (`min_next_nano`) into verified candidates.
+    Drops ended, canceled, buy-now, untrusted-marketplace, extreme-fee, Teleitem-locked (exit=214),
+    phantom-escrow (exit=216), broken, invalid-workchain, mismatched-NFT, or >5% bid-up auctions,
+    and propagates the true live minimum next bid (`min_next_nano`) into verified candidates.
     """
     if not candidates:
         return []
@@ -562,8 +588,9 @@ def _verify_live_auction_candidates(
         if c.get("nft") and c.get("nft") != c.get("contract"):
             addrs.append(c["nft"])
     states = _fetch_account_states(client, list(dict.fromkeys(addrs)), errors) if addrs else {}
-    verified: list[tuple[dict, int | None, str | None]] = []
-    for cand in candidates:
+    verified_ranked: list[tuple[int, dict, str | None]] = []
+    need_escrow_items: list[tuple[int, dict, str | None, str, str]] = []
+    for idx, cand in enumerate(candidates):
         caddr = cand.get("contract") or cand.get("nft")
         if not caddr:
             continue
@@ -574,14 +601,22 @@ def _verify_live_auction_candidates(
             continue
         if auc.get("nft") and cand.get("nft") and auc["nft"] != cand["nft"]:
             continue
-        # Reject external auctions wrapping a Teleitem that already has an internal Fragment auction lock
-        if auc["kind"] == "auction" and cand.get("nft") and cand["nft"] != caddr:
-            nft_st = states.get(cand["nft"]) or {}
+        # Reject external auctions wrapping a Teleitem with hidden Fragment auction (exit=214)
+        # OR without the NFT physically held in the auction contract (exit=216)
+        escrow_verified = True
+        ext_nft = cand.get("nft")
+        if auc["kind"] == "auction":
+            if not ext_nft or ext_nft == caddr:
+                continue  # reject missing or self-referencing external auction NFT
+            escrow_verified = False
+            nft_st = states.get(ext_nft) or {}
             nft_cc = registry.contract_codes.get(nft_st.get("code_hash")) if nft_st.get("code_hash") else None
-            if nft_cc is not None and nft_cc.type == "telemint" and nft_st.get("data_boc"):
-                td_nft = fragment_data.details(nft_st["data_boc"])
-                if td_nft is not None and td_nft.has_auction:
+            if nft_cc is not None and nft_cc.type == "telemint":
+                # Fail closed on missing/unreadable Teleitem data_boc so exit=214 can never be bypassed
+                td_nft = fragment_data.details(nft_st.get("data_boc"))
+                if td_nft is None or td_nft.has_auction or td_nft.owner != caddr:
                     continue
+                escrow_verified = True
         if auc["has_valid_end_time"] and ts > auc["end_time"]:
             continue
         live_min = int(auc["min_next_nano"] or 0)
@@ -604,8 +639,19 @@ def _verify_live_auction_candidates(
                     continue
                 new_disc = round(float(Fraction(nxt_nano - live_min, nxt_nano) * 100), 1)
                 updated_cand["driver"] = {**drv, "discount_vs_next_pct": new_disc}
-        verified.append((updated_cand, None, auc.get("marketplace")))
-    return verified
+        if escrow_verified:
+            verified_ranked.append((idx, updated_cand, auc.get("marketplace")))
+        else:
+            need_escrow_items.append((idx, updated_cand, auc.get("marketplace"), ext_nft, caddr))
+
+    if need_escrow_items:
+        snaps = _fetch_nft_items(client, [x[3] for x in need_escrow_items], errors)
+        for idx, updated_cand, mp, ext_nft, caddr in need_escrow_items:
+            sn = snaps.get(ext_nft)
+            if sn is not None and sn.get("raw_owner") == caddr:
+                verified_ranked.append((idx, updated_cand, mp))
+    verified_ranked.sort(key=lambda x: x[0])
+    return [(updated_cand, None, mp) for _, updated_cand, mp in verified_ranked]
 
 
 def evaluate_synthetic_exits(

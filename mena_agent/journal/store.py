@@ -144,6 +144,7 @@ def _gram(nano: int | None) -> str | None:
 
 CRITICAL_SIGNAL_CODES = frozenset({
     "nft_auction_locked",
+    "nft_not_in_sale_contract",
     "seller_controls_sale_marketplace",
     "untrusted_sale_marketplace",
     "contract_invalid_workchain",
@@ -160,9 +161,11 @@ CRITICAL_SIGNAL_CODES = frozenset({
     "offer_expired",
     "offer_underfunded",
     "bundle_expired",
+    "bundle_not_activated",
     "swap_expired",
     "auction_canceled",
     "auction_already_ended",
+    "auction_not_activated",
     "auction_broken_state",
     "fragment_not_on_sale",
     "nft_not_found",
