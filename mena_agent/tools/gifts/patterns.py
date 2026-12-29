@@ -31,6 +31,10 @@ PATTERN_RU = {
 
 ICONIC_NUMBERS = frozenset({42, 69, 420, 666, 777, 888, 1337, 2025, 2026, 7777, 8888})
 
+# Proven collector-valued premium backdrops (lowercase canonical names);
+# ordinary backdrops outside this set are guarded against thin-book asking walls above model floor.
+RARE_PREMIUM_BACKDROPS = frozenset({"black", "onyx black", "midnight blue"})
+
 _COLOR_FAMILIES: dict[str, tuple[str, ...]] = {
     "black": ("black", "onyx", "obsidian", "midnight", "shadow", "dark", "coal", "ebony", "noir", "stealth", "void"),
     "white": ("white", "pearl", "ivory", "snow", "frost", "silver", "platinum", "chrome", "moonlight", "diamond"),

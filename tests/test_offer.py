@@ -1394,7 +1394,234 @@ def test_offer_pattern_floor_and_low_collection_liquidity_warning(reg):
     assert "волатильность 7д 11.1%" in text
 
 
+def test_fragment_relative_duration_end_time_not_expired_or_1970(reg):
+    from mena_agent.tools.market.analyze import _decode_contract_deal
+    from mena_agent.tools.offer import _offer_from_contract_state
+    from tests.test_fragment_data import OWN, make_telemint_boc
+
+    tm_gift_code = next(h for h, c in reg.contract_codes.items() if c.type == "telemint" and c.version == "gifts_v2")
+    now_ts = 1798000000
+
+    # 1. Fragment Buy Now with relative duration end_time=604800 (7d) -> NOT expired, no 1970-01-08, kept by market search
+    bn_price = 18 * 10**9
+    bn_boc = make_telemint_boc(
+        owner=OWN, beneficiary=OWN, initial_min_bid=bn_price, min_bid=bn_price, max_bid=bn_price,
+        last_bidder=None, last_bid=0, end_time=604800,
+    )
+    acc_bn = {"status": "active", "code_hash": tm_gift_code, "data_boc": bn_boc}
+    o_bn = _offer_from_contract_state(CONTRACT, acc_bn, reg)
+    assert o_bn is not None and o_bn["kind"] == "sale" and o_bn["expires_at"] is None
+    b_bn = _base_bundle(
+        o_bn,
+        nft_batch={CONTRACT: {"address": CONTRACT, "owner": OWN, "real_owner": None, "on_sale": False}},
+        contract_state={"address": CONTRACT, **acc_bn},
+    )
+    b_bn["fetched_at"] = now_ts
+    r_bn = analyze(b_bn, reg)
+    assert r_bn["contract"]["fragment"]["mode"] == "buy_now"
+    assert r_bn["contract"]["fragment"]["end_time"] is None
+    assert r_bn["contract"]["fragment"]["duration_sec"] == 604800
+    assert "fragment_listing_expired" not in {s["code"] for s in r_bn["signals"]}
+    card_bn = "\n".join(card(r_bn, Labels()))
+    assert "1970-01-" not in card_bn
+    md_bn = _decode_contract_deal(CONTRACT, acc_bn, reg, now_ts=now_ts)
+    assert md_bn is not None and md_bn["deal_kind"] == "sale" and md_bn["end_time"] is None
+
+    # 2. Unstarted Fragment auction with relative duration end_time=604800 -> no auction_expired, shows unstarted timer,
+    #    kept by market search, and Instant Sell expiring in 6h is NOT falsely marked covers_auction_end=True!
+    auc_boc = make_telemint_boc(
+        owner=OWN, beneficiary=OWN, initial_min_bid=10 * 10**9, min_bid=10 * 10**9, max_bid=0,
+        last_bidder=None, last_bid=0, end_time=604800,
+    )
+    acc_auc = {"status": "active", "code_hash": tm_gift_code, "data_boc": auc_boc}
+    o_auc = _offer_from_contract_state(CONTRACT, acc_auc, reg)
+    assert o_auc is not None and o_auc["kind"] == "auction" and o_auc["expires_at"] is None
+    b_auc = _base_bundle(
+        o_auc,
+        nft_batch={CONTRACT: {"address": CONTRACT, "owner": OWN, "real_owner": None, "on_sale": False}},
+        contract_state={"address": CONTRACT, **acc_auc},
+        gift_floors={CONTRACT: {
+            "nft": CONTRACT, "collection": "Pet Snakes", "traits": {"model": "Basic"},
+            "checked": 100, "total": 100, "sampled": False, "on_sale_priced": 20, "min_nano": 15 * 10**9,
+            "collection_floor": {"checked": 100, "total": 100, "sampled": False, "on_sale_priced": 20, "min_nano": 15 * 10**9, "source": "listing_index"},
+            "instant_sell_floor": {
+                "marketplace": "Getgems", "contract": W2, "buyer": W1,
+                "top_bid_nano": 14 * 10**9, "instant_net_nano": 13 * 10**9,
+                "fee_percent": "2%", "royalty_percent": "5%", "filled_count": 0, "total_count": 3,
+                "remaining_slots": 3, "finish_at": now_ts + 6 * 3600,
+            },
+        }},
+    )
+    b_auc["fetched_at"] = now_ts
+    r_auc = analyze(b_auc, reg)
+    assert r_auc["contract"]["auction"]["end_time"] is None
+    assert r_auc["contract"]["auction"]["duration_sec"] == 604800
+    assert "auction_expired" not in {s["code"] for s in r_auc["signals"]}
+    isf = r_auc["nfts"][0]["gift_price_guide"]["instant_sell_floor"]
+    assert isf["covers_auction_end"] is False and isf["arb_viable"] is False
+    card_auc = "\n".join(card(r_auc, Labels()))
+    assert "1970-01-" not in card_auc
+    assert "таймер не запущен (длительность 168 ч после 1-й ставки)" in card_auc
+    md_auc = _decode_contract_deal(CONTRACT, acc_auc, reg, now_ts=now_ts)
+    assert md_auc is not None and md_auc["deal_kind"] == "auction" and md_auc["end_time"] is None
+
+    # 3. Expired real unix timestamp in Fragment Buy Now -> STILL emits fragment_listing_expired & dropped by market search
+    exp_boc = make_telemint_boc(
+        owner=OWN, beneficiary=OWN, initial_min_bid=bn_price, min_bid=bn_price, max_bid=bn_price,
+        last_bidder=None, last_bid=0, end_time=1790000000,
+    )
+    acc_exp = {"status": "active", "code_hash": tm_gift_code, "data_boc": exp_boc}
+    o_exp = _offer_from_contract_state(CONTRACT, acc_exp, reg)
+    assert o_exp is not None
+    b_exp = _base_bundle(
+        o_exp,
+        nft_batch={CONTRACT: {"address": CONTRACT, "owner": OWN, "real_owner": None, "on_sale": False}},
+        contract_state={"address": CONTRACT, **acc_exp},
+    )
+    b_exp["fetched_at"] = now_ts
+    r_exp = analyze(b_exp, reg)
+    assert "fragment_listing_expired" in {s["code"] for s in r_exp["signals"]}
+    assert _decode_contract_deal(CONTRACT, acc_exp, reg, now_ts=now_ts) is None
+
+    # 4. Hidden unstarted auction on Teleitem inside external sale -> nft_auction_locked critical with auction_end=None
+    v3_hash = next(h for h, c in reg.contract_codes.items() if c.type == "fixprice_sale" and c.version == "v3r3")
+    sale_boc = _v3r3_sale_boc(12 * 10**9, complete=False)
+    o_ext = adapters.from_sale(NFT1, 12 * 10**9, seller=W1, contract=CONTRACT, platform="getgems", status="ACTIVE")
+    b_ext = _base_bundle(
+        o_ext,
+        nft_batch={NFT1: {"address": NFT1, "owner": CONTRACT, "real_owner": W1, "on_sale": True}},
+        nft_account_states={NFT1: {"status": "active", "code_hash": tm_gift_code, "data_boc": auc_boc}},
+        contract_state={"address": CONTRACT, "status": "active", "code_hash": v3_hash, "data_boc": sale_boc},
+    )
+    b_ext["fetched_at"] = now_ts
+    r_ext = analyze(b_ext, reg)
+    locked_sigs = [s for s in r_ext["signals"] if s["code"] == "nft_auction_locked"]
+    assert len(locked_sigs) == 1 and locked_sigs[0]["evidence"]["auction_end"] is None
+
+    # 5. valid_unix_ts boundary values + Getgems auction relative/zero end_time fail-closed Instant Sell check
+    from mena_agent.chain.units import MIN_UNIX_TIMESTAMP, valid_unix_ts
+    from tests.test_auction_and_offer_data import NFT as AUC_NFT, OWN as AUC_OWN, _auction_v4r1_boc
+
+    assert valid_unix_ts(None) is None
+    assert valid_unix_ts(0) is None
+    assert valid_unix_ts(-1) is None
+    assert valid_unix_ts(MIN_UNIX_TIMESTAMP) is None
+    assert valid_unix_ts(MIN_UNIX_TIMESTAMP + 1) == MIN_UNIX_TIMESTAMP + 1
+
+    auc_v4_code = next(h for h, c in reg.contract_codes.items() if c.type == "auction" and c.version == "v4r1")
+    gg_rel_boc = _auction_v4r1_boc(last_bid=0, min_bid=5 * 10**9, end_time=604800)
+    acc_gg_rel = {"status": "active", "code_hash": auc_v4_code, "data_boc": gg_rel_boc}
+    o_gg_rel = _offer_from_contract_state(CONTRACT, acc_gg_rel, reg)
+    assert o_gg_rel is not None and o_gg_rel["expires_at"] is None
+    b_gg_rel = _base_bundle(
+        o_gg_rel,
+        nft_batch={AUC_NFT: {"address": AUC_NFT, "owner": CONTRACT, "real_owner": AUC_OWN, "on_sale": True}},
+        contract_state={"address": CONTRACT, **acc_gg_rel},
+    )
+    b_gg_rel["fetched_at"] = now_ts
+    r_gg_rel = analyze(b_gg_rel, reg)
+    assert r_gg_rel["contract"]["auction"]["end_time"] is None
+    assert r_gg_rel["contract"]["auction"]["duration_sec"] == 604800
+    assert "auction_expired" not in {s["code"] for s in r_gg_rel["signals"]}
+    assert _decode_contract_deal(CONTRACT, acc_gg_rel, reg, now_ts=now_ts) is not None
+
+    # Getgems auction with end_time=0 (unknown end) against finite Instant Sell -> fails closed (covers_auction_end=False)
+    gg_zero_boc = _auction_v4r1_boc(last_bid=0, min_bid=5 * 10**9, end_time=0)
+    acc_gg_zero = {"status": "active", "code_hash": auc_v4_code, "data_boc": gg_zero_boc}
+    o_gg_zero = _offer_from_contract_state(CONTRACT, acc_gg_zero, reg)
+    assert o_gg_zero is not None and o_gg_zero["expires_at"] is None
+    for fin_at, expect_covers in ((now_ts + 1800, False), (None, True)):
+        b_z = _base_bundle(
+            o_gg_zero,
+            nft_batch={AUC_NFT: {"address": AUC_NFT, "owner": CONTRACT, "real_owner": AUC_OWN, "on_sale": True}},
+            contract_state={"address": CONTRACT, **acc_gg_zero},
+            gift_floors={AUC_NFT: {
+                "nft": AUC_NFT, "collection": "Pet Snakes", "traits": {"model": "Basic"},
+                "checked": 100, "total": 100, "sampled": False, "on_sale_priced": 20, "min_nano": 15 * 10**9,
+                "collection_floor": {"checked": 100, "total": 100, "sampled": False, "on_sale_priced": 20, "min_nano": 15 * 10**9, "source": "listing_index"},
+                "instant_sell_floor": {
+                    "marketplace": "Getgems", "contract": W2, "buyer": W1,
+                    "top_bid_nano": 14 * 10**9, "instant_net_nano": 13 * 10**9,
+                    "fee_percent": "2%", "royalty_percent": "5%", "filled_count": 0, "total_count": 3,
+                    "remaining_slots": 3, "finish_at": fin_at,
+                },
+            }},
+        )
+        b_z["fetched_at"] = now_ts
+        r_z = analyze(b_z, reg)
+        assert "duration_sec" not in r_z["contract"]["auction"]
+        isf_z = r_z["nfts"][0]["gift_price_guide"]["instant_sell_floor"]
+        assert isf_z["covers_auction_end"] is expect_covers
+        assert isf_z["arb_viable"] is expect_covers
 
 
+def test_offer_backdrop_above_model_floor_warning_and_rare_exemption(reg):
+    offer = adapters.from_sale(NFT1, 8_950_000_000, seller=W1, contract=CONTRACT, platform="getgems", status="ACTIVE")
+
+    def _run_with_backdrop(bg_name: str, bg_floor_nano: int, **extra_floor):
+        gf = {
+            "nft": NFT1, "collection": "Pet Snakes",
+            "traits": {"model": "Santa's Helper", "backdrop": bg_name},
+            "checked": 100, "total": 100, "sampled": False, "on_sale_priced": 20, "min_nano": 8_990_000_000,
+            "excludes_self": True, "source": "listing_index",
+            "model_floor": {
+                "model": "Santa's Helper", "checked": 100, "total": 100, "sampled": False,
+                "on_sale_priced": 20, "min_nano": 8_990_000_000, "median_nano": 12_000_000_000,
+            },
+            "backdrop_floor": {
+                "backdrop": bg_name, "checked": 100, "total": 100, "sampled": False,
+                "on_sale_priced": 15, "min_nano": bg_floor_nano, "median_nano": 25_000_000_000,
+            },
+            "collection_floor": {
+                "checked": 1000, "total": 1000, "sampled": False,
+                "on_sale_priced": 200, "min_nano": 5_000_000_000, "source": "listing_index",
+            },
+            **extra_floor,
+        }
+        bundle = _base_bundle(
+            offer,
+            nft_batch={NFT1: {"address": NFT1, "owner": CONTRACT, "real_owner": W1, "on_sale": True}},
+            sbt_flags={NFT1: False},
+            gift_floors={NFT1: gf},
+        )
+        return analyze(bundle, reg)
+
+    # Ordinary backdrop (Fandango 22.33 GRAM > 1.15x model floor 8.99 GRAM) -> emits backdrop_above_model_floor warning
+    r_ord = _run_with_backdrop("Fandango", 22_330_000_000)
+    bg_sigs = [s for s in r_ord["signals"] if s["code"] == "backdrop_above_model_floor"]
+    assert len(bg_sigs) == 1 and bg_sigs[0]["severity"] == "warning"
+    assert bg_sigs[0]["evidence"]["backdrop"] == "Fandango"
+    assert bg_sigs[0]["evidence"]["model"] == "Santa's Helper"
+
+    # Thin higher symbol_floor must NOT suppress backdrop_above_model_floor!
+    r_sym = _run_with_backdrop(
+        "Fandango", 22_330_000_000,
+        symbol_floor={
+            "symbol": "Star", "checked": 20, "total": 20, "sampled": False,
+            "on_sale_priced": 3, "min_nano": 35_000_000_000, "median_nano": 40_000_000_000,
+        },
+    )
+    assert r_sym["nfts"][0]["gift_price_guide"]["dominant_driver"]["trait"] == "symbol"
+    assert "backdrop_above_model_floor" in {s["code"] for s in r_sym["signals"]}
+
+    # Higher structural pattern driver (e.g. #10-#99) suppresses backdrop_above_model_floor
+    r_pat = _run_with_backdrop(
+        "Fandango", 22_330_000_000,
+        pattern_floor={
+            "pattern": "double_digit", "checked": 89, "total": 89, "sampled": False,
+            "on_sale_priced": 10, "min_nano": 45_000_000_000, "median_nano": 60_000_000_000,
+        },
+    )
+    assert r_pat["nfts"][0]["gift_price_guide"]["dominant_driver"]["trait"] == "pattern"
+    assert "backdrop_above_model_floor" not in {s["code"] for s in r_pat["signals"]}
+
+    # Proven rare backdrop (case-insensitive) -> NO warning
+    for rare_bg in ("Onyx Black", "onyx black", "Black", "Midnight Blue"):
+        r_rare = _run_with_backdrop(rare_bg, 22_330_000_000)
+        assert "backdrop_above_model_floor" not in {s["code"] for s in r_rare["signals"]}
+
+    # Ordinary backdrop within <= 15% of model floor -> NO warning
+    r_close = _run_with_backdrop("Fandango", 10_000_000_000)
+    assert "backdrop_above_model_floor" not in {s["code"] for s in r_close["signals"]}
 
 

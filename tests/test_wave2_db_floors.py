@@ -613,3 +613,107 @@ def test_network_toncenter_backoff_jitter_and_getgems_client_pooling():
         c2 = gg_own._client()
         assert c1 is c2
     assert gg_own._http is None
+
+
+def test_non_rare_backdrop_trap_flags_near_model_floor_entries_and_relative_auc_end(reg, tmp_path):
+    """Regression (#157 Pet Snakes): ordinary backdrop with p1 > model_floor and entry p0 >= 85% of model_floor
+    must be flagged `backdrop_above_model_floor=True` (while genuine < 85% model discounts and rare backdrops are not).
+    Also ensures analyze_underpriced omits legacy relative auction_end_ts <= 1e9 instead of rendering 1970-01-08."""
+    from mena_agent.tools.market.analyze import analyze_underpriced
+
+    coll = next(c for c in reg.collections.values() if c.gift)
+    ts = float(NOW)
+    with GiftStore(tmp_path / "bg_trap.sqlite") as store:
+        cid = store._collection_id(coll.address)
+        with write_tx(store._db):
+            store._db.execute("UPDATE collection SET synced_at=?, full_at=?, gifts=60 WHERE id=?", (ts, ts, cid))
+            m_santa = store._trait_id("model", "Santa's Helper")
+            m_plain = store._trait_id("model", "Plain")
+            b_fand = store._trait_id("backdrop", "Fandango")
+            b_grape = store._trait_id("backdrop", "Grape")
+            b_onyx = store._trait_id("backdrop", "Onyx Black")
+            b_blue = store._trait_id("backdrop", "Blue")
+            s_star = store._trait_id("symbol", "Star")
+
+            # Collection baseline at 5 GRAM
+            for i in range(1, 12):
+                raw = bytes.fromhex(f"{10+i:064x}")
+                store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (raw, cid, 10 + i, m_plain, b_blue, s_star))
+                store._db.execute(
+                    "INSERT INTO listing VALUES (?,?,?,?, 'priced', ?, NULL, 'fixed_sale')",
+                    (raw, cid, f"0:{100+i:064x}", (5 + (i % 3)) * 10**9, ts),
+                )
+
+            # Model "Santa's Helper" floor peer at 8.99 GRAM (distinct backdrop Blue)
+            for i in range(1, 10):
+                raw = bytes.fromhex(f"{30+i:064x}")
+                store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (raw, cid, 30 + i, m_santa, b_blue, s_star))
+                store._db.execute(
+                    "INSERT INTO listing VALUES (?,?,?,?, 'priced', ?, NULL, 'fixed_sale')",
+                    (raw, cid, f"0:{200+i:064x}", 8_990_000_000 + (i - 1) * 500_000_000, ts),
+                )
+
+            # Candidate A (#157): Santa's Helper + Fandango at 8.95 GRAM (99.6% of model floor 8.99!), next Fandango peer 22.33 GRAM
+            cand_a = bytes.fromhex("a1" * 32)
+            store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (cand_a, cid, 107715, m_santa, b_fand, s_star))
+            store._db.execute(
+                "INSERT INTO listing VALUES (?,?,?,?, 'priced', ?, NULL, 'fixed_sale')",
+                (cand_a, cid, "0:" + "a2" * 32, 8_950_000_000, ts),
+            )
+            for j in range(1, 10):
+                raw = bytes.fromhex(f"{50+j:064x}")
+                store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (raw, cid, 50 + j, m_plain, b_fand, s_star))
+                store._db.execute(
+                    "INSERT INTO listing VALUES (?,?,?,?, 'priced', ?, NULL, 'fixed_sale')",
+                    (raw, cid, f"0:{300+j:064x}", 22_330_000_000 + (j - 1) * 1_000_000_000, ts),
+                )
+
+            # Candidate B: Santa's Helper + Grape at 6.00 GRAM (< 85% of model floor 8.99!) -> genuinely cheap, NOT trapped
+            cand_b = bytes.fromhex("b1" * 32)
+            store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (cand_b, cid, 107716, m_santa, b_grape, s_star))
+            store._db.execute(
+                "INSERT INTO listing VALUES (?,?,?,?, 'priced', ?, NULL, 'fixed_sale')",
+                (cand_b, cid, "0:" + "b2" * 32, 6_000_000_000, ts),
+            )
+            for j in range(1, 10):
+                raw = bytes.fromhex(f"{70+j:064x}")
+                store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (raw, cid, 70 + j, m_plain, b_grape, s_star))
+                store._db.execute(
+                    "INSERT INTO listing VALUES (?,?,?,?, 'priced', ?, NULL, 'fixed_sale')",
+                    (raw, cid, f"0:{400+j:064x}", 20_000_000_000 + (j - 1) * 1_000_000_000, ts),
+                )
+
+            # Candidate C: Santa's Helper + Onyx Black (rare backdrop) at 8.95 GRAM -> NOT trapped
+            cand_c = bytes.fromhex("c1" * 32)
+            store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (cand_c, cid, 107717, m_santa, b_onyx, s_star))
+            store._db.execute(
+                "INSERT INTO listing VALUES (?,?,?,?, 'priced', ?, NULL, 'fixed_sale')",
+                (cand_c, cid, "0:" + "c2" * 32, 8_950_000_000, ts),
+            )
+            for j in range(1, 10):
+                raw = bytes.fromhex(f"{90+j:064x}")
+                store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (raw, cid, 90 + j, m_plain, b_onyx, s_star))
+                store._db.execute(
+                    "INSERT INTO listing VALUES (?,?,?,?, 'priced', ?, NULL, 'fixed_sale')",
+                    (raw, cid, f"0:{500+j:064x}", 25_000_000_000 + (j - 1) * 1_000_000_000, ts),
+                )
+
+            store._db.execute("INSERT INTO listing_sync VALUES (?,?,?,?,?,?,?)", (cid, ts, ts, 60, 50, 50, 5 * 10**9))
+
+        scan = store.scan_underpriced(
+            deal_kind="sale", driver="backdrop", max_price_nano=50 * 10**9, min_peers=5, now=lambda: ts,
+        )
+        by_nft = {it["nft"]: it for it in scan["items"]}
+        nft_a = "0:" + cand_a.hex()
+        nft_b = "0:" + cand_b.hex()
+        nft_c = "0:" + cand_c.hex()
+        assert nft_a in by_nft and by_nft[nft_a]["driver"].get("backdrop_above_model_floor") is True
+        assert nft_b in by_nft and not by_nft[nft_b]["driver"].get("backdrop_above_model_floor")
+        assert nft_c in by_nft and not by_nft[nft_c]["driver"].get("backdrop_above_model_floor")
+
+        # Also verify analyze_underpriced ignores legacy relative auction_end_ts <= 1e9 (never emits 1970-01-08)
+        fake_scan = dict(scan, items=[dict(by_nft[nft_a], listing_kind="auction", auction_end_ts=604800)])
+        out_u = analyze_underpriced(fake_scan, reg, now_ts=NOW)
+        assert "auction_end_time" not in out_u["items"][0]
+        assert "auction_ends_in_hours" not in out_u["items"][0]
+

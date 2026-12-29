@@ -16,7 +16,7 @@ from typing import Callable
 
 from mena_agent.chain import auction_data, fragment_data, sale_data, toncenter as tc
 from mena_agent.chain.bundle_fetch import batched, raw_upper
-from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time
+from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time, valid_unix_ts
 from mena_agent.journal import PaperJournal
 from mena_agent.monitor.notify import fragment_slug
 from mena_agent.monitor.runtime import atomic_write_json
@@ -271,7 +271,7 @@ def _decode_auction_state(
             "min_step": step_pct,
             "min_step_is_percent": True,
             "end_time": end_t,
-            "has_valid_end_time": end_t > 1_000_000_000,
+            "has_valid_end_time": valid_unix_ts(end_t) is not None,
             "anti_snipe_sec": int(td.min_extend_time or 0),
             "last_bidder": td.last_bidder,
             "marketplace": "Fragment" if confirmed_frag else None,
@@ -320,7 +320,7 @@ def _decode_auction_state(
             "min_step": int(ad.min_step or 0),
             "min_step_is_percent": bool(ad.min_step_is_percent),
             "end_time": end_t,
-            "has_valid_end_time": end_t > 1_000_000_000,
+            "has_valid_end_time": valid_unix_ts(end_t) is not None,
             "anti_snipe_sec": int(ad.step_time or 0),
             "last_bidder": ad.last_bidder,
             "marketplace": mp,
@@ -488,7 +488,8 @@ def _verify_live_sale_candidates(
                 continue
             if any(sale_data.invalid_workchain(a) is not None for a in (td_bn.beneficiary, td_bn.royalty_address, td_bn.owner)):
                 continue
-            if td_bn.end_time and td_bn.end_time > 1_000_000_000 and ts > td_bn.end_time:
+            bn_end_ts = valid_unix_ts(td_bn.end_time)
+            if bn_end_ts and ts > bn_end_ts:
                 continue
             if td_bn.max_bid_nano <= 0 or td_bn.max_bid_nano > int(cand["price_nano"]) * 105 // 100:
                 continue
@@ -509,7 +510,8 @@ def _verify_live_sale_candidates(
                 continue
             if any(sale_data.invalid_workchain(a) is not None for a in (td_bn.beneficiary, td_bn.royalty_address, td_bn.owner)):
                 continue
-            if td_bn.end_time and td_bn.end_time > 1_000_000_000 and ts > td_bn.end_time:
+            bn_end_ts = valid_unix_ts(td_bn.end_time)
+            if bn_end_ts and ts > bn_end_ts:
                 continue
             if td_bn.max_bid_nano <= 0 or td_bn.max_bid_nano > int(cand["price_nano"]) * 105 // 100:
                 continue
@@ -1427,8 +1429,9 @@ def run_watch_cycle(
                     spd_txt = f" ~{spd}/дн" if spd is not None else ""
                     auc_txt = ""
                     hrs_left = None
-                    if cand.get("auction_end_ts"):
-                        hrs_left = round((int(cand["auction_end_ts"]) - ts) / 3600.0, 1)
+                    cand_end_ts = valid_unix_ts(cand.get("auction_end_ts"))
+                    if cand_end_ts:
+                        hrs_left = round((cand_end_ts - ts) / 3600.0, 1)
                         auc_txt = f", до финала ~{hrs_left}ч"
                     age_txt = f", возраст {age_days}д" if age_days is not None else ""
                     mp_txt = f" @{cand_mp}" if cand_mp else ""

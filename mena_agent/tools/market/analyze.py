@@ -13,7 +13,7 @@ from fractions import Fraction
 from mena_agent import untrusted
 from mena_agent.chain import auction_data, fragment_data, getgems_swap_data, marketapp_data, offer_data, sale_data
 from mena_agent.chain import toncenter as tc
-from mena_agent.chain.units import GRAM_DECIMALS, fmt, iso_time
+from mena_agent.chain.units import GRAM_DECIMALS, fmt, iso_time, valid_unix_ts
 from mena_agent.detectors import roles, signals as sig
 from mena_agent.registry import Registry
 from mena_agent.tools.gifts.patterns import detect_patterns
@@ -111,7 +111,8 @@ def _decode_contract_deal(
         ad = auction_data.details(data_boc, cc.version)
         if not ad or ad.ended or ad.canceled or not ad.activated or not ad.nft:
             return None
-        if ad.end_time and ad.end_time < now_ts:
+        ad_end_ts = valid_unix_ts(ad.end_time)
+        if ad_end_ts and ad_end_ts < now_ts:
             return None
         if ad.is_jetton_mode:
             return None
@@ -133,7 +134,7 @@ def _decode_contract_deal(
             "last_bid_gram": _gram(ad.last_bid_nano) if ad.last_bid_nano else None,
             "min_bid_gram": _gram(ad.min_bid_nano) if ad.min_bid_nano else None,
             "max_bid_gram": _gram(ad.max_bid_nano) if ad.max_bid_nano else None,
-            "end_time": iso_time(ad.end_time) if ad.end_time else None,
+            "end_time": iso_time(ad_end_ts),
         }
 
     # 4. Fragment teleitem (Usernames, Anonymous Numbers, Telegram Gifts)
@@ -141,7 +142,8 @@ def _decode_contract_deal(
         td = fragment_data.details(data_boc)
         if not td or not td.initialized or not td.has_auction:
             return None
-        if td.end_time and td.end_time < now_ts:
+        td_end_ts = valid_unix_ts(td.end_time)
+        if td_end_ts and td_end_ts < now_ts:
             return None
         mp = "Fragment" if fragment_data.is_confirmed_fragment(td, registry) else None
         if td.is_buy_now:
@@ -158,7 +160,7 @@ def _decode_contract_deal(
                 "program": "Fragment Buy Now (teleitem)",
                 "price_nano": price_nano,
                 "price_gram": _gram(price_nano),
-                "end_time": iso_time(td.end_time) if td.end_time else None,
+                "end_time": iso_time(td_end_ts),
             }
         price_nano = td.last_bid_nano or td.min_bid_nano
         if price_nano <= 0:
@@ -176,7 +178,7 @@ def _decode_contract_deal(
             "last_bid_gram": _gram(td.last_bid_nano) if td.last_bid_nano else None,
             "min_bid_gram": _gram(td.min_bid_nano) if td.min_bid_nano else None,
             "max_bid_gram": _gram(td.max_bid_nano) if td.max_bid_nano else None,
-            "end_time": iso_time(td.end_time) if td.end_time else None,
+            "end_time": iso_time(td_end_ts),
         }
 
     # 5. Marketapp NftBundleSale
@@ -698,9 +700,9 @@ def analyze_underpriced(
         nft_addrs.append(nft_addr)
         if contract_addr:
             sale_addrs.append(contract_addr)
-        auc_end_ts = raw_item.get("auction_end_ts")
-        auc_end_iso = iso_time(int(auc_end_ts)) if auc_end_ts else None
-        auc_hours_left = round((int(auc_end_ts) - ts) / 3600.0, 1) if auc_end_ts else None
+        auc_end_ts = valid_unix_ts(raw_item.get("auction_end_ts"))
+        auc_end_iso = iso_time(auc_end_ts)
+        auc_hours_left = round((auc_end_ts - ts) / 3600.0, 1) if auc_end_ts else None
         liq_raw = raw_item.get("collection_liquidity")
         liq_out = None
         if liq_raw:

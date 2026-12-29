@@ -15,6 +15,7 @@ import time
 from mena_agent.chain import auction_data, fragment_data, sale_data
 from mena_agent.chain import toncenter as tc
 from mena_agent.chain.bundle_fetch import batched, raw_upper
+from mena_agent.chain.units import valid_unix_ts
 from mena_agent.registry import Registry
 from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
 
@@ -184,8 +185,8 @@ def sale_prices(
                 continue
             if any(sale_data.invalid_workchain(a) is not None for a in (td.beneficiary, td.royalty_address, td.owner)):
                 continue
-            # Fragment stores absolute unix end_time once started, or relative duration (<1e9) before first bid.
-            end_ts = int(td.end_time) if (td.end_time and td.end_time > 1_000_000_000) else None
+            # Fragment stores absolute unix end_time once started, or relative duration (<=1e9) before first bid.
+            end_ts = valid_unix_ts(td.end_time)
             expired = bool(end_ts and now > end_ts)
             nano = td.max_bid_nano if td.is_buy_now else (td.min_bid_nano or td.initial_min_bid_nano)
             if nano and nano > 0:
@@ -203,7 +204,7 @@ def sale_prices(
                 for a in (ad.fee_wallet, ad.royalty_address, ad.marketplace, ad.owner, ad.nft)
             ):
                 continue
-            end_ts = int(ad.end_time) if (ad.end_time and ad.end_time > 1_000_000_000) else None
+            end_ts = valid_unix_ts(ad.end_time)
             done = bool(ad.ended or ad.canceled or (end_ts and now > end_ts))
             nano = ad.last_bid_nano if ad.last_bid_nano > 0 else ad.min_bid_nano
             if nano and nano > 0:

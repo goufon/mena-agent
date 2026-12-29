@@ -15,7 +15,7 @@ import httpx
 from mena_agent.chain import auction_data, escrow_data, fragment_data, getgems_swap_data, marketapp_data, offer_data, sale_data
 from mena_agent.chain import toncenter as tc
 from mena_agent.chain.bundle_fetch import raw_upper
-from mena_agent.chain.units import iso_time
+from mena_agent.chain.units import iso_time, valid_unix_ts
 from mena_agent.registry import load as load_registry
 from mena_agent.ton.address import AddressError, normalize
 from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
@@ -197,7 +197,7 @@ def _offer_from_contract_state(
                 contract=contract_addr,
                 platform=platform,
                 jettons=jettons,
-                ends_at=iso_time(ad.end_time) if ad.end_time else None,
+                ends_at=iso_time(valid_unix_ts(ad.end_time)),
                 status=status,
             )
         return build_offer(
@@ -277,7 +277,7 @@ def _offer_from_contract_state(
                 bidder=td.last_bidder,
                 contract=contract_addr,
                 platform=platform,
-                ends_at=iso_time(td.end_time) if td.end_time else None,
+                ends_at=iso_time(valid_unix_ts(td.end_time)),
                 status="ACTIVE",
             )
         return build_offer(
