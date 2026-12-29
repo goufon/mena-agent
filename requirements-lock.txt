@@ -2,7 +2,7 @@
 # Note: pycparser==3.12 requires Python >= 3.11; Python 3.10 users install via `pip install -e ".[dev]"`.
 # Audited in CI via `pip-audit -r requirements-lock.txt --no-deps --disable-pip --strict`.
 # Regenerate when bumping dependencies in pyproject.toml and re-verify with pip-audit.
-anyio==4.15.1
+anyio==4.16.0
 bitarray==3.12.3
 certifi==2026.11.20
 cffi==2.1.1
