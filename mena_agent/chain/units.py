@@ -9,6 +9,15 @@ from fractions import Fraction
 GRAM = "GRAM"  # the network currency, formerly Toncoin (renamed 15.06.2026)
 GRAM_DECIMALS = 9
 DEFAULT_JETTON_DECIMALS = 9  # TEP-64: decimals default to 9 when the jetton does not set them
+MIN_UNIX_TIMESTAMP = 1_000_000_000  # 2001-09-09; smaller values in auction end_time are relative durations (e.g. 604800s)
+
+
+def valid_unix_ts(utime: int | None) -> int | None:
+    """Return unix timestamp only when > MIN_UNIX_TIMESTAMP (filters 0 and relative durations like 604800s)."""
+    if utime is None:
+        return None
+    val = int(utime)
+    return val if val > MIN_UNIX_TIMESTAMP else None
 
 
 def iso_time(utime: int | None) -> str | None:

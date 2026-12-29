@@ -75,6 +75,14 @@ def card(result: dict, labels: Labels) -> list[str]:
                 auc_parts.append(f"шаг {auc['min_step']}")
             if auc.get("end_time"):
                 auc_parts.append(f"окончание {auc['end_time']}")
+            elif (auc.get("duration_sec") or 0) > 0:
+                dur_s = int(auc["duration_sec"])
+                if dur_s >= 3600:
+                    hrs = round(dur_s / 3600, 1)
+                    d_str = f"{int(hrs) if hrs.is_integer() else hrs} ч"
+                else:
+                    d_str = f"{max(1, dur_s // 60)} мин"
+                auc_parts.append(f"таймер не запущен (длительность {d_str} после 1-й ставки)")
             if auc.get("anti_snipe_sec"):
                 mins = max(1, int(auc["anti_snipe_sec"]) // 60)
                 auc_parts.append(f"антиснайп {mins} мин")

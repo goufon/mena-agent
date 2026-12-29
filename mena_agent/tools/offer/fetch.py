@@ -23,7 +23,7 @@ from mena_agent.chain.bundle_fetch import batched, raw_upper
 from mena_agent.registry import Registry
 from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
 from mena_agent.tools.gifts.fetch import fresh_states, sale_prices
-from mena_agent.tools.gifts.patterns import detect_patterns, valuation_patterns
+from mena_agent.tools.gifts.patterns import RARE_PREMIUM_BACKDROPS, detect_patterns, valuation_patterns
 from mena_agent.tools.gifts.store import GiftStore
 from mena_agent.tools.jetton import get_jetton
 from mena_agent.tools.nft_history import get_nft_history
@@ -503,7 +503,6 @@ def _collection_instant_sell_floor(
         cache[collection_addr] = best
     return best
 TRAIT_SALES_CACHE_TTL_S = 6 * 3600.0
-_RARE_BACKDROPS_30D = frozenset({"black", "onyx black", "midnight blue"})
 
 
 def _pick_driver_for_30d(guide: dict) -> tuple[str, str, int] | None:
@@ -537,7 +536,7 @@ def _pick_driver_for_30d(guide: dict) -> tuple[str, str, int] | None:
     bf = guide.get("backdrop_floor")
     if bf and bf.get("min_nano") and bf.get("backdrop") and int(bf["min_nano"]) * 10 >= int(coll_min) * 13:
         bval = str(bf["backdrop"])
-        (primary if bval.lower() in _RARE_BACKDROPS_30D else fallback).append((int(bf["min_nano"]), "backdrop", bval))
+        (primary if bval.strip().lower() in RARE_PREMIUM_BACKDROPS else fallback).append((int(bf["min_nano"]), "backdrop", bval))
 
     sf = guide.get("symbol_floor")
     if sf and sf.get("min_nano") and sf.get("symbol") and int(sf["min_nano"]) * 10 >= int(coll_min) * 13:

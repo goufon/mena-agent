@@ -21,7 +21,7 @@ from .fetch import (
     all_gifts, detect_unflagged_sales, fresh_states, fresh_states_by_address,
     recent_gifts, recent_listing_changes, recent_price_change_events, sale_prices,
 )
-from .patterns import valuation_patterns
+from .patterns import RARE_PREMIUM_BACKDROPS, valuation_patterns
 
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / ".cache" / "gifts.sqlite"
 TRAITS = ("model", "backdrop", "symbol")
@@ -1470,7 +1470,6 @@ class GiftStore:
         want_backdrop = "backdrop" in active_drivers
         want_symbol = "symbol" in active_drivers
         want_pattern = "pattern" in active_drivers
-        rare_premium_backdrops = frozenset({"Black", "Onyx Black", "Midnight Blue"})
 
         for idx, r in enumerate(rows):
             _, cid, _, nano, _, number, mid, bid, sid, auc_end, lkind = r
@@ -1600,8 +1599,11 @@ class GiftStore:
                         if midx != idx0:
                             model_floor_nano = mp
                             break
-                if driver_val not in rare_premium_backdrops:
-                    if model_floor_nano is not None and p0 >= model_floor_nano:
+                if driver_val.strip().lower() not in RARE_PREMIUM_BACKDROPS:
+                    if model_floor_nano is not None and (
+                        p0 >= model_floor_nano
+                        or (p1 > model_floor_nano and p0 * 100 >= model_floor_nano * 85)
+                    ):
                         backdrop_above_model_floor = True
                         driver_w = 0.45
                     else:

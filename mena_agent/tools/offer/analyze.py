@@ -18,10 +18,10 @@ from fractions import Fraction
 from mena_agent import untrusted
 from mena_agent.chain import auction_data, escrow_data, fragment_data, getgems_swap_data, marketapp_data, offer_data, sale_data
 from mena_agent.chain import toncenter as tc
-from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time
+from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time, valid_unix_ts
 from mena_agent.detectors import signals as sig
 from mena_agent.registry import Registry
-from mena_agent.tools.gifts.patterns import PATTERN_RU
+from mena_agent.tools.gifts.patterns import PATTERN_RU, RARE_PREMIUM_BACKDROPS
 
 # Mena escrow protocol constants (escrowLimits / swap-limits)
 MENA_DUST_NANO = 3_000_000  # 0.003 GRAM
@@ -504,7 +504,8 @@ def _check_contract(
                     contract=addr,
                 ))
                 return out
-            out["auction"] = {
+            ad_end_ts = valid_unix_ts(ad.end_time)
+            auc_out: dict = {
                 "ended": ad.ended,
                 "canceled": ad.canceled,
                 "activated": ad.activated,
@@ -512,11 +513,14 @@ def _check_contract(
                 "min_bid_gram": _gram(ad.min_bid_nano) if (ad.min_bid_nano and not ad.is_jetton_mode) else None,
                 "max_bid_gram": _gram(ad.max_bid_nano) if (ad.max_bid_nano and not ad.is_jetton_mode) else None,
                 "min_step": f"{ad.min_step}%" if ad.min_step_is_percent else _gram(ad.min_step),
-                "end_time": iso_time(ad.end_time) if ad.end_time else None,
+                "end_time": iso_time(ad_end_ts),
                 "anti_snipe_sec": ad.step_time or None,
                 "last_bidder": ad.last_bidder,
                 "is_jetton_mode": ad.is_jetton_mode,
             }
+            if ad_end_ts is None and ad.end_time and ad.end_time > 0:
+                auc_out["duration_sec"] = int(ad.end_time)
+            out["auction"] = auc_out
             _check_workchains(
                 {
                     "fee_wallet": ad.fee_wallet,
@@ -546,11 +550,11 @@ def _check_contract(
                     "контракт аукциона ещё не активирован (NFT ещё не передан на контракт) — делать ставки нельзя",
                     contract=addr,
                 ))
-            elif now_ts and ad.end_time and now_ts > ad.end_time:
+            elif now_ts and ad_end_ts and now_ts > ad_end_ts:
                 found.append(_signal(
                     "auction_expired", "warning",
-                    f"время окончания аукциона ({iso_time(ad.end_time)}) уже прошло, но контракт ещё не закрыт",
-                    contract=addr, end_time=iso_time(ad.end_time),
+                    f"время окончания аукциона ({iso_time(ad_end_ts)}) уже прошло, но контракт ещё не закрыт",
+                    contract=addr, end_time=iso_time(ad_end_ts),
                 ))
             if ad.is_broken_state:
                 found.append(_signal(
@@ -642,21 +646,26 @@ def _check_contract(
                     contract=addr,
                 ))
                 return out
+            td_end_ts = valid_unix_ts(td.end_time)
+            raw_dur = td.end_time if (td.end_time and td.end_time > 0) else td.duration
             if td.is_buy_now:
                 out["sale_price_gram"] = _gram(td.max_bid_nano)
                 out["sale_complete"] = False
-                out["fragment"] = {
+                frag_out: dict = {
                     "mode": "buy_now",
                     "price_gram": _gram(td.max_bid_nano),
-                    "end_time": iso_time(td.end_time) if td.end_time else None,
+                    "end_time": iso_time(td_end_ts),
                     "beneficiary": td.beneficiary,
                     "primary_mint": td.owner is None,
                 }
-                if now_ts and td.end_time and now_ts > td.end_time:
+                if td_end_ts is None and raw_dur and raw_dur > 0:
+                    frag_out["duration_sec"] = int(raw_dur)
+                out["fragment"] = frag_out
+                if now_ts and td_end_ts and now_ts > td_end_ts:
                     found.append(_signal(
                         "fragment_listing_expired", "warning",
-                        f"срок действия выставления Fragment ({iso_time(td.end_time)}) уже истёк, но оно ещё не закрыто",
-                        contract=addr, end_time=iso_time(td.end_time),
+                        f"срок действия выставления Fragment ({iso_time(td_end_ts)}) уже истёк, но оно ещё не закрыто",
+                        contract=addr, end_time=iso_time(td_end_ts),
                     ))
                 expected_nano = offer["sides"]["side2"]["gram_nano"]
                 if expected_nano and td.max_bid_nano and td.max_bid_nano != expected_nano:
@@ -666,7 +675,7 @@ def _check_contract(
                         contract=addr, expected_gram=_gram(expected_nano), actual_gram=_gram(td.max_bid_nano),
                     ))
                 return out
-            out["auction"] = {
+            frag_auc_out: dict = {
                 "ended": False,
                 "canceled": False,
                 "activated": td.initialized,
@@ -674,18 +683,21 @@ def _check_contract(
                 "min_bid_gram": _gram(td.min_bid_nano) if td.min_bid_nano else None,
                 "max_bid_gram": _gram(td.max_bid_nano) if td.max_bid_nano else None,
                 "min_step": f"{td.min_bid_step_percent}%",
-                "end_time": iso_time(td.end_time) if td.end_time else None,
+                "end_time": iso_time(td_end_ts),
                 "anti_snipe_sec": td.min_extend_time or None,
                 "last_bidder": td.last_bidder,
                 "is_jetton_mode": False,
                 "beneficiary": td.beneficiary,
                 "primary_mint": td.owner is None,
             }
-            if now_ts and td.end_time and now_ts > td.end_time:
+            if td_end_ts is None and raw_dur and raw_dur > 0:
+                frag_auc_out["duration_sec"] = int(raw_dur)
+            out["auction"] = frag_auc_out
+            if now_ts and td_end_ts and now_ts > td_end_ts:
                 found.append(_signal(
                     "auction_expired", "warning",
-                    f"время окончания аукциона ({iso_time(td.end_time)}) уже прошло, но контракт ещё не закрыт",
-                    contract=addr, end_time=iso_time(td.end_time),
+                    f"время окончания аукциона ({iso_time(td_end_ts)}) уже прошло, но контракт ещё не закрыт",
+                    contract=addr, end_time=iso_time(td_end_ts),
                 ))
             return out
 
@@ -1243,7 +1255,7 @@ def _check_nfts(
                         "При покупке этого контракта деньги уйдут продавцу, а передача NFT будет отклонена "
                         "с ошибкой 214 (err::forbidden_auction) без возврата средств",
                         nft=addr, side=side_key,
-                        auction_end=iso_time(td_nft.end_time) if td_nft.end_time else None,
+                        auction_end=iso_time(valid_unix_ts(td_nft.end_time)),
                     ))
 
         # 1. Ownership & escrow-custody check
@@ -1388,9 +1400,12 @@ def _check_nfts(
             if isf_raw and isf_out and offer.get("kind") == "auction":
                 auc_blk = (contract_summary or {}).get("auction") or {}
                 auc_end_ts = _parse_iso_ts(auc_blk.get("end_time") or offer.get("expires_at"))
+                if auc_end_ts is None and auc_blk.get("duration_sec") and bundle.get("fetched_at"):
+                    auc_end_ts = int(bundle["fetched_at"]) + int(auc_blk["duration_sec"])
                 fin_ts = int(isf_raw["finish_at"]) if isf_raw.get("finish_at") else None
-                # Require >= 2h buffer after auction end so winner has time to claim and accept Instant Sell
-                covers_end = (fin_ts is None) or (auc_end_ts is None) or (fin_ts >= auc_end_ts + 7200)
+                # Require >= 2h buffer after auction end so winner has time to claim and accept Instant Sell;
+                # fail closed when bid has finite expiry and auction end time is unknown.
+                covers_end = (fin_ts is None) or (auc_end_ts is not None and fin_ts >= auc_end_ts + 7200)
                 cur_bid_nano: int | None = None
                 for key_g in ("min_bid_gram", "last_bid_gram"):
                     if auc_blk.get(key_g):
@@ -1454,6 +1469,35 @@ def _check_nfts(
                         recent_sale_max_gram=liq.get("recent_sale_max_gram"),
                         recent_sale_median_gram=liq.get("recent_sale_median_gram"),
                     ))
+            # Non-rare backdrop above model floor trap guard: ordinary backdrops rarely clear above model floor
+            raw_bf = floors[addr].get("backdrop_floor") or {}
+            raw_mf = floors[addr].get("model_floor") or {}
+            bf_nano = raw_bf.get("min_nano")
+            mf_nano = raw_mf.get("min_nano")
+            bg_name = str(raw_bf.get("backdrop") or (floors[addr].get("traits") or {}).get("backdrop") or "").strip()
+            if (
+                bg_name
+                and bg_name.lower() not in RARE_PREMIUM_BACKDROPS
+                and not (dom and dom.get("trait") == "pattern")
+                and bf_nano
+                and mf_nano
+                and int(bf_nano) * 100 > int(mf_nano) * 115
+            ):
+                bf_out = guide.get("backdrop_floor") or {}
+                mf_out = guide.get("model_floor") or {}
+                bf_gram = bf_out.get("min_gram") or _gram(int(bf_nano))
+                mf_gram = mf_out.get("min_gram") or _gram(int(mf_nano))
+                found.append(_signal(
+                    "backdrop_above_model_floor", "warning",
+                    f"обычный (не редкий) фон {bg_name} (от {bf_gram} GRAM) стоит выше флора модели "
+                    f"{mf_out.get('model') or '?'} (от {mf_gram} GRAM) — "
+                    "ориентируй target_exit и max_bid на флор модели и реальные продажи, а не на витрину фона",
+                    nft=addr, collection=guide["collection"],
+                    backdrop=bg_name,
+                    backdrop_floor_gram=bf_gram,
+                    model=mf_out.get("model"),
+                    model_floor_gram=mf_gram,
+                ))
             # Per-trait 30-day real sales reality check (ADR-0092): immune to unrelated collection outliers!
             ds30_raw = (floors[addr].get("driver_sales_30d") or {})
             ds30_out = guide.get("driver_sales_30d")
@@ -1477,7 +1521,7 @@ def _check_nfts(
                     or (floors[addr].get("traits") or {}).get("backdrop")
                     or ""
                 ).lower()
-                has_rare_bg = nft_bg in ("black", "onyx black", "midnight blue")
+                has_rare_bg = nft_bg.strip() in RARE_PREMIUM_BACKDROPS
                 has_val_pat = bool(guide.get("pattern_floor"))
                 if ask_nano > 0 and sales_n == 0:
                     found.append(_signal(
