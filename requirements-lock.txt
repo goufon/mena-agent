@@ -26,5 +26,5 @@ ruff==0.17.8
 setuptools==84.2.1
 tomli==2.5.0
 typing_extensions==4.16.0
-urllib3==2.8.0
+urllib3==2.8.1
 x25519==0.0.2
