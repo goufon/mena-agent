@@ -19,7 +19,7 @@ pycryptodomex==3.24.1
 Pygments==2.21.0
 PyNaCl==1.6.2
 pytest==9.1.1
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 pytoniq-core==0.2.1
 requests==2.34.2
 ruff==0.17.8
