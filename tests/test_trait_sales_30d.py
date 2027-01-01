@@ -588,3 +588,250 @@ def test_auction_instant_sell_floor_enables_arb_even_in_low_liquidity(reg):
     res_short = analyze_offer(bundle, reg)
     g_short = res_short["nfts"][0]["gift_price_guide"]["instant_sell_floor"]
     assert g_short["covers_auction_end"] is False and g_short["arb_viable"] is False
+
+
+def test_instant_sell_floor_prefers_covering_bid_over_higher_short_expiry_bid(reg, tmp_path):
+    """Regression (#172 Snoop Cigars): a newer short-expiry higher bid (26.9 ending before auction_end + 2h)
+    must NOT shadow a valid covering bid beneath it (26.24 ending after auction_end + 2h)."""
+    from mena_agent.chain.units import INSTANT_SELL_AUCTION_BUFFER_S
+    from mena_agent.sqlite_util import write_tx
+    from mena_agent.tools.offer.fetch import (
+        _collection_instant_sell_floor,
+        _extract_auction_end_ts,
+        collect as collect_offer,
+    )
+    from tests.test_auction_and_offer_data import _auction_v4r1_boc
+    from tests.test_fragment_data import make_telemint_boc
+
+    sd = reg.collection_by_name("Snoop Cigars") or reg.collection_by_name("Evil Eyes")
+    assert sd is not None
+    gg_v1_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "collection_offer" and cc.version == "v1")
+    tm_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "telemint" and cc.version == "gifts_v2")
+    auc_v4_hash = next(h for h, cc in reg.contract_codes.items() if cc.type == "auction" and cc.version == "v4r1")
+    gg_mp = "0:584ee61b2dff0837116d0fcb5078d93964bcbe9c05fd6a141b1bfca5d6a43e18"
+    fee_gg = "0:bee7a3d7b8c06f9552032c3880a56a74b702ad8b224f42bfb1ac1c33bd719080"
+
+    def _gg_boc(price_nano: int, *, finish_at: int) -> str:
+        addrs = begin_cell().store_address(Address(gg_mp)).store_address(Address(BUYER)).store_address(Address(sd.address)).end_cell()
+        fees = (
+            begin_cell()
+            .store_address(Address(fee_gg)).store_uint(2, 32).store_uint(100, 32)
+            .store_address(Address(SELLER)).store_uint(0, 32).store_uint(100, 32)
+            .end_cell()
+        )
+        empty = begin_cell().end_cell()
+        root = (
+            begin_cell()
+            .store_uint(0, 1)
+            .store_uint(NOW - 3600, 32)
+            .store_uint(finish_at, 32)
+            .store_ref(addrs)
+            .store_coins(price_nano)
+            .store_ref(fees)
+            .store_ref(empty)
+            .store_uint(1, 256)
+            .store_ref(empty)
+            .store_coins(price_nano)
+            .store_uint(0, 64)
+            .store_uint(1, 64)
+            .end_cell()
+        )
+        return base64.b64encode(root.to_boc()).decode()
+
+    auc_end = NOW + 5 * 86400
+    min_fin = auc_end + INSTANT_SELL_AUCTION_BUFFER_S
+    c_short_high = "0:" + "1" * 64   # 26.9 GRAM, expires in 2d (< auc_end + 2h)
+    c_cover_best = "0:" + "2" * 64   # 26.24 GRAM, expires in 7d (>= auc_end + 2h)
+    c_cover_2nd = "0:" + "3" * 64    # 25.00 GRAM, expires in 8d (>= auc_end + 2h)
+    c_perp = "0:" + "4" * 64         # 20.00 GRAM, perpetual (finish_at=0 -> None)
+    c_tie_long = "0:" + "5" * 64     # 26.24 GRAM, expires in 9d (same price as c_cover_best, longer expiry)
+
+    class _FakeTC:
+        def __init__(self, accounts):
+            self._accounts = accounts
+
+        def get(self, path: str, params=None):
+            if path == "/messages":
+                return {"messages": [{"destination": a["address"]} for a in self._accounts]}
+            if path == "/accountStates":
+                return {"accounts": self._accounts}
+            return {}
+
+    accs_mixed = [
+        {"address": c_short_high.upper(), "code_hash": gg_v1_hash, "data_boc": _gg_boc(26_900_000_000, finish_at=NOW + 2 * 86400)},
+        {"address": c_cover_best.upper(), "code_hash": gg_v1_hash, "data_boc": _gg_boc(26_240_000_000, finish_at=NOW + 7 * 86400)},
+        {"address": c_cover_2nd.upper(), "code_hash": gg_v1_hash, "data_boc": _gg_boc(25_000_000_000, finish_at=NOW + 8 * 86400)},
+    ]
+    cache: dict = {}
+    # 1. With min_finish_ts -> selects covering 26.24 (not short-expiry 26.9!), second_bid is covering 25.00
+    isf_cov = _collection_instant_sell_floor(_FakeTC(accs_mixed), reg, sd.address, now_ts=NOW, min_finish_ts=min_fin, cache=cache)
+    assert isf_cov is not None
+    assert isf_cov["contract"] == c_cover_best
+    assert isf_cov["top_bid_nano"] == 26_240_000_000
+    assert isf_cov["second_bid_nano"] == 25_000_000_000
+    assert isf_cov["active_bids_count"] == 3 and isf_cov["covering_bids_count"] == 2
+
+    # 2. Deterministic tie-breaker: on identical price/net, prefers longer expiry (and perpetual over finite)
+    accs_tie = [
+        {"address": c_cover_best.upper(), "code_hash": gg_v1_hash, "data_boc": _gg_boc(26_240_000_000, finish_at=NOW + 7 * 86400)},
+        {"address": c_tie_long.upper(), "code_hash": gg_v1_hash, "data_boc": _gg_boc(26_240_000_000, finish_at=NOW + 9 * 86400)},
+    ]
+    isf_tie = _collection_instant_sell_floor(_FakeTC(accs_tie), reg, sd.address, now_ts=NOW, min_finish_ts=min_fin)
+    assert isf_tie is not None and isf_tie["contract"] == c_tie_long
+
+    # 3. Only 1 covering bid + 1 higher non-covering bid -> must NOT set second_bid_nano > top_bid_nano!
+    isf_one = _collection_instant_sell_floor(_FakeTC(accs_mixed[:2]), reg, sd.address, now_ts=NOW, min_finish_ts=min_fin)
+    assert isf_one is not None and isf_one["contract"] == c_cover_best
+    assert "second_bid_nano" not in isf_one
+    assert isf_one["active_bids_count"] == 2 and isf_one["covering_bids_count"] == 1
+
+    # 4. No covering bid -> falls back to highest active bid (26.9) with covering_bids_count=0
+    isf_none = _collection_instant_sell_floor(_FakeTC([accs_mixed[0]]), reg, sd.address, now_ts=NOW, min_finish_ts=min_fin)
+    assert isf_none is not None and isf_none["contract"] == c_short_high and isf_none["covering_bids_count"] == 0
+
+    # 5. Unknown auction end (perpetual_only=True) -> prefers perpetual bid (finish_at=None) over finite higher bid
+    accs_perp = [
+        accs_mixed[0],
+        {"address": c_perp.upper(), "code_hash": gg_v1_hash, "data_boc": _gg_boc(20_000_000_000, finish_at=0)},
+    ]
+    isf_perp = _collection_instant_sell_floor(_FakeTC(accs_perp), reg, sd.address, now_ts=NOW, perpetual_only=True)
+    assert isf_perp is not None and isf_perp["contract"] == c_perp and isf_perp["finish_at"] is None
+    assert isf_perp["covering_bids_count"] == 1
+
+    # 6. Cache key isolates different min_finish_ts calls on the same collection
+    isf_unc = _collection_instant_sell_floor(_FakeTC(accs_mixed), reg, sd.address, now_ts=NOW, cache=cache)
+    assert isf_unc is not None and isf_unc["contract"] == c_short_high
+
+    # 7. _extract_auction_end_ts across all Fragment, Getgems, and offer.expires_at branches
+    nft = f"0:{8:064x}"
+    auc_offer = adapters.from_auction(nft, str(20 * 10**9), seller=SELLER, contract=nft, platform="fragment")
+    auc_offer_short_exp = dict(auc_offer, expires_at="2026-12-26T15:00:00Z")
+    st_active = {"status": "active", "code_hash": tm_hash, "data_boc": make_telemint_boc(owner=SELLER, max_bid=0, end_time=auc_end)}
+    assert _extract_auction_end_ts(auc_offer, st_active, reg, now_ts=NOW) == auc_end
+    st_unstarted = {"status": "active", "code_hash": tm_hash, "data_boc": make_telemint_boc(owner=SELLER, max_bid=0, last_bidder=None, last_bid=0, end_time=604800)}
+    assert _extract_auction_end_ts(auc_offer_short_exp, st_unstarted, reg, now_ts=NOW) == NOW + 604800
+    st_dur_only = {"status": "active", "code_hash": tm_hash, "data_boc": make_telemint_boc(owner=SELLER, max_bid=0, last_bidder=None, last_bid=0, end_time=0, duration=86400)}
+    assert _extract_auction_end_ts(auc_offer_short_exp, st_dur_only, reg, now_ts=NOW) == NOW + 86400
+    st_bn = {"status": "active", "code_hash": tm_hash, "data_boc": make_telemint_boc(owner=SELLER, initial_min_bid=20 * 10**9, min_bid=20 * 10**9, max_bid=20 * 10**9, last_bidder=None, last_bid=0, end_time=604800)}
+    assert _extract_auction_end_ts(auc_offer_short_exp, st_bn, reg, now_ts=NOW) is None
+    st_idle = {"status": "active", "code_hash": tm_hash, "data_boc": make_telemint_boc(owner=SELLER, has_auction=False)}
+    assert _extract_auction_end_ts(auc_offer_short_exp, st_idle, reg, now_ts=NOW) is None
+    st_missing_boc = {"status": "active", "code_hash": tm_hash, "data_boc": None}
+    assert _extract_auction_end_ts(auc_offer_short_exp, st_missing_boc, reg, now_ts=NOW) is None
+    # Getgems auction branches
+    st_gg_act = {"status": "active", "code_hash": auc_v4_hash, "data_boc": _auction_v4r1_boc(end_time=auc_end)}
+    assert _extract_auction_end_ts(auc_offer, st_gg_act, reg, now_ts=NOW) == auc_end
+    st_gg_rel = {"status": "active", "code_hash": auc_v4_hash, "data_boc": _auction_v4r1_boc(last_bid=0, end_time=604800)}
+    assert _extract_auction_end_ts(auc_offer_short_exp, st_gg_rel, reg, now_ts=NOW) == NOW + 604800
+    st_gg_zero = {"status": "active", "code_hash": auc_v4_hash, "data_boc": _auction_v4r1_boc(last_bid=0, end_time=0)}
+    assert _extract_auction_end_ts(auc_offer_short_exp, st_gg_zero, reg, now_ts=NOW) is None
+    st_gg_noboc = {"status": "active", "code_hash": auc_v4_hash, "data_boc": ""}
+    assert _extract_auction_end_ts(auc_offer_short_exp, st_gg_noboc, reg, now_ts=NOW) is None
+    # offer["expires_at"] fallback (UTC Z, naive UTC, malformed, sub-2001)
+    assert _extract_auction_end_ts(dict(auc_offer, expires_at="2027-01-03T18:28:43Z"), None, reg, now_ts=NOW) == 1799000923
+    assert _extract_auction_end_ts(dict(auc_offer, expires_at="2027-01-03T18:28:43"), None, reg, now_ts=NOW) == 1799000923
+    assert _extract_auction_end_ts(dict(auc_offer, expires_at="not-a-date"), None, reg, now_ts=NOW) is None
+    assert _extract_auction_end_ts(dict(auc_offer, expires_at="1970-01-08T00:00:00Z"), None, reg, now_ts=NOW) is None
+
+    # 8. analyze_offer surfaces covering_bids_count (2, 1, 0), enforces on-chain duration precedence over expires_at,
+    #    and fails closed on sub-2001 offer["expires_at"]
+    for isf_case, expect_cov_n in ((isf_cov, 2), (isf_one, 1), (isf_none, 0)):
+        b_c = _make_offer_bundle(nft, driver_sales_30d=None)
+        b_c["offer"] = dict(auc_offer, expires_at="2026-12-31T12:00:00Z")
+        b_c["fetched_at"] = NOW
+        b_c["gift_floors"][nft]["collection"] = sd.name
+        b_c["gift_floors"][nft]["instant_sell_floor"] = isf_case
+        r_c = analyze_offer(b_c, reg)
+        assert r_c["nfts"][0]["gift_price_guide"]["instant_sell_floor"]["covering_bids_count"] == expect_cov_n
+
+    # On-chain unstarted 7d duration must beat a shorter caller-supplied expires_at!
+    b_prec = _make_offer_bundle(nft, driver_sales_30d=None)
+    b_prec["offer"] = dict(auc_offer, expires_at="2026-12-26T15:00:00Z")
+    b_prec["fetched_at"] = NOW
+    b_prec["contract_state"] = {"address": nft, **st_unstarted}
+    b_prec["gift_floors"][nft]["collection"] = sd.name
+    b_prec["gift_floors"][nft]["instant_sell_floor"] = isf_none  # expires in 2d (< 7d duration!)
+    r_prec = analyze_offer(b_prec, reg)
+    g_prec = r_prec["nfts"][0]["gift_price_guide"]["instant_sell_floor"]
+    assert g_prec["covers_auction_end"] is False and g_prec["arb_viable"] is False
+
+    # Sub-2001 offer["expires_at"] must fail closed (covers_auction_end=False)
+    b_sub = _make_offer_bundle(nft, driver_sales_30d=None)
+    b_sub["offer"] = dict(auc_offer, expires_at="1970-01-08T00:00:00Z")
+    b_sub["fetched_at"] = NOW
+    b_sub["gift_floors"][nft]["collection"] = sd.name
+    b_sub["gift_floors"][nft]["instant_sell_floor"] = isf_none
+    r_sub = analyze_offer(b_sub, reg)
+    assert r_sub["nfts"][0]["gift_price_guide"]["instant_sell_floor"]["covers_auction_end"] is False
+
+    # 9. End-to-end collect() -> analyze() wiring with real GiftStore and mixed short-expiry + covering bids
+    with GiftStore(tmp_path / "e2e_isf.sqlite") as store:
+        cid = store._collection_id(sd.address)
+        with write_tx(store._db):
+            store._db.execute("UPDATE collection SET synced_at=?, full_at=?, gifts=10 WHERE id=?", (float(NOW), float(NOW), cid))
+            m_id = store._trait_id("model", "Hot Rod")
+            b_id = store._trait_id("backdrop", "Blue")
+            s_id = store._trait_id("symbol", "Star")
+            nft_blob = bytes.fromhex(nft.split(":")[1])
+            store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (nft_blob, cid, 55115, m_id, b_id, s_id))
+            for i in range(1, 5):
+                rb = bytes.fromhex(f"{100+i:064x}")
+                store._db.execute("INSERT INTO gift VALUES (?,?,?,?,?,?)", (rb, cid, 100 + i, m_id, b_id, s_id))
+                store._db.execute(
+                    "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts, listing_kind) "
+                    "VALUES (?,?,?,?, 'priced', ?, NULL, 'fixed_sale')",
+                    (rb, cid, f"0:{200+i:064x}", (26 + i) * 10**9, float(NOW)),
+                )
+            store._db.execute("INSERT INTO listing_sync VALUES (?,?,?,?,?,?,?)", (cid, float(NOW), float(NOW), 10, 4, 4, 26 * 10**9))
+
+        auc_boc_live = make_telemint_boc(
+            collection=sd.address, owner=SELLER, beneficiary=SELLER,
+            initial_min_bid=20 * 10**9, min_bid=21 * 10**9, max_bid=50 * 10**9,
+            last_bidder=BUYER, last_bid=20 * 10**9, end_time=auc_end,
+        )
+
+        class _E2ETC:
+            def get(self, path: str, params=None):
+                p = dict(params or [])
+                if path == "/nft/items":
+                    return {"nft_items": [{
+                        "address": nft.upper(), "owner_address": SELLER.upper(),
+                        "collection_address": sd.address.upper(),
+                        "metadata": {"name": f"{sd.name} #55115"},
+                    }]}
+                if path == "/accountStates":
+                    req_addrs = [v for k, v in (params or []) if k == "address"]
+                    out_accs = []
+                    for ra in req_addrs:
+                        if ra == nft.upper():
+                            out_accs.append({"address": nft.upper(), "status": "active", "code_hash": tm_hash, "data_boc": auc_boc_live})
+                        else:
+                            for a in accs_mixed:
+                                if a["address"] == ra:
+                                    out_accs.append({"status": "active", "balance": str(30 * 10**9), **a})
+                    return {"accounts": out_accs}
+                if path == "/messages" and p.get("body_hash"):
+                    return {"messages": [{"destination": a["address"]} for a in accs_mixed]}
+                return {}
+
+            def post(self, path: str, body=None):
+                return {"exit_code": 11, "stack": []}
+
+        bundle_e2e = collect_offer(
+            _E2ETC(),
+            auc_offer,
+            reg,
+            store=store,
+            now=NOW,
+            wallets_fn=lambda *a, **k: {"wallets": [], "links": [], "paid_cycles": [], "round_trips": {}, "errors": []},
+            nft_fn=lambda *a, **k: {"totals": {}, "sales": [], "signals": {}, "collection": {}},
+        )
+        res_e2e = analyze_offer(bundle_e2e, reg)
+        g_e2e = res_e2e["nfts"][0]["gift_price_guide"]["instant_sell_floor"]
+        assert g_e2e["contract"] == c_cover_best
+        assert g_e2e["top_bid_gram"] == "26.24"
+        assert g_e2e["covering_bids_count"] == 2
+        assert g_e2e["covers_auction_end"] is True
+        assert g_e2e["arb_viable"] is True
+
+

@@ -17,9 +17,10 @@ from typing import Callable
 
 import httpx
 
-from mena_agent.chain import auction_data, getgems_swap_data, marketapp_data, sale_data
+from mena_agent.chain import auction_data, fragment_data, getgems_swap_data, marketapp_data, sale_data
 from mena_agent.chain import toncenter as tc
 from mena_agent.chain.bundle_fetch import batched, raw_upper
+from mena_agent.chain.units import INSTANT_SELL_AUCTION_BUFFER_S, parse_iso_unix_ts, valid_unix_ts
 from mena_agent.registry import Registry
 from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
 from mena_agent.tools.gifts.fetch import fresh_states, sale_prices
@@ -369,25 +370,65 @@ INSTANT_SELL_FLOOR_PAGE_SIZE = 100
 INSTANT_SELL_ARB_GAS_NANO = 350_000_000  # 0.35 GRAM claim + Instant Sell accept gas
 
 
+def _extract_auction_end_ts(
+    offer: dict,
+    contract_state: dict | None,
+    registry: Registry,
+    *,
+    now_ts: int,
+) -> int | None:
+    """Return effective unix end timestamp of an auction (or now_ts + duration when unstarted)."""
+    if contract_state and contract_state.get("status") == "active":
+        cc = registry.contract_codes.get(contract_state.get("code_hash"))
+        boc = contract_state.get("data_boc")
+        if cc and cc.type == "telemint":
+            if not boc:
+                return None
+            td = fragment_data.details(boc)
+            if td and td.has_auction and not td.is_buy_now:
+                end_ts = valid_unix_ts(td.end_time)
+                if end_ts is not None:
+                    return end_ts
+                raw_dur = td.end_time if (td.end_time and td.end_time > 0) else td.duration
+                return (now_ts + int(raw_dur)) if (raw_dur and raw_dur > 0) else None
+            return None
+        if cc and cc.type == "auction":
+            if not boc or cc.version not in auction_data.VERSIONS:
+                return None
+            ad = auction_data.details(boc, cc.version)
+            if ad:
+                end_ts = valid_unix_ts(ad.end_time)
+                if end_ts is not None:
+                    return end_ts
+                return (now_ts + int(ad.end_time)) if (ad.end_time and ad.end_time > 0) else None
+            return None
+    return parse_iso_unix_ts(offer.get("expires_at"))
+
+
 def _collection_instant_sell_floor(
     client: ToncenterClient,
     registry: Registry,
     collection_addr: str,
     *,
     now_ts: int,
+    min_finish_ts: int | None = None,
+    perpetual_only: bool = False,
     cache: dict | None = None,
 ) -> dict | None:
     """Discover the best active non-trait-filtered on-chain Instant Sell bid for `collection_addr`.
 
-    Used on auctions to identify a guaranteed instant-exit floor (even in illiquid/low-volatility
-    collections). Best-effort: swallows Toncenter errors cleanly so it never breaks offer analysis.
+    When `min_finish_ts` (or `perpetual_only=True`) is given, prioritizes bids that remain active
+    through the auction end + claim buffer so a newer short-expiry higher bid never shadows a valid
+    covering bid beneath it. Falls back to the highest active bid when none covers the horizon.
+    Best-effort: swallows Toncenter errors cleanly so it never breaks offer analysis.
     """
-    if cache is not None and collection_addr in cache:
-        return cache[collection_addr]
+    cache_key = (collection_addr, min_finish_ts, perpetual_only)
+    if cache is not None and cache_key in cache:
+        return cache[cache_key]
     ce = registry.collection(collection_addr)
     if ce is None or not ce.name:
         if cache is not None:
-            cache[collection_addr] = None
+            cache[cache_key] = None
         return None
 
     bh = getgems_swap_data.collection_offer_body_hash(ce.name)
@@ -418,7 +459,7 @@ def _collection_instant_sell_floor(
 
     if not candidates:
         if cache is not None:
-            cache[collection_addr] = None
+            cache[cache_key] = None
         return None
 
     b: dict = {"errors": []}
@@ -491,16 +532,36 @@ def _collection_instant_sell_floor(
 
     if not active_bids:
         if cache is not None:
-            cache[collection_addr] = None
+            cache[cache_key] = None
         return None
 
-    active_bids.sort(key=lambda x: (-x["instant_net_nano"], -x["top_bid_nano"]))
-    best = dict(active_bids[0])
+    if min_finish_ts is not None or perpetual_only:
+        covering = [
+            b for b in active_bids
+            if (b["finish_at"] is None)
+            or (not perpetual_only and min_finish_ts is not None and b["finish_at"] >= min_finish_ts)
+        ]
+        pool = covering if covering else active_bids
+    else:
+        covering = None
+        pool = active_bids
+    pool.sort(
+        key=lambda x: (
+            -x["instant_net_nano"],
+            -x["top_bid_nano"],
+            0 if x["finish_at"] is None else 1,
+            -(x["finish_at"] or 0),
+            x["contract"],
+        )
+    )
+    best = dict(pool[0])
     best["active_bids_count"] = len(active_bids)
-    if len(active_bids) >= 2:
-        best["second_bid_nano"] = active_bids[1]["top_bid_nano"]
+    if covering is not None:
+        best["covering_bids_count"] = len(covering)
+    if len(pool) >= 2:
+        best["second_bid_nano"] = pool[1]["top_bid_nano"]
     if cache is not None:
-        cache[collection_addr] = best
+        cache[cache_key] = best
     return best
 TRAIT_SALES_CACHE_TTL_S = 6 * 3600.0
 
@@ -1191,6 +1252,11 @@ def collect(
                 trait_sales_cache: dict = {}
                 instant_floor_cache: dict = {}
                 is_auction_offer = offer.get("kind") == "auction"
+                auc_end_ts = (
+                    _extract_auction_end_ts(offer, contract_state, registry, now_ts=ts)
+                    if is_auction_offer
+                    else None
+                )
                 for addr in all_nfts:
                     if count >= MAX_GIFT_FLOORS:
                         break
@@ -1217,7 +1283,13 @@ def collect(
                                     guide["driver_sales_30d"] = ts30
                             if is_auction_offer:
                                 isf = _collection_instant_sell_floor(
-                                    client, registry, coll_addr, now_ts=ts, cache=instant_floor_cache,
+                                    client,
+                                    registry,
+                                    coll_addr,
+                                    now_ts=ts,
+                                    min_finish_ts=(auc_end_ts + INSTANT_SELL_AUCTION_BUFFER_S) if auc_end_ts is not None else None,
+                                    perpetual_only=(auc_end_ts is None),
+                                    cache=instant_floor_cache,
                                 )
                                 if isf is not None:
                                     guide["instant_sell_floor"] = isf
