@@ -18,7 +18,15 @@ from fractions import Fraction
 from mena_agent import untrusted
 from mena_agent.chain import auction_data, escrow_data, fragment_data, getgems_swap_data, marketapp_data, offer_data, sale_data
 from mena_agent.chain import toncenter as tc
-from mena_agent.chain.units import GRAM, GRAM_DECIMALS, fmt, iso_time, valid_unix_ts
+from mena_agent.chain.units import (
+    GRAM,
+    GRAM_DECIMALS,
+    INSTANT_SELL_AUCTION_BUFFER_S,
+    fmt,
+    iso_time,
+    parse_iso_unix_ts,
+    valid_unix_ts,
+)
 from mena_agent.detectors import signals as sig
 from mena_agent.registry import Registry
 from mena_agent.tools.gifts.patterns import PATTERN_RU, RARE_PREMIUM_BACKDROPS
@@ -1133,6 +1141,8 @@ def format_gift_price_guide(gf: dict) -> dict:
         }
         if isf.get("finish_at"):
             isf_out["finish_at"] = iso_time(int(isf["finish_at"]))
+        if isf.get("covering_bids_count") is not None:
+            isf_out["covering_bids_count"] = int(isf["covering_bids_count"])
         if isf.get("second_bid_nano") is not None:
             isf_out["second_bid_gram"] = _gram(int(isf["second_bid_nano"]))
         guide_out["instant_sell_floor"] = isf_out
@@ -1142,13 +1152,7 @@ def format_gift_price_guide(gf: dict) -> dict:
 
 
 def _parse_iso_ts(val: str | None) -> int | None:
-    if not val:
-        return None
-    try:
-        from datetime import datetime
-        return int(datetime.fromisoformat(val.replace("Z", "+00:00")).timestamp())
-    except ValueError:
-        return None
+    return parse_iso_unix_ts(val)
 
 
 def _check_nfts(
@@ -1399,13 +1403,20 @@ def _check_nfts(
             isf_out = guide.get("instant_sell_floor")
             if isf_raw and isf_out and offer.get("kind") == "auction":
                 auc_blk = (contract_summary or {}).get("auction") or {}
-                auc_end_ts = _parse_iso_ts(auc_blk.get("end_time") or offer.get("expires_at"))
-                if auc_end_ts is None and auc_blk.get("duration_sec") and bundle.get("fetched_at"):
-                    auc_end_ts = int(bundle["fetched_at"]) + int(auc_blk["duration_sec"])
+                if auc_blk:
+                    auc_end_ts = _parse_iso_ts(auc_blk.get("end_time"))
+                    if auc_end_ts is None and auc_blk.get("duration_sec") and bundle.get("fetched_at"):
+                        auc_end_ts = int(bundle["fetched_at"]) + int(auc_blk["duration_sec"])
+                elif (contract_summary or {}).get("kind") in ("auction", "telemint"):
+                    auc_end_ts = None
+                else:
+                    auc_end_ts = _parse_iso_ts(offer.get("expires_at"))
                 fin_ts = int(isf_raw["finish_at"]) if isf_raw.get("finish_at") else None
                 # Require >= 2h buffer after auction end so winner has time to claim and accept Instant Sell;
                 # fail closed when bid has finite expiry and auction end time is unknown.
-                covers_end = (fin_ts is None) or (auc_end_ts is not None and fin_ts >= auc_end_ts + 7200)
+                covers_end = (fin_ts is None) or (
+                    auc_end_ts is not None and fin_ts >= auc_end_ts + INSTANT_SELL_AUCTION_BUFFER_S
+                )
                 cur_bid_nano: int | None = None
                 for key_g in ("min_bid_gram", "last_bid_gram"):
                     if auc_blk.get(key_g):
