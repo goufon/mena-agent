@@ -475,11 +475,14 @@ def _case_collection_offer_provenance(reg, tmp: Path) -> str:
         journal_path=tmp / "c10.sqlite",
         ton_calls={
             "ton_check_offer": lambda a: exp_out if a["address"] == to_friendly(co_exp) else live_out,
-            "ton_market_search": lambda _a: {
+            "ton_market_search": lambda a: {
                 "scope": "instant_sell", "as_of": "2026-12-28T00:00:00Z", "complete": True, "errors": [],
                 "scan_summary": {"scanned_contracts": 5, "offers_found": 1, "active_offers": 1, "probed_collections": 1, "getgems_api_used": False},
-                "items": [{"collection_address": coll.address, "collection_name": coll.name, "price_gram": "12", "active": True, "marketplace": "Getgems", "filled_count": 0, "total_count": 2}],
-                "collection": {"address": coll.address, "name": coll.name, "in_registry": True},
+                "items": [{"collection_address": coll.address, "collection_name": coll.name, "price_gram": "11.5", "active": True, "marketplace": "Getgems", "filled_count": 0, "total_count": 2}],
+                **({
+                    "collection": {"address": coll.address, "name": coll.name, "in_registry": True},
+                    "collection_summary": {"collection_name": coll.name, "top_active_bid_gram": "11.5", "max_safe_bid_gram": "15", "recommended_bid_gram": "11.55"},
+                } if a.get("collection") else {}),
                 "signals": [], "roles": {},
             },
         },
@@ -490,7 +493,22 @@ def _case_collection_offer_provenance(reg, tmp: Path) -> str:
             "contract_address": to_friendly(co_exp), "collection": coll.name,
             "thesis": "Expired competitor offer must stay blocked",
         })["isError"] is True
+        # Market-wide slice (no collection) must NOT unlock collection_bid
         assert _mcp(srv, "ton_market_search", {"scope": "instant_sell"})["isError"] is False
+        assert _mcp(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 12, "asset_address": to_friendly(coll.address),
+            "collection": coll.name, "thesis": "Partial market-wide scan must stay blocked",
+        })["isError"] is True
+        # Per-collection full book enforces (top_active_bid < entry <= max_safe_bid)
+        assert _mcp(srv, "ton_market_search", {"scope": "instant_sell", "collection": coll.name})["isError"] is False
+        assert _mcp(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 11.0, "asset_address": to_friendly(coll.address),
+            "collection": coll.name, "thesis": "Dead bid below top_active_bid 11.5 must be blocked",
+        })["isError"] is True
+        assert _mcp(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 16.0, "asset_address": to_friendly(coll.address),
+            "collection": coll.name, "thesis": "Overbid above max_safe_bid 15 must be blocked",
+        })["isError"] is True
         assert _mcp(srv, "paper_record_decision", {
             "action": "collection_bid", "entry_gram": 12, "asset_address": to_friendly(coll.address),
             "collection": coll.name, "thesis": "Own fresh collection_bid after expired competitor check",

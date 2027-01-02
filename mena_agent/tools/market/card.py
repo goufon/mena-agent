@@ -173,7 +173,7 @@ def card(result: dict, labels: Labels) -> list[str]:
             elif o.get("finish_at"):
                 parts.append(f"finish_at={o['finish_at']}")
             if o.get("outbid_viable"):
-                parts.append("можно перебить с запасом")
+                parts.append("срез: проверь полный стакан с collection" if o.get("partial_book") else "можно перебить с запасом")
             if o.get("trait_filtered"):
                 attrs = o.get("attributes") or []
                 if attrs:

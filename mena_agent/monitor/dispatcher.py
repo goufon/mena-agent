@@ -189,7 +189,7 @@ _SHARED_HYGIENE = (
     "Работаем строго в Shadow Mode (0 реальных трат) по загруженным скиллам `ton-paper-trader`, `ton-gift-hunter`, `ton-offer-safety` (единый источник правил).\n"
     "Операционная гигиена сессии:\n"
     "- Первым шагом вызови `paper_portfolio_report` и `paper_get_lessons`.\n"
-    "- Вызывай `ton_check_offer` и `ton_nft_history` с `response_format=\"concise\"`; записывай решения через `paper_record_decision` сразу малыми батчами (1–2 шт. за ход, строгий JSON, полные `EQ…` адреса, тезис 150–300 символов).\n"
+    "- Вызывай `ton_check_offer` и `ton_nft_history` с `response_format=\"concise\"`; записывай решения через `paper_record_decision` по 1–2 шт. за ход (компактный строгий JSON: полные `EQ…` адреса, короткий однострочный `thesis` 40–140 символов без двойных кавычек `\"`, опускай лишние `null`-поля — для `skip` достаточно `action`, `entry_gram`, `asset_address`, `collection`, `signals`, `thesis`).\n"
     "- Помни: Policy Engine и CaMeL в MCP жёстко проверяют живой вызов `ton_check_offer`/`ton_nft_history`/`instant_sell`, лимиты `30%/40%/2-поз/25% кэша` и блокируют `CRITICAL`-сигналы; на аукционах не перекрывай `driver_sales_30d` (`median`/`p75`) неподтверждённым `symbol`/`ultra_rare_combo` и не завершай сессию без записи каждого проверенного лота.\n"
 )
 
@@ -240,7 +240,7 @@ def build_focused_prompt(mode: str, events: tuple[MonitorEvent, ...]) -> str:
         + "\nПлан (жёсткий бюджет времени, уложиться за 3–5 минут):\n"
         "1. Вызови `ton_market_search(scope=\"underpriced\", deal_kind=\"auction\", max_auction_hours=168, max_price_gram=35, driver=\"auto\", limit=12)` и проверь НЕ БОЛЕЕ 3 свежих аукционов (не дублируя открытые и `recent_skipped`), обращая внимание на `driver_sales_30d` и `instant_sell_floor` (`auction_instant_arb`).\n"
         "2. СРАЗУ запиши решения по проверенным аукционам (по 1–2 за ход, не откладывай на финал!).\n"
-        "3. Вызови `ton_market_search(scope=\"instant_sell\", min_price_gram=5, max_price_gram=25)` — если есть коллекция с `outbid_viable == true`, сделай её полный 500-деплойный скан и проверь верхний бид; если ни у одной `outbid_viable` нет — НЕ трать ходы на 10 `skip` подряд (максимум 1–2 лучших по спреду) и выдай компактный отчёт."
+        "3. Вызови `ton_market_search(scope=\"instant_sell\", min_price_gram=5, max_price_gram=25)` как первичный срез — если у коллекции есть `outbid_viable == true`, ОБЯЗАТЕЛЬНО вызови полный 500-деплойный скан `ton_market_search(scope=\"instant_sell\", collection=\"<Имя>\")` без `max_price_gram` (MCP CaMeL блокирует `collection_bid` без полного скана коллекции и при ставке вне `(top_active_bid, max_safe_bid]`); если ни у одной коллекции нет рабочего входа — запиши не более 1–2 `skip` и выдай компактный отчёт."
     )
 
 

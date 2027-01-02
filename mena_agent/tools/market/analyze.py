@@ -914,6 +914,15 @@ def analyze_instant_sell(
             "attributes": attrs,
         })
 
+    # Compute true top active non-trait-filtered on-chain bid per collection from ALL raw_offers
+    # BEFORE applying min_price/max_price display filters so max_price_gram=25 never hides a 30+ GRAM top bid!
+    top_active_by_coll: dict[str, int] = {}
+    for o in raw_offers:
+        if o["active"] and not o["trait_filtered"] and not o["is_offchain"]:
+            ca = o["collection_address"]
+            if ca not in top_active_by_coll or o["price_nano"] > top_active_by_coll[ca]:
+                top_active_by_coll[ca] = o["price_nano"]
+
     matched: list[dict] = []
     for o in raw_offers:
         caddr = o["collection_address"]
@@ -952,10 +961,12 @@ def analyze_instant_sell(
         max_safe_nano = (ref_nano * 85 // 100) if ref_nano else None
         kill_switch_nano = p_nano * 108 // 100
         step_nano = 50_000_000  # 0.05 GRAM outbid step
+        top_b = top_active_by_coll.get(caddr)
+        effective_bar = max(top_b, p_nano) if (top_b is not None and not o["is_offchain"]) else p_nano
         outbid_viable = bool(
             o["active"]
             and max_safe_nano is not None
-            and (p_nano + step_nano) <= max_safe_nano
+            and (effective_bar + step_nano) <= max_safe_nano
             and tier != "low"
         )
         matched.append({
@@ -970,24 +981,11 @@ def analyze_instant_sell(
             "max_safe_bid_gram": _gram(max_safe_nano) if max_safe_nano else None,
             "kill_switch_floor_gram": _gram(kill_switch_nano),
             "outbid_viable": outbid_viable,
+            **({"partial_book": True} if collection_address is None else {}),
             "expires_at": iso_time(o["finish_at"]) if o.get("finish_at") else None,
             "_max_safe_nano": max_safe_nano,
             "_sort_spread": spread_pct if spread_pct is not None else -999.0,
         })
-
-    # An offer is only outbid-viable if the TOP active bid on that collection stays <= max_safe_bid!
-    top_active_by_coll: dict[str, int] = {}
-    for x in matched:
-        if x["active"] and not x["trait_filtered"] and not x["is_offchain"]:
-            ca = x["collection_address"]
-            if ca not in top_active_by_coll or x["price_nano"] > top_active_by_coll[ca]:
-                top_active_by_coll[ca] = x["price_nano"]
-    for x in matched:
-        if x["outbid_viable"] and not x["trait_filtered"] and not x["is_offchain"]:
-            top_b = top_active_by_coll.get(x["collection_address"])
-            ms = x.get("_max_safe_nano")
-            if top_b is not None and ms is not None and (top_b + 50_000_000) > ms:
-                x["outbid_viable"] = False
 
     if collection_address:
         matched.sort(key=lambda x: (not x["active"], -x["price_nano"]))
@@ -1043,12 +1041,11 @@ def analyze_instant_sell(
         rmed_nano = lq.get("recent_sale_median_nano")
         ref_nano = min(int(fl_nano), int(rmed_nano)) if (fl_nano and rmed_nano) else (fl_nano or rmed_nano)
         max_safe_nano = (ref_nano * 85 // 100) if ref_nano else None
-        active_bids = [x["price_nano"] for x in matched if x["active"] and not x["trait_filtered"] and not x["is_offchain"]]
-        top_bid_nano = max(active_bids) if active_bids else None
+        top_bid_nano = top_active_by_coll.get(collection_address)
         off_info = bundle.get("offchain_floor") or {}
         off_min_nano = off_info.get("min_nano")
         rec_nano: int | None = None
-        if max_safe_nano:
+        if max_safe_nano and (lq.get("liquidity_tier") or "").lower() != "low":
             if top_bid_nano is None:
                 rec_nano = max_safe_nano
             elif top_bid_nano + 50_000_000 <= max_safe_nano:
@@ -1119,8 +1116,11 @@ def analyze_instant_sell(
         "items": items_out,
         "signals": signals_out,
         "next_step": (
-            "если спред ≥ 15% и ликвидность HIGH — ставь бумажный collection_bid не выше max_safe_bid_gram "
-            "со сроком 6–24ч и авто-отменой при просадке фикс-флора к kill_switch_floor_gram"
+            "если спред ≥ 15%, ликвидность HIGH и recommended_bid_gram задан — ставь бумажный collection_bid "
+            "строго выше top_active_bid_gram и не выше max_safe_bid_gram со сроком 6–24ч и kill-switch"
+            if collection_address
+            else "это срез рынка (не полный стакан) — перед collection_bid ОБЯЗАТЕЛЬНО вызови "
+            "ton_market_search(scope='instant_sell', collection='<Имя>') для полного стакана коллекции"
         ),
         "roles": role_map,
     }
