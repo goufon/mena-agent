@@ -517,6 +517,9 @@ def _render_snipe_cards(events: list, *, is_auction: bool) -> str:
         elif not is_auction and d.get("listing_age_days") is not None:
             age_d = int(d["listing_age_days"])
             extra.append("🆕 &lt;24ч" if age_d == 0 else f"🆕 {age_d}д")
+        if d.get("price_drop_from_gram") is not None:
+            pct_s = f" (−{_esc(d['price_drop_pct'])}%)" if d.get("price_drop_pct") is not None else ""
+            extra.append(f"📉 было {_esc(_short_price(d['price_drop_from_gram']))}{pct_s}")
         if d.get("driver"):
             extra.append(f"<i>{_esc(d['driver'])}</i>")
         lines = [title, line2, " · ".join(extra)]

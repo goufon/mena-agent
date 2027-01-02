@@ -176,6 +176,9 @@ CRITICAL_SIGNAL_CODES = frozenset({
     "nft_not_owned_by_side",
     "nft_trap",
     "fake_collection",
+    "fake_collection_name_mismatch",
+    "scam_collection",
+    "escrow_foreign_supervisor",
     "duplicate_nft_both_sides",
     "gram_below_dust",
     "jetton_decimals_mismatch",
@@ -187,6 +190,17 @@ CRITICAL_SIGNAL_CODES = frozenset({
     "name_like_verified",
 })
 _CRITICAL_SIGNAL_CODES = CRITICAL_SIGNAL_CODES
+_INTRINSIC_CRITICAL_CODES = frozenset({
+    "nft_not_found",
+    "nft_is_sbt",
+    "nft_burned",
+    "nft_in_telegram",
+    "nft_trap",
+    "fake_collection",
+    "fake_collection_name_mismatch",
+    "scam_collection",
+    "escrow_foreign_supervisor",
+})
 _UNIQUE_OPEN_ACTIONS = frozenset({"buy", "bid", "watch_auction"})
 _REAL_MARKET_OUTCOMES = frozenset({
     "sold",
@@ -1030,7 +1044,7 @@ class PaperJournal:
             closed_rows = self._db.execute("SELECT * FROM decisions WHERE status = 'closed' ORDER BY id DESC").fetchall()
             skipped_count = int(self._db.execute("SELECT COUNT(*) FROM decisions WHERE status = 'skipped'").fetchone()[0])
             skipped_rows = self._db.execute(
-                "SELECT id, created_at, asset_address, collection, marketplace, entry_nano "
+                "SELECT id, created_at, asset_address, collection, marketplace, contract_address, entry_nano, signals_json "
                 "FROM decisions WHERE status = 'skipped' AND asset_address IS NOT NULL "
                 "ORDER BY id DESC LIMIT 60"
             ).fetchall()
@@ -1040,22 +1054,49 @@ class PaperJournal:
             by_strategy, stale_positions = self.strategy_analytics(now_ts=now_ts)
 
         recent_skipped: list[dict] = []
-        seen_skip_assets: set[str] = set()
+        by_skip_asset: dict[str, dict] = {}
         for r in skipped_rows:
             a = r["asset_address"]
-            if a in seen_skip_assets:
+            raw_sigs = json.loads(r["signals_json"] or "[]")
+            sig_tokens = set().union(*(_extract_signal_tokens(str(s)) for s in raw_sigs)) if raw_sigs else set()
+            is_intr = bool(sig_tokens & _INTRINSIC_CRITICAL_CODES)
+            is_crit = is_intr or bool(sig_tokens & CRITICAL_SIGNAL_CODES)
+            if a in by_skip_asset:
+                # Aggregate prior critical / intrinsic-critical skips on the same NFT so a newer
+                # price-only skip can never shadow an earlier SBT/burned/fake/honeypot verdict!
+                existing = by_skip_asset[a]
+                if is_intr:
+                    existing["has_intrinsic_critical"] = True
+                    existing["has_critical"] = True
+                elif is_crit:
+                    rc = r["contract_address"]
+                    if rc is None or rc == existing.get("contract_address"):
+                        existing["has_critical"] = True
+                    if rc:
+                        cc_list = existing.setdefault("critical_contracts", [])
+                        if rc not in cc_list:
+                            cc_list.append(rc)
                 continue
-            seen_skip_assets.add(a)
-            recent_skipped.append({
+            if len(recent_skipped) >= 15:
+                continue
+            entry: dict = {
                 "id": r["id"],
                 "created_at": r["created_at"],
                 "asset_address": a,
                 "collection": r["collection"],
                 "marketplace": r["marketplace"],
                 "entry_gram": _gram(r["entry_nano"]),
-            })
-            if len(recent_skipped) >= 15:
-                break
+            }
+            if r["contract_address"]:
+                entry["contract_address"] = r["contract_address"]
+            if is_crit:
+                entry["has_critical"] = True
+                if r["contract_address"]:
+                    entry["critical_contracts"] = [r["contract_address"]]
+            if is_intr:
+                entry["has_intrinsic_critical"] = True
+            recent_skipped.append(entry)
+            by_skip_asset[a] = entry
 
         wins = losses = breakeven = 0
         by_coll: dict[str, dict[str, int]] = {}

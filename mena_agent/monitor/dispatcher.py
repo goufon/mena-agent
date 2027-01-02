@@ -192,6 +192,10 @@ def _format_event_bullet(ev: MonitorEvent) -> str:
         extra.append(f"fee={d['est_fee_gram']} GRAM")
     if d.get("instant_sell_contract"):
         extra.append(f"instant_sell={d['instant_sell_contract']}")
+    if d.get("price_drop_from_gram") is not None:
+        pct_s = f" (−{d['price_drop_pct']}%)" if d.get("price_drop_pct") is not None else ""
+        sk_s = f", после skip #{d['recheck_after_skip_id']}" if d.get("recheck_after_skip_id") is not None else ""
+        extra.append(f"снижение с {d['price_drop_from_gram']} GRAM{pct_s}{sk_s}")
     if extra:
         parts.append("  (" + ", ".join(extra) + ")")
     return "\n".join(parts)

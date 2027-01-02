@@ -8,6 +8,7 @@ requests and zero LLM tokens. Only wakes an LLM when actionable events fire (opt
 from __future__ import annotations
 
 import json
+import math
 import time
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -59,6 +60,8 @@ class MonitorConfig:
     snipe_limit: int = 5
     alert_cooldown_s: float = 6 * 3600.0
     max_listing_age_days: int = 14
+    price_drop_recheck_pct: float = 10.0
+    price_drop_fresh_days: int = 3
     require_realistic_sales: bool = True
     verify_live_snipes: bool = True
     verify_live_auctions: bool = True
@@ -119,6 +122,7 @@ def _load_state(path: Path | None) -> dict:
         "p2p_owners": {},
         "alerted_snipes": {},
         "stale_snipes": {},
+        "recent_price_drops": {},
         "buy_seen_complete": {},
         "floor_baseline": {},
         "floor_alerted": {},
@@ -424,6 +428,18 @@ def _cooldown_ts_and_price(entry: object) -> tuple[float, int | None]:
         return 0.0, None
 
 
+def _price_dropped_enough(cur_price_nano: int, prev_price_nano: int, *, drop_pct: float) -> bool:
+    if prev_price_nano <= 0 or cur_price_nano <= 0 or cur_price_nano >= prev_price_nano:
+        return False
+    try:
+        pct = float(drop_pct)
+    except (TypeError, ValueError):
+        return False
+    if not math.isfinite(pct) or pct <= 0.0 or pct >= 100.0:
+        return False
+    return Fraction(prev_price_nano - cur_price_nano, prev_price_nano) * 100 >= Fraction(str(pct))
+
+
 def _is_cooled_down(cache: dict, key: str, cur_price_nano: int, *, ts: int, cooldown_s: float, drop_pct: float = 10.0) -> bool:
     """Return True if `key` is still inside cooldown AND its price has NOT dropped by >= `drop_pct`."""
     raw = cache.get(key)
@@ -433,11 +449,91 @@ def _is_cooled_down(cache: dict, key: str, cur_price_nano: int, *, ts: int, cool
     if (ts - saved_ts) >= cooldown_s:
         del cache[key]
         return False
-    if saved_price is not None and saved_price > 0 and cur_price_nano > 0:
-        if cur_price_nano * 100 <= saved_price * int(100 - drop_pct):
-            del cache[key]
-            return False
+    if saved_price is not None and _price_dropped_enough(cur_price_nano, saved_price, drop_pct=drop_pct):
+        del cache[key]
+        return False
     return True
+
+
+def _record_price_drop(
+    recent_drops: dict,
+    nft_addr: str,
+    *,
+    contract: str | None,
+    old_nano: int,
+    new_nano: int,
+    ts: int,
+    drop_pct: float = 10.0,
+) -> bool:
+    """Record a verified >= `drop_pct` price drop with anti-yo-yo `lowest_nano` protection.
+
+    Prevents sellers from resetting the stale-listing age window by raising and re-lowering price:
+    on the same contract, the freshness timestamp `ts` only advances when `new_nano` undercuts the
+    prior 7-day `lowest_nano` by at least `drop_pct`.
+    """
+    if not nft_addr or not _price_dropped_enough(new_nano, old_nano, drop_pct=drop_pct):
+        return False
+    prev = recent_drops.get(nft_addr)
+    if isinstance(prev, dict) and prev.get("contract") == contract:
+        try:
+            prev_low = int(prev.get("lowest_nano") or prev.get("new_nano") or 0)
+        except (TypeError, ValueError):
+            prev_low = 0
+        if prev_low > 0:
+            if _price_dropped_enough(new_nano, prev_low, drop_pct=drop_pct):
+                recent_drops[nft_addr] = {
+                    "ts": ts,
+                    "seen_ts": ts,
+                    "contract": contract,
+                    "old_nano": max(old_nano, prev_low),
+                    "new_nano": new_nano,
+                    "lowest_nano": new_nano,
+                }
+                return True
+            # Price bounced or dropped < drop_pct below lowest_nano: tighten lowest_nano without extending freshness!
+            prev["seen_ts"] = ts
+            if new_nano < prev_low:
+                prev["lowest_nano"] = new_nano
+            return False
+    recent_drops[nft_addr] = {
+        "ts": ts,
+        "seen_ts": ts,
+        "contract": contract,
+        "old_nano": old_nano,
+        "new_nano": new_nano,
+        "lowest_nano": new_nano,
+    }
+    return True
+
+
+def _has_fresh_price_drop(
+    recent_drops: dict | None,
+    nft_addr: str,
+    *,
+    contract: str | None,
+    live_price_nano: int,
+    ts: int,
+    fresh_days: int,
+) -> dict | None:
+    """Return the active drop record if `nft_addr` had a >=10% price drop within `fresh_days` on this contract
+    and its live on-chain price is still at or within +5% of the dropped price."""
+    if not recent_drops or fresh_days <= 0:
+        return None
+    drop = recent_drops.get(nft_addr)
+    if not isinstance(drop, dict):
+        return None
+    try:
+        drop_ts = float(drop.get("ts") or 0.0)
+        drop_new = int(drop.get("new_nano") or 0)
+    except (TypeError, ValueError):
+        return None
+    if drop_ts <= 0 or drop_new <= 0 or (ts - drop_ts) > fresh_days * 86400:
+        return None
+    if drop.get("contract") != contract:
+        return None
+    if live_price_nano <= 0 or live_price_nano > drop_new * 105 // 100:
+        return None
+    return drop
 
 
 def _verify_live_sale_candidates(
@@ -449,11 +545,15 @@ def _verify_live_sale_candidates(
     max_age_days: int,
     stale_snipes: dict,
     errors: list[str],
+    recent_price_drops: dict | None = None,
+    price_drop_fresh_days: int = 3,
 ) -> list[tuple[dict, int | None, str | None]]:
     """Batch-verify fixed-sale snipe candidates live on-chain before alerting Telegram.
 
     Drops already-completed sales, listings whose price jumped >5%, and dead/stale listings
     older than `max_age_days` (recording rejected stale NFTs with price so price drops re-trigger).
+    Old contracts that just received a verified >=10% price drop within `price_drop_fresh_days`
+    bypass the static `created_at > max_age_days` rejection while their live price stays dropped.
     Also resolves the confirmed marketplace (Fragment / Getgems / Marketapp) with zero extra HTTP calls.
     """
     if not candidates:
@@ -467,10 +567,24 @@ def _verify_live_sale_candidates(
     states = _fetch_account_states(client, list(dict.fromkeys(addrs_to_fetch)), errors) if addrs_to_fetch else {}
     gift_v1_lookups = 0
     verified_ranked: list[tuple[int, dict, int | None, str | None]] = []
-    need_escrow_items: list[tuple[int, dict, str, str, str | None, int | None, str]] = []
+    need_escrow_items: list[tuple[int, dict, str, str, str | None, int | None, str, int]] = []
+
+    def _with_live_price(cand: dict, live_price_nano: int) -> dict | None:
+        cached_nano = int(cand["price_nano"])
+        if live_price_nano == cached_nano:
+            return cand
+        updated_cand = {**cand, "price_nano": live_price_nano}
+        drv = cand.get("driver")
+        if isinstance(drv, dict) and drv.get("next_lowest_nano"):
+            nxt_nano = int(drv["next_lowest_nano"])
+            if live_price_nano >= nxt_nano:
+                return None
+            new_disc = round(float(Fraction(nxt_nano - live_price_nano, nxt_nano) * 100), 1)
+            updated_cand["driver"] = {**drv, "discount_vs_next_pct": new_disc}
+        return updated_cand
 
     def _check_age_and_record(
-        cand: dict, nft_addr: str, caddr: str, cc_ver: str, created_ts: int | None,
+        cand: dict, nft_addr: str, caddr: str, cc_ver: str, created_ts: int | None, live_price_nano: int,
     ) -> tuple[bool, int | None]:
         nonlocal gift_v1_lookups
         if created_ts is None and cc_ver == "gift_v1" and caddr and gift_v1_lookups < 5:
@@ -480,7 +594,13 @@ def _verify_live_sale_candidates(
         if created_ts is not None and created_ts > 0 and ts >= created_ts:
             age_days = max(0, int((ts - created_ts) // 86400))
             if max_age_days >= 0 and age_days > max_age_days:
-                stale_snipes[nft_addr] = {"ts": ts, "price_nano": int(cand["price_nano"])}
+                if _has_fresh_price_drop(
+                    recent_price_drops, nft_addr,
+                    contract=caddr, live_price_nano=live_price_nano,
+                    ts=ts, fresh_days=price_drop_fresh_days,
+                ):
+                    return True, age_days
+                stale_snipes[nft_addr] = {"ts": ts, "price_nano": max(int(cand["price_nano"]), live_price_nano)}
                 return False, age_days
         return True, age_days
 
@@ -506,7 +626,9 @@ def _verify_live_sale_candidates(
                 continue
             if td_bn.max_bid_nano <= 0 or td_bn.max_bid_nano > int(cand["price_nano"]) * 105 // 100:
                 continue
-            verified_ranked.append((idx, cand, None, "Fragment"))
+            upd = _with_live_price(cand, int(td_bn.max_bid_nano))
+            if upd is not None:
+                verified_ranked.append((idx, upd, None, "Fragment"))
             continue
         st = states.get(caddr)
         # Fail closed (H7): never emit an alert if live contract state is missing or unparseable!
@@ -528,7 +650,9 @@ def _verify_live_sale_candidates(
                 continue
             if td_bn.max_bid_nano <= 0 or td_bn.max_bid_nano > int(cand["price_nano"]) * 105 // 100:
                 continue
-            verified_ranked.append((idx, cand, None, "Fragment"))
+            upd = _with_live_price(cand, int(td_bn.max_bid_nano))
+            if upd is not None:
+                verified_ranked.append((idx, upd, None, "Fragment"))
             continue
         if cc.type != "fixprice_sale" or cc.version not in sale_data.VERSIONS:
             continue
@@ -558,23 +682,30 @@ def _verify_live_sale_candidates(
                 continue
             escrow_verified = True
         mp = _detect_sale_marketplace(registry, sd.fee_wallet, sd.marketplace)
+        live_nano = int(sd.nano)
+        upd_cand = _with_live_price(cand, live_nano)
+        if upd_cand is None:
+            continue
         if escrow_verified:
-            ok_age, age_days = _check_age_and_record(cand, nft_addr, caddr, cc.version, sd.created_at)
+            ok_age, age_days = _check_age_and_record(cand, nft_addr, caddr, cc.version, sd.created_at, live_nano)
             if ok_age:
-                verified_ranked.append((idx, cand, age_days, mp))
+                verified_ranked.append((idx, upd_cand, age_days, mp))
         else:
             # Defer gift_v1 RPC & stale_snipes recording until after raw_owner == caddr is proven
-            need_escrow_items.append((idx, cand, nft_addr, caddr, mp, sd.created_at, cc.version))
+            need_escrow_items.append((idx, cand, nft_addr, caddr, mp, sd.created_at, cc.version, live_nano))
 
     if need_escrow_items:
         snaps = _fetch_nft_items(client, [x[2] for x in need_escrow_items], errors)
-        for idx, cand, nft_addr, caddr, mp, created_ts, cc_ver in need_escrow_items:
+        for idx, cand, nft_addr, caddr, mp, created_ts, cc_ver, live_nano in need_escrow_items:
             sn = snaps.get(nft_addr)
             if sn is None or sn.get("raw_owner") != caddr:
                 continue
-            ok_age, age_days = _check_age_and_record(cand, nft_addr, caddr, cc_ver, created_ts)
+            upd_cand = _with_live_price(cand, live_nano)
+            if upd_cand is None:
+                continue
+            ok_age, age_days = _check_age_and_record(cand, nft_addr, caddr, cc_ver, created_ts, live_nano)
             if ok_age:
-                verified_ranked.append((idx, cand, age_days, mp))
+                verified_ranked.append((idx, upd_cand, age_days, mp))
     verified_ranked.sort(key=lambda x: x[0])
     return [(cand, age_days, mp) for _, cand, age_days, mp in verified_ranked]
 
@@ -1783,11 +1914,16 @@ def run_watch_cycle(
                     errors.append(f"refresh_stale: {exc}")
 
             rep = j.portfolio_report()
-            ignore_nfts = {p["asset_address"] for p in open_positions if p.get("asset_address")}
-            ignore_nfts |= {sk["asset_address"] for sk in (rep.get("recent_skipped") or []) if sk.get("asset_address")}
+            open_ignore_nfts = {p["asset_address"] for p in open_positions if p.get("asset_address")}
+            skipped_by_nft = {
+                sk["asset_address"]: sk
+                for sk in (rep.get("recent_skipped") or [])
+                if sk.get("asset_address")
+            }
             alerted = state["alerted_snipes"]
             stale_snipes = state["stale_snipes"]
-            # Drop expired alert & stale-listing cooldown entries (supports both legacy floats and {ts, price_nano})
+            recent_drops = state.setdefault("recent_price_drops", {})
+            # Drop expired alert, stale-listing, and anti-yo-yo price-drop entries
             for k in list(alerted):
                 saved_ts, _ = _cooldown_ts_and_price(alerted[k])
                 if (ts - saved_ts) >= cfg.alert_cooldown_s:
@@ -1796,8 +1932,40 @@ def run_watch_cycle(
                 saved_ts, _ = _cooldown_ts_and_price(stale_snipes[k])
                 if (ts - saved_ts) >= cfg.stale_snipe_cooldown_s:
                     del stale_snipes[k]
+            for k in list(recent_drops):
+                rec = recent_drops[k]
+                try:
+                    seen_t = float(rec.get("seen_ts") or rec.get("ts") or 0.0) if isinstance(rec, dict) else 0.0
+                except (TypeError, ValueError):
+                    seen_t = 0.0
+                if (ts - seen_t) >= cfg.stale_snipe_cooldown_s:
+                    del recent_drops[k]
+            for item in (summary.get("auto_refresh") or {}).get("dropped_items") or []:
+                nft_d = item.get("nft")
+                if not nft_d:
+                    continue
+                new_d = int(item["new_nano"])
+                old_d = int(item["old_nano"])
+                # Anti-yo-yo against stale_snipes: a bounce (20 -> 25 -> 20) before stale_snipes expires
+                # must NOT create a fresh recent_price_drops entry!
+                if nft_d in stale_snipes:
+                    _, prev_stale_p = _cooldown_ts_and_price(stale_snipes[nft_d])
+                    if prev_stale_p is not None and not _price_dropped_enough(
+                        new_d, prev_stale_p, drop_pct=cfg.price_drop_recheck_pct,
+                    ):
+                        continue
+                _record_price_drop(
+                    recent_drops,
+                    nft_d,
+                    contract=item.get("contract"),
+                    old_nano=old_d,
+                    new_nano=new_d,
+                    ts=ts,
+                    drop_pct=cfg.price_drop_recheck_pct,
+                )
 
             max_nano = int(round(Fraction(str(cfg.max_price_gram)) * _UNIT))
+            skip_drop_meta: dict[str, tuple[int, int]] = {}
             for kind, min_score, max_hrs, ev_kind in (
                 ("sale", cfg.min_sale_score, None, "NEW_SNIPE_SALE"),
                 ("auction", cfg.min_auction_score, cfg.max_auction_hours, "NEW_SNIPE_AUCTION"),
@@ -1814,11 +1982,39 @@ def run_watch_cycle(
                 for cand in scan.get("items") or []:
                     nft_raw = cand["nft"]
                     cur_p_nano = int(cand["price_nano"])
-                    if nft_raw in ignore_nfts:
+                    if nft_raw in open_ignore_nfts:
                         continue
-                    if _is_cooled_down(alerted, nft_raw, cur_p_nano, ts=ts, cooldown_s=cfg.alert_cooldown_s):
+                    sk_drop_info: tuple[int, int, bool] | None = None
+                    if sk := skipped_by_nft.get(nft_raw):
+                        # Never re-alert intrinsic critical NFTs (SBT/burned/fake/trap) or same-contract critical skips
+                        if sk.get("has_intrinsic_critical"):
+                            continue
+                        eff_cand_contract = cand.get("contract") or nft_raw
+                        crit_contracts = set(sk.get("critical_contracts") or ())
+                        if eff_cand_contract in crit_contracts:
+                            continue
+                        if sk.get("has_critical"):
+                            sk_c = sk.get("contract_address")
+                            if sk_c is None or sk_c == eff_cand_contract:
+                                continue
+                        try:
+                            sk_nano = int(round(Fraction(str(sk.get("entry_gram") or "")) * _UNIT))
+                        except (TypeError, ValueError, ZeroDivisionError):
+                            sk_nano = 0
+                        if not _price_dropped_enough(cur_p_nano, sk_nano, drop_pct=cfg.price_drop_recheck_pct):
+                            continue
+                        same_c = bool(cand.get("contract") and sk.get("contract_address") == cand.get("contract"))
+                        sk_drop_info = (int(sk["id"]), sk_nano, same_c)
+                    if _is_cooled_down(
+                        alerted, nft_raw, cur_p_nano,
+                        ts=ts, cooldown_s=cfg.alert_cooldown_s, drop_pct=cfg.price_drop_recheck_pct,
+                    ):
                         continue
-                    if _is_cooled_down(stale_snipes, nft_raw, cur_p_nano, ts=ts, cooldown_s=cfg.stale_snipe_cooldown_s):
+                    prev_stale = stale_snipes.get(nft_raw)
+                    if _is_cooled_down(
+                        stale_snipes, nft_raw, cur_p_nano,
+                        ts=ts, cooldown_s=cfg.stale_snipe_cooldown_s, drop_pct=cfg.price_drop_recheck_pct,
+                    ):
                         continue
                     score = float(cand.get("rank_score") or 0.0)
                     if score < min_score:
@@ -1828,6 +2024,33 @@ def run_watch_cycle(
                         drv.get("asking_above_recent_sales") or drv.get("backdrop_above_model_floor")
                     ):
                         continue
+                    if sk_drop_info is not None:
+                        sk_id, sk_nano, same_c = sk_drop_info
+                        skip_drop_meta[nft_raw] = (sk_id, sk_nano)
+                        if kind == "sale" and same_c:
+                            _record_price_drop(
+                                recent_drops,
+                                nft_raw,
+                                contract=cand.get("contract"),
+                                old_nano=sk_nano,
+                                new_nano=cur_p_nano,
+                                ts=ts,
+                                drop_pct=cfg.price_drop_recheck_pct,
+                            )
+                    if kind == "sale" and prev_stale is not None and nft_raw not in stale_snipes:
+                        _, prev_stale_price = _cooldown_ts_and_price(prev_stale)
+                        if prev_stale_price is not None and _price_dropped_enough(
+                            cur_p_nano, prev_stale_price, drop_pct=cfg.price_drop_recheck_pct,
+                        ):
+                            _record_price_drop(
+                                recent_drops,
+                                nft_raw,
+                                contract=cand.get("contract"),
+                                old_nano=prev_stale_price,
+                                new_nano=cur_p_nano,
+                                ts=ts,
+                                drop_pct=cfg.price_drop_recheck_pct,
+                            )
                     shortlist.append(cand)
                     if len(shortlist) >= cfg.snipe_limit * 2:
                         break
@@ -1839,6 +2062,8 @@ def run_watch_cycle(
                         max_age_days=cfg.max_listing_age_days,
                         stale_snipes=stale_snipes,
                         errors=errors,
+                        recent_price_drops=recent_drops,
+                        price_drop_fresh_days=cfg.price_drop_fresh_days,
                     )
                 elif kind == "auction" and cfg.verify_live_snipes and cfg.verify_live_auctions and shortlist:
                     verified_triples = _verify_live_auction_candidates(
@@ -1874,12 +2099,39 @@ def run_watch_cycle(
                     if cand_end_ts:
                         hrs_left = round((cand_end_ts - ts) / 3600.0, 1)
                         auc_txt = f", до финала ~{hrs_left}ч"
+                    live_p_nano = int(cand["price_nano"])
                     age_txt = f", возраст {age_days}д" if age_days is not None else ""
                     mp_txt = f" @{cand_mp}" if cand_mp else ""
+                    drop_from_nano: int | None = None
+                    drop_pct_val: float | None = None
+                    recheck_skip_id: int | None = None
+                    if sk_meta := skip_drop_meta.get(nft_raw):
+                        sk_id, sk_nano = sk_meta
+                        # Re-validate against LIVE verified price (live auction min_next or sale sd.nano!)
+                        if not _price_dropped_enough(live_p_nano, sk_nano, drop_pct=cfg.price_drop_recheck_pct):
+                            continue
+                        recheck_skip_id = sk_id
+                        drop_from_nano = sk_nano
+                        drop_pct_val = round(float(Fraction(sk_nano - live_p_nano, sk_nano) * 100), 1)
+                    elif kind == "sale" and (fresh_d := _has_fresh_price_drop(
+                        recent_drops, nft_raw,
+                        contract=cand.get("contract"),
+                        live_price_nano=live_p_nano,
+                        ts=ts,
+                        fresh_days=cfg.price_drop_fresh_days,
+                    )):
+                        old_d = int(fresh_d.get("old_nano") or 0)
+                        if old_d > live_p_nano > 0:
+                            drop_from_nano = old_d
+                            drop_pct_val = round(float(Fraction(old_d - live_p_nano, old_d) * 100), 1)
+                    drop_txt = (
+                        f", снижение с {_gram(drop_from_nano)} (−{drop_pct_val}%)"
+                        if drop_from_nano is not None and drop_pct_val is not None else ""
+                    )
                     msg = (
                         f"Новый снайп [{kind}{mp_txt}] {cname} #{cand.get('number') or '?'}: "
                         f"{_gram(cand['price_nano'])} GRAM (−{drv['discount_vs_next_pct']}% к 2-му {_gram(drv['next_lowest_nano'])}, "
-                        f"score {score}, ликв. {tier}{spd_txt}{auc_txt}{age_txt}) · NFT {nft_eq}"
+                        f"score {score}, ликв. {tier}{spd_txt}{auc_txt}{age_txt}{drop_txt}) · NFT {nft_eq}"
                     )
                     ev_data = {
                         "number": cand.get("number"),
@@ -1898,6 +2150,11 @@ def run_watch_cycle(
                         ev_data["auction_ends_in_hours"] = hrs_left
                     if age_days is not None:
                         ev_data["listing_age_days"] = age_days
+                    if drop_from_nano is not None and drop_pct_val is not None:
+                        ev_data["price_drop_from_gram"] = _gram(drop_from_nano)
+                        ev_data["price_drop_pct"] = drop_pct_val
+                    if recheck_skip_id is not None:
+                        ev_data["recheck_after_skip_id"] = recheck_skip_id
                     events.append(MonitorEvent(
                         ev_kind, "action", msg,
                         nft=nft_eq, collection=cname,
