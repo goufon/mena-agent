@@ -23,14 +23,25 @@ from mena_agent.monitor.runtime import atomic_write_json
 from mena_agent.registry import Registry, load as load_registry
 from mena_agent.ton.address import AddressError, to_friendly
 from mena_agent.ton.toncenter import ToncenterClient, ToncenterError
+from mena_agent.tools.gifts.patterns import RARE_PREMIUM_BACKDROPS, valuation_patterns
 from mena_agent.tools.gifts.store import GiftStore
 from mena_agent.tools.nft_history import get_nft_history
+from mena_agent.tools.offer.fetch import (
+    TRAIT_SALES_CACHE_TTL_S,
+    _collection_instant_sell_floor,
+    _trait_sales_30d,
+)
 
 _CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache"
 DEFAULT_STATE_PATH = _CACHE_DIR / "monitor_state.json"
 DEFAULT_EVENTS_PATH = _CACHE_DIR / "monitor_events.jsonl"
 _UNIT = 10**GRAM_DECIMALS
 _AUCTION_END_GRACE_S = 90  # clock-skew / anti-snipe landing grace before declaring auction ended by wall-clock
+_SYNTHETIC_INSTANT_MIN_TTL_S = 900  # 15m minimum remaining lifetime on an Instant Sell bid to count as executable exit
+_SYNTHETIC_FLOOR_MAX_AGE_S = 24 * 3600.0  # local listing index must be <= 24h old for floor-based synthetic exits
+_SYNTHETIC_TRAIT_MIN_PEERS = 2  # at least 2 independent fixed-sale competitors for model/rare backdrop (excluding our NFT)
+_SYNTHETIC_PATTERN_MIN_PEERS = 3  # at least 3 fixed-sale peers for structural pattern (matches offer/fetch.py)
+_SYNTHETIC_TRAIT_MIN_SALES_30D = 3  # strictly >= 3 confirmed 30d sales (excludes 0/1 and 2-sample outlier spread)
 
 
 @dataclass(frozen=True)
@@ -115,6 +126,8 @@ def _load_state(path: Path | None) -> dict:
         "ending_soon_alerted": {},
         "timestop_alerted": {},
         "synthetic_exit_alerted": {},
+        "synthetic_instant_checked": {},
+        "synthetic_trait_checked": {},
     }
     if path is None or not path.exists():
         return empty
@@ -664,85 +677,239 @@ def evaluate_synthetic_exits(
     state: dict,
     ts: int,
     cooldown_s: float = 6 * 3600.0,
+    client: ToncenterClient | None = None,
+    instant_sell_fn: Callable | None = None,
+    trait_sales_fn: Callable | None = None,
+    instant_check_interval_s: float = 900.0,
+    trait_check_interval_s: float = 3600.0,
+    active_entry_listing_prices: dict[int, int] | None = None,
 ) -> list[MonitorEvent]:
-    """Emit honest synthetic exit signals when live liquid fixed floor reaches our target_exit (§3.1).
+    """Emit honest synthetic exit signals for open Shadow Mode `buy` positions (§3.1, PR #46).
 
-    Conservative by design: requires a liquid collection (`liquidity_tier != 'low'`, `priced_count >= 5`)
-    and `fixed_floor >= target_exit` (meaning a real listing at target_exit would sit at the very front
-    of the order book). Pure local read from `GiftStore` — zero network calls.
+    Supports three conservative, evidence-backed exit sources without fabricating PnL:
+    1. `collection_floor`: liquid collection (`tier != low`, `priced_count >= 5`, index <= 24h old)
+       where live collection fixed floor >= `target_exit` and our entry fixed listing is not sitting
+       unsold below `target_exit` (5% + 0.25 gas fee).
+    2. `trait_floor_confirmed`: liquid collection where an eligible pricing driver (`model`,
+       `RARE_PREMIUM_BACKDROPS`, or narrow structural `valuation_patterns` excluding `iconic_number`
+       and non-rare `monochrome`) has >= 2 fixed-sale peers (`>= 3` for patterns) excluding our NFT
+       with 2nd-cheapest >= `target_exit`, our entry fixed listing is NOT still sitting unsold below
+       `target_exit`, AND confirmed 30d on-chain sales show `sales_count >= 3`, `median >= target_exit`,
+       AND at least one real post-entry clearing sale strictly AFTER acquisition (`sale_ts > acquired_ts`)
+       at `price >= target_exit` (5% + 0.25 gas fee).
+    3. `instant_sell_bid`: live funded collection-wide Instant Sell bid (`finish_at` >= 15m left
+       or perpetual, open slots) whose exact net payout (`top_bid - fee - royalty - 0.35 gas`)
+       is strictly profitable (`> entry_gram`) — triggered immediately for `auction_instant_arb`
+       (even in low-liquidity collections), and for other strategies only when `instant_net >= target_net`.
     """
-    if not open_buys or store is None:
+    if not open_buys:
         return []
-    floors = store.fixed_collection_floors()
-    if not floors:
+    if store is None and client is None and instant_sell_fn is None:
         return []
-    liq_by_cid = store.collection_liquidity_map()
-    cid_to_addr = dict(store._db.execute("SELECT id, address FROM collection").fetchall())
-    liq_by_addr = {cid_to_addr[cid]: lq for cid, lq in liq_by_cid.items() if cid in cid_to_addr}
+
+    floors: dict[str, dict] = {}
+    liq_by_addr: dict[str, dict] = {}
+    if store is not None:
+        floors = store.fixed_collection_floors() or {}
+        liq_by_cid = store.collection_liquidity_map()
+        cid_to_addr = dict(store._db.execute("SELECT id, address FROM collection").fetchall())
+        liq_by_addr = {cid_to_addr[cid]: lq for cid, lq in liq_by_cid.items() if cid in cid_to_addr}
+
+    def _prune_ts_map(bucket: dict, ttl_s: float) -> None:
+        if ttl_s <= 0:
+            bucket.clear()
+            return
+        for k in list(bucket):
+            try:
+                if (ts - float(bucket[k])) >= ttl_s:
+                    del bucket[k]
+            except (TypeError, ValueError):
+                del bucket[k]
 
     alerted = state.setdefault("synthetic_exit_alerted", {})
-    for k in list(alerted):
+    _prune_ts_map(alerted, cooldown_s)
+    instant_checked = state.setdefault("synthetic_instant_checked", {})
+    _prune_ts_map(instant_checked, instant_check_interval_s)
+    trait_checked = state.setdefault("synthetic_trait_checked", {})
+    _prune_ts_map(trait_checked, trait_check_interval_s)
+
+    active_entry_map = active_entry_listing_prices or {}
+    raw_instant_cache: dict = {}
+    isf_by_coll: dict[str, dict | None] = {}
+    raw_trait_cache: dict[tuple[str, str, str], dict | None] = {}
+    trait_sales_by_key: dict[str, dict | None] = {}
+
+    def _has_unsold_entry_below_target(did: int, nft_raw: str | None, target_nano: int) -> bool:
+        live_p = active_entry_map.get(did)
+        if live_p is not None and live_p < target_nano:
+            return True
+        if store is not None and nft_raw:
+            idx_p = store.active_fixed_listing_nano(nft_raw)
+            if idx_p is not None and idx_p < target_nano:
+                return True
+        return False
+
+    def _try_instant_sell_exit(
+        *,
+        pos: dict,
+        did: int,
+        coll_addr: str,
+        coll_eq: str,
+        cname: str,
+        slug: str | None,
+        ev_nft: str | None,
+        label_addr: str,
+        num: int | None,
+        strat: str,
+        entry_nano: int,
+        target_nano: int | None,
+        priced_n: int,
+        tier: str,
+        lq: dict,
+        require_target_net: bool,
+    ) -> MonitorEvent | None:
+        if instant_sell_fn is None and client is None:
+            return None
+        if require_target_net:
+            if target_nano is None:
+                return None
+            if (
+                coll_addr not in isf_by_coll
+                and instant_check_interval_s > 0
+                and coll_addr in instant_checked
+            ):
+                return None
+
+        if coll_addr in isf_by_coll:
+            isf = isf_by_coll[coll_addr]
+        else:
+            fn = instant_sell_fn or _collection_instant_sell_floor
+            try:
+                isf = fn(
+                    client,
+                    registry,
+                    coll_addr,
+                    now_ts=ts,
+                    min_finish_ts=ts + _SYNTHETIC_INSTANT_MIN_TTL_S,
+                    cache=raw_instant_cache,
+                )
+            except Exception:
+                isf = None
+            isf_by_coll[coll_addr] = isf
+            if instant_check_interval_s > 0:
+                instant_checked[coll_addr] = ts
+
+        if not isinstance(isf, dict):
+            return None
+        fin = isf.get("finish_at")
+        if fin is not None:
+            try:
+                fin_i = int(fin)
+            except (TypeError, ValueError):
+                return None
+            if fin_i < ts + _SYNTHETIC_INSTANT_MIN_TTL_S:
+                return None
+        else:
+            fin_i = None
+        rem = isf.get("remaining_slots")
+        if rem is not None:
+            try:
+                if int(rem) <= 0:
+                    return None
+            except (TypeError, ValueError):
+                return None
         try:
-            if (ts - float(alerted[k])) >= cooldown_s:
-                del alerted[k]
+            top_nano = int(isf.get("top_bid_nano") or 0)
+            net_nano = int(isf.get("instant_net_nano") or 0)
         except (TypeError, ValueError):
-            del alerted[k]
+            return None
+        if top_nano <= 0 or net_nano <= 0 or net_nano > top_nano:
+            return None
+        if net_nano <= entry_nano:
+            return None
+        if require_target_net and target_nano is not None:
+            target_fee_nano = (target_nano * 5) // 100 + 250_000_000
+            target_net_nano = max(0, target_nano - target_fee_nano)
+            if net_nano < target_net_nano:
+                return None
 
-    events: list[MonitorEvent] = []
-    for pos in open_buys:
-        did = pos["id"]
-        if str(did) in alerted:
-            continue
-        target_s = pos.get("target_exit_gram")
-        if not target_s:
-            continue
-        try:
-            target_nano = int(round(Fraction(str(target_s)) * _UNIT))
-            entry_nano = int(round(Fraction(str(pos["entry_gram"])) * _UNIT))
-        except (ValueError, ZeroDivisionError):
-            continue
-        if target_nano <= 0:
-            continue
+        fee_nano = top_nano - net_nano
+        pnl_nano = net_nano - entry_nano
+        mp_is = isf.get("marketplace") or "Getgems"
+        c_eq = _friendly(isf.get("contract")) if isf.get("contract") else None
+        return MonitorEvent(
+            "SYNTHETIC_EXIT_REACHED", "action",
+            f"Мгновенный выход в Instant Sell #{did} ({cname}, {label_addr}): живой бид {mp_is} "
+            f"{_gram(top_nano)} GRAM (нетто {_gram(net_nano)}, комиссия {_gram(fee_nano)}, "
+            f"оценка PnL +{_gram(pnl_nano)} GRAM)",
+            decision_id=did, nft=ev_nft, collection=cname,
+            data={
+                "collection_address": coll_eq,
+                "entry_gram": _gram(entry_nano),
+                "target_exit_gram": _gram(target_nano) if target_nano is not None else None,
+                "exit_gram": _gram(top_nano),
+                "est_fee_gram": _gram(fee_nano),
+                "floor_gram": _gram(top_nano),
+                "est_net_exit_gram": _gram(net_nano),
+                "est_pnl_gram": _gram(pnl_nano),
+                "instant_sell_contract": c_eq,
+                "instant_sell_marketplace": mp_is,
+                "instant_sell_finish_at": iso_time(fin_i) if fin_i is not None else None,
+                "remaining_slots": rem,
+                "strategy": strat or None,
+                "priced_count": priced_n or None,
+                "liquidity_tier": tier or None,
+                "sales_per_day": lq.get("sales_per_day"),
+                "source": "instant_sell_bid",
+                "marketplace": pos.get("marketplace"),
+                "fragment_slug": slug,
+                "number": num,
+            },
+        )
 
-        nft_raw = pos.get("asset_address")
-        meta = store.get(nft_raw) if nft_raw else None
-        coll_addr = meta.get("collection") if meta else None
-        if not coll_addr and pos.get("collection"):
-            ce_by_name = registry.collection_by_name(pos["collection"])
-            if ce_by_name:
-                coll_addr = ce_by_name.address
-        if not coll_addr or coll_addr not in floors:
-            continue
-
-        fl_info = floors[coll_addr]
-        fl_nano = int(fl_info["floor_nano"])
-        priced_n = int(fl_info["priced_count"])
-        lq = liq_by_addr.get(coll_addr) or {}
-        tier = (lq.get("liquidity_tier") or "").lower()
+    def _try_collection_floor_exit(
+        *,
+        pos: dict,
+        did: int,
+        coll_eq: str,
+        cname: str,
+        slug: str | None,
+        ev_nft: str | None,
+        label_addr: str,
+        num: int | None,
+        entry_nano: int,
+        target_nano: int | None,
+        fl_info: dict | None,
+        priced_n: int,
+        tier: str,
+        lq: dict,
+    ) -> MonitorEvent | None:
+        if store is None or target_nano is None or not fl_info:
+            return None
+        if active_entry_map.get(did) is not None and active_entry_map[did] < target_nano:
+            return None
+        fl_sync = fl_info.get("synced_at")
+        if fl_sync is not None and (ts - float(fl_sync)) > _SYNTHETIC_FLOOR_MAX_AGE_S:
+            return None
         if priced_n < 5 or tier in ("", "low"):
-            continue
+            return None
+        fl_nano = int(fl_info["floor_nano"])
         if fl_nano < target_nano:
-            continue
-
-        # Conservative net exit proceeds at target_exit (5% marketplace fee + 0.25 GRAM gas)
+            return None
         est_fee_nano = (target_nano * 5) // 100 + 250_000_000
         est_net_nano = max(0, target_nano - est_fee_nano)
         est_pnl_nano = est_net_nano - entry_nano
-
-        ce = registry.collection(coll_addr)
-        cname = pos.get("collection") or (ce.name if ce else coll_addr)
-        slug = fragment_slug(ce.alias or ce.name) if (ce and ce.gift) else None
-        nft_eq = _friendly(nft_raw)
-        num = meta.get("number") if meta else None
-
-        events.append(MonitorEvent(
+        return MonitorEvent(
             "SYNTHETIC_EXIT_REACHED", "action",
-            f"Синтетическая цель выхода #{did} ({cname}, {nft_eq}): фикс-флор {_gram(fl_nano)} GRAM "
+            f"Синтетическая цель выхода #{did} ({cname}, {label_addr}): фикс-флор {_gram(fl_nano)} GRAM "
             f">= цель {_gram(target_nano)} GRAM (ликв. {tier.upper()}, оценка нетто PnL {_gram(est_pnl_nano)} GRAM)",
-            decision_id=did, nft=nft_eq, collection=cname,
+            decision_id=did, nft=ev_nft, collection=cname,
             data={
+                "collection_address": coll_eq,
                 "entry_gram": _gram(entry_nano),
                 "target_exit_gram": _gram(target_nano),
+                "exit_gram": _gram(target_nano),
+                "est_fee_gram": _gram(est_fee_nano),
                 "floor_gram": _gram(fl_nano),
                 "est_net_exit_gram": _gram(est_net_nano),
                 "est_pnl_gram": _gram(est_pnl_nano),
@@ -754,8 +921,267 @@ def evaluate_synthetic_exits(
                 "fragment_slug": slug,
                 "number": num,
             },
-        ))
-        alerted[str(did)] = ts
+        )
+
+    def _try_trait_floor_exit(
+        *,
+        pos: dict,
+        did: int,
+        nft_raw: str | None,
+        meta: dict | None,
+        coll_addr: str,
+        coll_eq: str,
+        cname: str,
+        slug: str | None,
+        ev_nft: str | None,
+        label_addr: str,
+        num: int | None,
+        entry_nano: int,
+        target_nano: int | None,
+        acquired_ts: int | None,
+        fl_info: dict | None,
+        priced_n: int,
+        tier: str,
+        lq: dict,
+    ) -> MonitorEvent | None:
+        if store is None or meta is None or target_nano is None or acquired_ts is None or not fl_info:
+            return None
+        if ts <= acquired_ts:
+            return None
+        if priced_n < 5 or tier in ("", "low"):
+            return None
+        # Causal integrity: if our own entry listing is still sitting unsold below target_exit,
+        # we cannot claim a synthetic resale at target_exit!
+        if _has_unsold_entry_below_target(did, nft_raw, target_nano):
+            return None
+
+        drivers: list[tuple[str, str]] = []
+        m_val = meta.get("model")
+        if isinstance(m_val, str) and m_val.strip():
+            drivers.append(("model", m_val.strip()))
+        b_val = meta.get("backdrop")
+        has_rare_backdrop = isinstance(b_val, str) and b_val.strip().lower() in RARE_PREMIUM_BACKDROPS
+        if has_rare_backdrop:
+            drivers.append(("backdrop", str(b_val).strip()))
+        for pat in valuation_patterns(meta.get("number"), meta.get("model"), meta.get("backdrop")):
+            if pat == "iconic_number":
+                continue
+            if pat == "monochrome" and not has_rare_backdrop:
+                continue
+            drivers.append(("pattern", pat))
+
+        for kind, val in drivers:
+            if kind == "model":
+                tfl = store.trait_floor(coll_addr, model=val, exclude_address=nft_raw, now=lambda: float(ts))
+            elif kind == "backdrop":
+                tfl = store.trait_floor(coll_addr, backdrop=val, exclude_address=nft_raw, now=lambda: float(ts))
+            else:
+                tfl = store.pattern_floor(coll_addr, val, exclude_address=nft_raw, now=lambda: float(ts))
+            if not tfl:
+                continue
+            t_sync = tfl.get("synced_at")
+            if t_sync is not None and (ts - float(t_sync)) > _SYNTHETIC_FLOOR_MAX_AGE_S:
+                continue
+            peers_n = int(tfl.get("on_sale_priced") or 0)
+            min_peers = _SYNTHETIC_PATTERN_MIN_PEERS if kind == "pattern" else _SYNTHETIC_TRAIT_MIN_PEERS
+            t_min = tfl.get("min_nano")
+            if peers_n < min_peers or t_min is None or int(t_min) < target_nano:
+                continue
+
+            # Require fresh post-entry 30d sales data (cache saved BEFORE acquisition cannot confirm a post-entry sale!)
+            sales30 = store.get_trait_sales_30d(
+                coll_addr, kind, val, max_age_s=TRAIT_SALES_CACHE_TTL_S, now=lambda: float(ts),
+            )
+            if sales30 is not None:
+                upd_at = sales30.get("updated_at")
+                if (
+                    upd_at is None
+                    or float(upd_at) <= float(acquired_ts)
+                    or not isinstance(sales30.get("recent_sales"), list)
+                ):
+                    sales30 = None
+
+            if sales30 is None and (trait_sales_fn is not None or client is not None):
+                tkey = f"{coll_addr}|{kind}|{val}"
+                if tkey in trait_sales_by_key:
+                    sales30 = trait_sales_by_key[tkey]
+                elif trait_check_interval_s <= 0 or tkey not in trait_checked:
+                    try:
+                        if trait_sales_fn is not None:
+                            sales30 = trait_sales_fn(
+                                client, store, registry, coll_addr, kind, val,
+                                now_ts=ts, cache=raw_trait_cache,
+                            )
+                        else:
+                            sales30 = _trait_sales_30d(
+                                client, store, registry, coll_addr, kind, val,
+                                now_ts=ts, cache=raw_trait_cache,
+                                min_updated_at=float(acquired_ts),
+                                require_recent_sales=True,
+                            )
+                    except Exception:
+                        sales30 = None
+                    trait_sales_by_key[tkey] = sales30
+                    if trait_check_interval_s > 0:
+                        trait_checked[tkey] = ts
+
+            if not isinstance(sales30, dict):
+                continue
+            try:
+                sales_cnt = int(sales30.get("sales_count") or 0)
+                med_nano = int(sales30["median_nano"]) if sales30.get("median_nano") is not None else None
+                last_ts_i = int(sales30["last_sale_ts"]) if sales30.get("last_sale_ts") is not None else None
+            except (TypeError, ValueError):
+                continue
+            if (
+                sales_cnt < _SYNTHETIC_TRAIT_MIN_SALES_30D
+                or med_nano is None
+                or med_nano < target_nano
+                or last_ts_i is None
+                or last_ts_i < ts - 30 * 86400
+                or last_ts_i <= acquired_ts
+            ):
+                continue
+
+            # Causal post-entry demand proof: at least one real on-chain clearing sale of this driver
+            # strictly AFTER we acquired the position at price >= target_nano!
+            recent_sales = sales30.get("recent_sales")
+            if not isinstance(recent_sales, list):
+                continue
+            best_post_sale: tuple[int, int] | None = None  # (sale_ts, price_nano)
+            for item in recent_sales:
+                if not isinstance(item, (list, tuple)) or len(item) < 2:
+                    continue
+                try:
+                    s_ts, s_nano = int(item[0]), int(item[1])
+                except (TypeError, ValueError):
+                    continue
+                if s_ts > acquired_ts and s_ts >= ts - 30 * 86400 and s_nano >= target_nano:
+                    if best_post_sale is None or (s_ts, s_nano) > best_post_sale:
+                        best_post_sale = (s_ts, s_nano)
+            if best_post_sale is None:
+                continue
+
+            post_sale_ts, post_sale_nano = best_post_sale
+            est_fee_nano = (target_nano * 5) // 100 + 250_000_000
+            est_net_nano = max(0, target_nano - est_fee_nano)
+            est_pnl_nano = est_net_nano - entry_nano
+            return MonitorEvent(
+                "SYNTHETIC_EXIT_REACHED", "action",
+                f"Синтетическая цель выхода #{did} ({cname}, {label_addr}): 2-й лот {kind}={val} "
+                f"{_gram(int(t_min))} GRAM ≥ цель {_gram(target_nano)} GRAM "
+                f"(после входа сделка {_gram(post_sale_nano)} GRAM; 30д: {sales_cnt} сд., медиана {_gram(med_nano)} GRAM, "
+                f"оценка нетто PnL {_gram(est_pnl_nano)} GRAM)",
+                decision_id=did, nft=ev_nft, collection=cname,
+                data={
+                    "collection_address": coll_eq,
+                    "entry_gram": _gram(entry_nano),
+                    "target_exit_gram": _gram(target_nano),
+                    "exit_gram": _gram(target_nano),
+                    "est_fee_gram": _gram(est_fee_nano),
+                    "floor_gram": _gram(int(t_min)),
+                    "est_net_exit_gram": _gram(est_net_nano),
+                    "est_pnl_gram": _gram(est_pnl_nano),
+                    "driver_kind": kind,
+                    "driver_value": val,
+                    "driver_peers_on_sale": peers_n,
+                    "driver_sales_30d_count": sales_cnt,
+                    "driver_sales_30d_median_gram": _gram(med_nano),
+                    "post_entry_sale_gram": _gram(post_sale_nano),
+                    "post_entry_sale_at": iso_time(post_sale_ts),
+                    "priced_count": priced_n,
+                    "liquidity_tier": tier,
+                    "sales_per_day": lq.get("sales_per_day"),
+                    "source": "trait_floor_confirmed",
+                    "marketplace": pos.get("marketplace"),
+                    "fragment_slug": slug,
+                    "number": num,
+                },
+            )
+        return None
+
+    events: list[MonitorEvent] = []
+    for pos in open_buys:
+        did = pos["id"]
+        if cooldown_s > 0 and str(did) in alerted:
+            continue
+        try:
+            entry_nano = int(round(Fraction(str(pos["entry_gram"])) * _UNIT))
+        except (TypeError, ValueError, ZeroDivisionError):
+            continue
+        if entry_nano <= 0:
+            continue
+
+        target_nano: int | None = None
+        target_s = pos.get("target_exit_gram")
+        if target_s is not None and str(target_s).strip():
+            try:
+                tn = int(round(Fraction(str(target_s)) * _UNIT))
+                if tn > 0:
+                    target_nano = tn
+            except (TypeError, ValueError, ZeroDivisionError):
+                target_nano = None
+
+        nft_raw = pos.get("asset_address")
+        meta = store.get(nft_raw) if (store is not None and nft_raw) else None
+        coll_addr = meta.get("collection") if meta else None
+        if not coll_addr and nft_raw and registry.collection(nft_raw):
+            coll_addr = nft_raw
+        if not coll_addr and pos.get("collection"):
+            ce_by_name = registry.collection_by_name(pos["collection"])
+            if ce_by_name:
+                coll_addr = ce_by_name.address
+        if not coll_addr:
+            continue
+
+        ce = registry.collection(coll_addr)
+        cname = pos.get("collection") or (ce.name if ce else coll_addr)
+        slug = fragment_slug(ce.alias or ce.name) if (ce and ce.gift) else None
+        is_coll_asset = bool(not nft_raw or nft_raw == coll_addr or registry.collection(nft_raw) is not None)
+        ev_nft = None if is_coll_asset else _friendly(nft_raw)
+        coll_eq = _friendly(coll_addr)
+        label_addr = ev_nft or coll_eq
+        num = meta.get("number") if meta else None
+        strat = (pos.get("strategy") or "").strip().lower()
+        acquired_ts = _parse_iso_ts(pos.get("acquired_at") or pos.get("created_at"))
+        fl_info = floors.get(coll_addr)
+        lq = liq_by_addr.get(coll_addr) or {}
+        tier = (lq.get("liquidity_tier") or "").lower()
+        priced_n = int(fl_info["priced_count"]) if fl_info else 0
+
+        ev: MonitorEvent | None = None
+        if strat == "auction_instant_arb":
+            ev = _try_instant_sell_exit(
+                pos=pos, did=did, coll_addr=coll_addr, coll_eq=coll_eq, cname=cname, slug=slug,
+                ev_nft=ev_nft, label_addr=label_addr, num=num, strat=strat,
+                entry_nano=entry_nano, target_nano=target_nano,
+                priced_n=priced_n, tier=tier, lq=lq, require_target_net=False,
+            )
+        if ev is None:
+            ev = _try_collection_floor_exit(
+                pos=pos, did=did, coll_eq=coll_eq, cname=cname, slug=slug,
+                ev_nft=ev_nft, label_addr=label_addr, num=num,
+                entry_nano=entry_nano, target_nano=target_nano, fl_info=fl_info,
+                priced_n=priced_n, tier=tier, lq=lq,
+            )
+        if ev is None:
+            ev = _try_trait_floor_exit(
+                pos=pos, did=did, nft_raw=nft_raw, meta=meta, coll_addr=coll_addr, coll_eq=coll_eq,
+                cname=cname, slug=slug, ev_nft=ev_nft, label_addr=label_addr, num=num,
+                entry_nano=entry_nano, target_nano=target_nano, acquired_ts=acquired_ts, fl_info=fl_info,
+                priced_n=priced_n, tier=tier, lq=lq,
+            )
+        if ev is None and strat != "auction_instant_arb":
+            ev = _try_instant_sell_exit(
+                pos=pos, did=did, coll_addr=coll_addr, coll_eq=coll_eq, cname=cname, slug=slug,
+                ev_nft=ev_nft, label_addr=label_addr, num=num, strat=strat,
+                entry_nano=entry_nano, target_nano=target_nano,
+                priced_n=priced_n, tier=tier, lq=lq, require_target_net=True,
+            )
+        if ev is not None:
+            events.append(ev)
+            if cooldown_s > 0:
+                alerted[str(did)] = ts
     return events
 
 
@@ -1029,6 +1455,8 @@ def run_watch_cycle(
     config: MonitorConfig | None = None,
     state_path: Path | None = DEFAULT_STATE_PATH,
     history_fn: Callable = get_nft_history,
+    instant_sell_fn: Callable | None = None,
+    trait_sales_fn: Callable | None = None,
     now: Callable[[], float] = time.time,
 ) -> dict:
     """Run one deterministic read-only monitoring pass over open paper positions and (optionally) the Telegram Gift market."""
@@ -1242,6 +1670,7 @@ def run_watch_cycle(
 
         # --- Check 2: Open Fixed Buys (buy) ---
         seen_complete = state["buy_seen_complete"]
+        active_entry_listing_prices: dict[int, int] = {}
         for pos in buys:
             summary["buys_checked"] += 1
             did = pos["id"]
@@ -1253,10 +1682,22 @@ def run_watch_cycle(
             if not st or not st.get("data_boc"):
                 continue
             cc = reg.contract_codes.get(st.get("code_hash"))
+            if cc and cc.type == "telemint":
+                fd = fragment_data.details(st["data_boc"])
+                bn_nano = int(fd.max_bid_nano or fd.min_bid_nano or 0) if fd else 0
+                if fd and fd.has_auction and fd.is_buy_now and bn_nano > 0:
+                    fd_end = valid_unix_ts(fd.end_time)
+                    if fd_end is None or fd_end > ts:
+                        active_entry_listing_prices[did] = bn_nano
+                continue
             if not cc or cc.type != "fixprice_sale" or cc.version not in sale_data.VERSIONS:
                 continue
             sd = sale_data.details(st["data_boc"], cc.version)
-            if sd is None or not sd.complete:
+            if sd is None:
+                continue
+            if not sd.complete:
+                if sd.nano > 0:
+                    active_entry_listing_prices[did] = int(sd.nano)
                 continue
             if str(did) in seen_complete:
                 continue
@@ -1547,11 +1988,35 @@ def run_watch_cycle(
                 ))
                 watch_alerted[str(did)] = ts
 
-        # --- Check 8: Synthetic Shadow Exit Signal (§3.1) ---
-        if cfg.check_synthetic_exits and all_open_buys and s is not None:
-            syn_evs = evaluate_synthetic_exits(all_open_buys, s, reg, state=state, ts=ts)
-            if syn_evs:
-                events.extend(syn_evs)
+        # --- Check 8: Synthetic Shadow Exit Signal (§3.1, PR #46) ---
+        if cfg.check_synthetic_exits:
+            completed_buy_ids = {
+                ev.decision_id for ev in events
+                if ev.kind in ("BUY_LISTING_SOLD", "BUY_LISTING_DELISTED") and ev.decision_id is not None
+            }
+            seen_complete_ids = set(state.get("buy_seen_complete") or ())
+            open_buys_now = [
+                p for p in j.list_decisions(status="open", action="buy", limit=None)
+                if p["id"] not in completed_buy_ids and str(p["id"]) not in seen_complete_ids
+            ]
+            if open_buys_now:
+                if s is None and isinstance(c, ToncenterClient):
+                    try:
+                        from mena_agent.tools.gifts.store import DEFAULT_PATH as _DEFAULT_GIFTS_PATH
+                        if _DEFAULT_GIFTS_PATH.exists():
+                            s = GiftStore()
+                            own_store = True
+                    except Exception:
+                        s = None
+                syn_evs = evaluate_synthetic_exits(
+                    open_buys_now, s, reg, state=state, ts=ts,
+                    client=c,
+                    instant_sell_fn=instant_sell_fn,
+                    trait_sales_fn=trait_sales_fn,
+                    active_entry_listing_prices=active_entry_listing_prices,
+                )
+                if syn_evs:
+                    events.extend(syn_evs)
 
         # --- Check 9: Time-Stop / Aging Inventory Alerts ---
         ts_alerted = state["timestop_alerted"]

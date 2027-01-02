@@ -1513,3 +1513,501 @@ def test_honest_shadow_mode_synthetic_exits_mtm_and_stat_significance(reg, tmp_p
             assert "мало данных (N=1&lt;15)" in s_msgs[0] or "мало данных (N=1<15)" in s_msgs[0]
     finally:
         store.close()
+
+
+def test_synthetic_exits_trait_floor_confirmed_model_rare_backdrop_and_guards(reg, tmp_path):
+    """PR #46 Round 2: honest trait-floor synthetic exits require liquid collection, fresh index (<=24h),
+    eligible driver (model / RARE_PREMIUM_BACKDROPS / strict pattern — NEVER ordinary backdrop, symbol,
+    iconic_number, or non-rare monochrome), >= 2 peers (>= 3 for pattern) excluding our NFT with 2nd-cheapest
+    >= target, entry listing NOT still sitting unsold below target, AND causal post-entry clearing demand
+    (>= 3 confirmed 30d sales with median >= target AND >= 1 real sale strictly AFTER acquisition at >= target)."""
+    gift_colls = [c for c in reg.collections.values() if c.gift][:3]
+    c_liq, c_low, c_stale = gift_colls[0], gift_colls[1], gift_colls[2]
+    store = GiftStore(tmp_path / "syn_trait.sqlite")
+    ts = float(NOW)
+    acquired_ts = NOW - 3600  # acquired 1h ago
+    post_sale_ts = NOW - 600  # real clearing sale 10m ago (STRICTLY after acquisition!)
+    pre_sale_ts = NOW - 5 * 86400  # old sale 5d before acquisition
+    try:
+        cid_liq = store._collection_id(c_liq.address)
+        cid_low = store._collection_id(c_low.address)
+        cid_stale = store._collection_id(c_stale.address)
+
+        m_rare = store._trait_id("model", "RareModel")
+        m_unsold = store._trait_id("model", "UnsoldModel")
+        m_pre_only = store._trait_id("model", "PreEntryOnlyModel")
+        m_post_cheap = store._trait_id("model", "PostCheapModel")
+        m_two = store._trait_id("model", "TwoSalesModel")
+        m_med_low = store._trait_id("model", "LowMedianModel")
+        m_one_peer = store._trait_id("model", "OnePeerModel")
+        m_base = store._trait_id("model", "BaseModel")
+        m_green = store._trait_id("model", "Emerald Leaf")
+        b_onyx = store._trait_id("backdrop", "Onyx Black")
+        b_sky = store._trait_id("backdrop", "Sky Blue")
+        b_mint = store._trait_id("backdrop", "Mint")
+
+        def _add_gift(cid: int, addr_hex: int, num: int, mid: int, bid: int, price_gram: int | None):
+            gb = bytes.fromhex(f"{addr_hex:064x}")
+            store._db.execute(
+                "INSERT INTO gift(address, collection, number, model, backdrop) VALUES (?, ?, ?, ?, ?)",
+                (gb, cid, num, mid, bid),
+            )
+            if price_gram is not None:
+                store._db.execute(
+                    "INSERT INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, listing_kind) "
+                    "VALUES (?, ?, ?, ?, 'priced', ?, 'fixed_sale')",
+                    (gb, cid, f"0:{addr_hex + 0x100000:064x}", price_gram * 10**9, ts),
+                )
+            return f"0:{addr_hex:064x}"
+
+        with store._db:
+            # 1. Liquid collection (general floor 20 < all targets 40..45)
+            store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 45 WHERE id = ?", (ts, ts, cid_liq))
+            store._db.execute("INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 30, 30, ?)", (cid_liq, ts, ts, 20 * 10**9))
+            for i in range(6):
+                _add_gift(cid_liq, 0x1000 + i, 1000 + i, m_base, b_mint, 20 + i)
+
+            # (a) Valid model exit: acquired (not sitting unsold on listing!), 2 peers at 48 & 52 >= target 45
+            nft_model_ok = _add_gift(cid_liq, 0x2001, 2001, m_rare, b_mint, None)
+            _add_gift(cid_liq, 0x2002, 2002, m_rare, b_mint, 48)
+            _add_gift(cid_liq, 0x2003, 2003, m_rare, b_mint, 52)
+
+            # (a2) UnsoldModel has 2 peers at 48 & 52 + post-entry sale, BUT our own fixed listing is STILL sitting unsold at 23 < 45 -> MUST NOT trigger!
+            nft_unsold_bad = _add_gift(cid_liq, 0x2004, 2004, m_unsold, b_mint, 23)
+            _add_gift(cid_liq, 0x2005, 2005, m_unsold, b_mint, 48)
+            _add_gift(cid_liq, 0x2006, 2006, m_unsold, b_mint, 52)
+
+            # (b) Ordinary non-rare backdrop (Sky Blue) >= 50 -> MUST NOT trigger!
+            nft_sky_bad = _add_gift(cid_liq, 0x2011, 2011, m_base, b_sky, None)
+            _add_gift(cid_liq, 0x2012, 2012, m_base, b_sky, 55)
+            _add_gift(cid_liq, 0x2013, 2013, m_base, b_sky, 60)
+
+            # (c) Rare premium backdrop (Onyx Black) >= 40 -> triggers with post-entry clearing sale!
+            nft_onyx_ok = _add_gift(cid_liq, 0x2021, 2021, m_base, b_onyx, None)
+            _add_gift(cid_liq, 0x2022, 2022, m_base, b_onyx, 43)
+            _add_gift(cid_liq, 0x2023, 2023, m_base, b_onyx, 46)
+
+            # (d) Pre-entry sales ONLY (all sales before acquired_ts) -> MUST NOT trigger!
+            nft_pre_only_bad = _add_gift(cid_liq, 0x2031, 2031, m_pre_only, b_mint, None)
+            _add_gift(cid_liq, 0x2032, 2032, m_pre_only, b_mint, 50)
+            _add_gift(cid_liq, 0x2033, 2033, m_pre_only, b_mint, 54)
+
+            # (d2) Post-entry sale exists, BUT cleared CHEAPER (30 < target 45) -> MUST NOT trigger!
+            nft_post_cheap_bad = _add_gift(cid_liq, 0x2035, 2035, m_post_cheap, b_mint, None)
+            _add_gift(cid_liq, 0x2036, 2036, m_post_cheap, b_mint, 50)
+            _add_gift(cid_liq, 0x2037, 2037, m_post_cheap, b_mint, 54)
+
+            # (e) Only 2 confirmed sales (two_sample_spread) -> MUST NOT trigger!
+            nft_two_bad = _add_gift(cid_liq, 0x2041, 2041, m_two, b_mint, None)
+            _add_gift(cid_liq, 0x2042, 2042, m_two, b_mint, 50)
+            _add_gift(cid_liq, 0x2043, 2043, m_two, b_mint, 54)
+
+            # (f) Median 38 < target 45 (even with post-entry outlier 90) -> MUST NOT trigger!
+            nft_med_bad = _add_gift(cid_liq, 0x2051, 2051, m_med_low, b_mint, None)
+            _add_gift(cid_liq, 0x2052, 2052, m_med_low, b_mint, 50)
+            _add_gift(cid_liq, 0x2053, 2053, m_med_low, b_mint, 55)
+
+            # (g) Only 1 peer on sale excluding our NFT -> MUST NOT trigger!
+            nft_one_bad = _add_gift(cid_liq, 0x2061, 2061, m_one_peer, b_mint, None)
+            _add_gift(cid_liq, 0x2062, 2062, m_one_peer, b_mint, 100)
+
+            # (h) Pattern guards:
+            # - double_digit (#15) with 3 peers >= 45 and post-entry sale -> triggers!
+            nft_pat_ok = _add_gift(cid_liq, 0x2071, 15, m_base, b_mint, None)
+            _add_gift(cid_liq, 0x2072, 16, m_base, b_mint, 46)
+            _add_gift(cid_liq, 0x2073, 17, m_base, b_mint, 48)
+            _add_gift(cid_liq, 0x2074, 18, m_base, b_mint, 50)
+            # - iconic_number (#2026) -> excluded from synthetic exit drivers!
+            nft_iconic_bad = _add_gift(cid_liq, 0x2081, 2026, m_base, b_mint, None)
+            _add_gift(cid_liq, 0x2082, 2025, m_base, b_mint, 60)
+            _add_gift(cid_liq, 0x2083, 1337, m_base, b_mint, 65)
+            _add_gift(cid_liq, 0x2084, 7777, m_base, b_mint, 70)
+            # - non-rare monochrome (Emerald Leaf + Mint): add one cheap Emerald Leaf peer on non-green backdrop
+            #   so model floor is 20 (<45), while 3 monochrome peers sit at 55..65 -> monochrome MUST still be excluded!
+            nft_mono_bad = _add_gift(cid_liq, 0x2091, 2091, m_green, b_mint, None)
+            _add_gift(cid_liq, 0x2090, 2090, m_green, b_sky, 20)
+            _add_gift(cid_liq, 0x2092, 2092, m_green, b_mint, 55)
+            _add_gift(cid_liq, 0x2093, 2093, m_green, b_mint, 60)
+            _add_gift(cid_liq, 0x2094, 2094, m_green, b_mint, 65)
+            # - single_digit (#5) with only 2 peers (< 3 pattern minimum!) -> MUST NOT trigger!
+            nft_pat2_bad = _add_gift(cid_liq, 0x20a1, 5, m_base, b_mint, None)
+            _add_gift(cid_liq, 0x20a2, 6, m_base, b_mint, 80)
+            _add_gift(cid_liq, 0x20a3, 7, m_base, b_mint, 90)
+
+            # 2. Low-liquidity collection -> MUST NOT trigger!
+            store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 10 WHERE id = ?", (ts, ts, cid_low))
+            store._db.execute("INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 8, 8, ?)", (cid_low, ts, ts, 20 * 10**9))
+            for i in range(6):
+                _add_gift(cid_low, 0x3000 + i, 3000 + i, m_base, b_mint, 20 + i)
+            nft_low_bad = _add_gift(cid_low, 0x3011, 3011, m_rare, b_mint, None)
+            _add_gift(cid_low, 0x3012, 3012, m_rare, b_mint, 50)
+            _add_gift(cid_low, 0x3013, 3013, m_rare, b_mint, 55)
+
+            # 3. Stale index (>24h old) -> MUST NOT trigger (neither collection_floor nor trait_floor_confirmed)!
+            stale_ts = ts - 25 * 3600
+            store._db.execute("UPDATE collection SET synced_at = ?, full_at = ?, gifts = 10 WHERE id = ?", (stale_ts, stale_ts, cid_stale))
+            store._db.execute("INSERT INTO listing_sync(collection, full_at, quick_at, on_sale_count, priced_count, floor_nano) VALUES (?, ?, ?, 8, 8, ?)", (cid_stale, stale_ts, stale_ts, 30 * 10**9))
+            for i in range(6):
+                _add_gift(cid_stale, 0x4000 + i, 4000 + i, m_base, b_mint, 30 + i)
+            nft_stale_coll = _add_gift(cid_stale, 0x4010, 4010, m_base, b_mint, None)
+            nft_stale_trait = _add_gift(cid_stale, 0x4011, 4011, m_rare, b_mint, None)
+            _add_gift(cid_stale, 0x4012, 4012, m_rare, b_mint, 50)
+            _add_gift(cid_stale, 0x4013, 4013, m_rare, b_mint, 55)
+
+        store.save_collection_liquidity(c_liq.address, {"sales_per_day": 40.0, "transfers_per_day": 200.0, "confirmed_sales": 10, "liquidity_tier": "high"}, now=lambda: ts)
+        store.save_collection_liquidity(c_low.address, {"sales_per_day": 0.2, "transfers_per_day": 5.0, "confirmed_sales": 2, "liquidity_tier": "low"}, now=lambda: ts)
+        store.save_collection_liquidity(c_stale.address, {"sales_per_day": 40.0, "transfers_per_day": 200.0, "confirmed_sales": 10, "liquidity_tier": "high"}, now=lambda: ts)
+
+        def _save_ts(coll_a, k, v, cnt, med_g, recent, last_t, upd_t=ts):
+            store.save_trait_sales_30d(
+                coll_a, k, v,
+                {
+                    "total": 20, "checked": 20, "sampled": False, "transfers_30d": 10,
+                    "sales_count": cnt, "min_nano": 30 * 10**9, "median_nano": med_g * 10**9,
+                    "p75_nano": (med_g + 2) * 10**9, "max_nano": 90 * 10**9,
+                    "last_sale_ts": last_t, "recent_sales": recent,
+                },
+                now=lambda: upd_t,
+            )
+
+        # Cached post-entry sales for tested drivers (RareModel tested via live trait_sales_fn callback!)
+        _save_ts(c_liq.address, "model", "UnsoldModel", 4, 47, [[post_sale_ts, 46 * 10**9], [pre_sale_ts, 48 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "backdrop", "Sky Blue", 5, 55, [[post_sale_ts, 55 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "backdrop", "Onyx Black", 3, 42, [[post_sale_ts, 41 * 10**9], [pre_sale_ts, 42 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "model", "PreEntryOnlyModel", 4, 50, [[pre_sale_ts, 52 * 10**9]], pre_sale_ts)
+        _save_ts(c_liq.address, "model", "PostCheapModel", 4, 50, [[post_sale_ts, 30 * 10**9], [pre_sale_ts, 55 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "model", "TwoSalesModel", 2, 60, [[post_sale_ts, 60 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "model", "LowMedianModel", 5, 38, [[post_sale_ts, 90 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "model", "OnePeerModel", 5, 90, [[post_sale_ts, 90 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "pattern", "double_digit", 4, 46, [[post_sale_ts, 47 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "pattern", "iconic_number", 4, 65, [[post_sale_ts, 65 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "pattern", "monochrome", 4, 60, [[post_sale_ts, 60 * 10**9]], post_sale_ts)
+        _save_ts(c_liq.address, "pattern", "single_digit", 4, 85, [[post_sale_ts, 85 * 10**9]], post_sale_ts)
+        _save_ts(c_low.address, "model", "RareModel", 5, 50, [[post_sale_ts, 50 * 10**9]], post_sale_ts)
+        _save_ts(c_stale.address, "model", "RareModel", 5, 50, [[post_sale_ts, 50 * 10**9]], post_sale_ts)
+        # Pre-entry stale cache for RareModel (updated BEFORE acquisition!) MUST be bypassed and refreshed!
+        _save_ts(c_liq.address, "model", "RareModel", 4, 47, [[pre_sale_ts, 48 * 10**9]], pre_sale_ts, upd_t=float(acquired_ts - 600))
+
+        fn_calls: list[tuple[str, str]] = []
+
+        def fake_trait_sales(client, st_obj, registry, coll, kind, val, *, now_ts, cache=None):
+            fn_calls.append((kind, val))
+            if coll == c_liq.address and kind == "model" and val == "RareModel":
+                return {
+                    "sales_count": 4, "median_nano": 47 * 10**9, "last_sale_ts": post_sale_ts,
+                    "recent_sales": [[post_sale_ts, 46 * 10**9], [pre_sale_ts, 48 * 10**9]],
+                }
+            return None
+
+        with PaperJournal(tmp_path / "syn_trait_j.sqlite", starting_bankroll_gram=1500) as j:
+            d_model = j.record_decision(action="buy", strategy="rare_hold", entry_gram=23, target_exit_gram=45, asset_address=nft_model_ok, collection=c_liq.name, marketplace="Getgems", thesis="Rare model target 45", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=23, target_exit_gram=45, asset_address=nft_unsold_bad, collection=c_liq.name, marketplace="Getgems", thesis="Own fixed listing still unsold at 23", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_sky_bad, collection=c_liq.name, marketplace="Getgems", thesis="Ordinary backdrop Sky Blue must not trigger", now_ts=acquired_ts)
+            d_onyx = j.record_decision(action="buy", strategy="rare_hold", entry_gram=24, target_exit_gram=40, asset_address=nft_onyx_ok, collection=c_liq.name, marketplace="Getgems", thesis="Rare Onyx Black target 40", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_pre_only_bad, collection=c_liq.name, marketplace="Getgems", thesis="Pre-entry sales only must not trigger", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_post_cheap_bad, collection=c_liq.name, marketplace="Getgems", thesis="Post-entry cheap sale 30 < 45 must not trigger", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_two_bad, collection=c_liq.name, marketplace="Getgems", thesis="Only 2 sales spread must not trigger", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_med_bad, collection=c_liq.name, marketplace="Getgems", thesis="Median below target must not trigger", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_one_bad, collection=c_liq.name, marketplace="Getgems", thesis="Only 1 peer on sale must not trigger", now_ts=acquired_ts)
+            d_pat = j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_pat_ok, collection=c_liq.name, marketplace="Getgems", thesis="Double digit pattern target 45 with 3 peers", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_iconic_bad, collection=c_liq.name, marketplace="Getgems", thesis="Iconic number umbrella must not trigger", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_mono_bad, collection=c_liq.name, marketplace="Getgems", thesis="Non-rare monochrome must not trigger", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_pat2_bad, collection=c_liq.name, marketplace="Getgems", thesis="Pattern with < 3 peers must not trigger", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_low_bad, collection=c_low.name, marketplace="Getgems", thesis="Low liquidity must not trigger", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="fast_flip", entry_gram=20, target_exit_gram=28, asset_address=nft_stale_coll, collection=c_stale.name, marketplace="Getgems", thesis="Stale collection floor index > 24h must not trigger", now_ts=acquired_ts)
+            j.record_decision(action="buy", strategy="rare_hold", entry_gram=22, target_exit_gram=45, asset_address=nft_stale_trait, collection=c_stale.name, marketplace="Getgems", thesis="Stale trait index > 24h must not trigger", now_ts=acquired_ts)
+
+            st_dict: dict = {}
+            evs = evaluate_synthetic_exits(
+                j.list_decisions(status="open", action="buy", limit=None),
+                store, reg, state=st_dict, ts=NOW, trait_sales_fn=fake_trait_sales,
+            )
+            by_id = {ev.decision_id: ev for ev in evs}
+            assert set(by_id) == {d_model["id"], d_onyx["id"], d_pat["id"]}
+            assert fn_calls == [("model", "RareModel")]  # Pre-entry cache refreshed once; invalid drivers never hit network!
+
+            ev_m = by_id[d_model["id"]]
+            assert ev_m.data["source"] == "trait_floor_confirmed"
+            assert ev_m.data["driver_kind"] == "model" and ev_m.data["driver_value"] == "RareModel"
+            assert ev_m.data["floor_gram"] == "48" and ev_m.data["exit_gram"] == "45"
+            assert ev_m.data["est_fee_gram"] == "2.5" and ev_m.data["est_pnl_gram"] == "19.5"
+            assert ev_m.data["driver_sales_30d_count"] == 4 and ev_m.data["driver_sales_30d_median_gram"] == "47"
+            assert ev_m.data["post_entry_sale_gram"] == "46" and ev_m.data["post_entry_sale_at"] is not None
+
+            ev_b = by_id[d_onyx["id"]]
+            assert ev_b.data["source"] == "trait_floor_confirmed"
+            assert ev_b.data["driver_kind"] == "backdrop" and ev_b.data["driver_value"] == "Onyx Black"
+
+            ev_p = by_id[d_pat["id"]]
+            assert ev_p.data["source"] == "trait_floor_confirmed"
+            assert ev_p.data["driver_kind"] == "pattern" and ev_p.data["driver_value"] == "double_digit"
+
+            # Fail-closed on last_sale_ts=None, malformed last_sale_ts, or active_entry_listing_prices < target!
+            for bad_s30 in (
+                {"sales_count": 5, "median_nano": 50 * 10**9, "last_sale_ts": None, "recent_sales": [[post_sale_ts, 50 * 10**9]]},
+                {"sales_count": 5, "median_nano": 50 * 10**9, "last_sale_ts": "bad", "recent_sales": [[post_sale_ts, 50 * 10**9]]},
+                {"sales_count": 5, "median_nano": 50 * 10**9, "last_sale_ts": NOW - 35 * 86400, "recent_sales": [[NOW - 35 * 86400, 50 * 10**9]]},
+            ):
+                assert evaluate_synthetic_exits(
+                    [d_model], store, reg, state={}, ts=NOW,
+                    trait_sales_fn=lambda *a, s=bad_s30, **k: s,
+                ) == []
+            assert evaluate_synthetic_exits(
+                [d_model], store, reg, state={}, ts=NOW,
+                trait_sales_fn=fake_trait_sales,
+                active_entry_listing_prices={d_model["id"]: 23 * 10**9},
+            ) == []
+
+            # cooldown_s=0 disables cooldown cleanly (re-alerts immediately instead of infinite suppression!)
+            st_no_cd: dict = {}
+            e1 = evaluate_synthetic_exits([d_model], store, reg, state=st_no_cd, ts=NOW, cooldown_s=0, trait_check_interval_s=0, trait_sales_fn=fake_trait_sales)
+            e2 = evaluate_synthetic_exits([d_model], store, reg, state=st_no_cd, ts=NOW + 10, cooldown_s=0, trait_check_interval_s=0, trait_sales_fn=fake_trait_sales)
+            assert len(e1) == 1 and len(e2) == 1
+
+            # Same-cycle acquisition (ts <= acquired_ts) MUST skip trait_sales_fn cleanly without setting throttle!
+            same_cycle_calls = {"n": 0}
+            st_same: dict = {}
+            assert evaluate_synthetic_exits(
+                [d_model], store, reg, state=st_same, ts=acquired_ts,
+                trait_sales_fn=lambda *a, **k: (same_cycle_calls.__setitem__("n", same_cycle_calls["n"] + 1) or None),
+            ) == []
+            assert same_cycle_calls["n"] == 0 and not st_same.get("synthetic_trait_checked")
+
+            # trait_check_interval_s throttles repeat live trait_sales_fn lookups across cycles!
+            t_calls = {"n": 0}
+
+            def _miss_trait_sales(*a, **k):
+                t_calls["n"] += 1
+                return None
+
+            st_tthr: dict = {}
+            assert evaluate_synthetic_exits([d_model], store, reg, state=st_tthr, ts=NOW, trait_check_interval_s=3600, trait_sales_fn=_miss_trait_sales) == []
+            assert t_calls["n"] == 1
+            assert evaluate_synthetic_exits([d_model], store, reg, state=st_tthr, ts=NOW + 300, trait_check_interval_s=3600, trait_sales_fn=_miss_trait_sales) == []
+            assert t_calls["n"] == 1  # throttled within 1h!
+            assert evaluate_synthetic_exits([d_model], store, reg, state=st_tthr, ts=NOW + 3700, trait_check_interval_s=3600, trait_sales_fn=_miss_trait_sales) == []
+            assert t_calls["n"] == 2  # allowed after 1h!
+
+            # Telegram HTML card renders balanced HTML for trait_floor_confirmed with post-entry sale
+            tg_msgs = format_telegram_messages({"as_of": "2027-01-02T15:00:00Z", "events": evs})
+            assert tg_msgs and "RareModel" in tg_msgs[0] and "после входа" in tg_msgs[0]
+            for ch in tg_msgs:
+                p = _TagBalanceChecker()
+                p.feed(ch)
+                assert not p.errors and not p.stack
+    finally:
+        store.close()
+
+
+def test_synthetic_exits_instant_sell_bid_same_cycle_auction_win_and_rendering(reg, tmp_path):
+    """PR #46 Round 2: live funded Instant Sell exit triggers immediately for auction_instant_arb (even
+    without GiftStore / in low liquidity and in the SAME watch cycle as AUCTION_WON), respects TTL >= 15m /
+    remaining_slots > 0 / strict profitability / throttling, handles COLLECTION_BID_FILLED collection-address
+    links cleanly (/collection/ not /nft/), and never contradicts BUY_LISTING_SOLD (across cycles) or
+    BUY_LISTING_DELISTED (same cycle)."""
+    from mena_agent.monitor.dispatcher import build_focused_prompt
+
+    c_arb = next(c for c in reg.collections.values() if c.gift)
+    tm_code = next(h for h, c in reg.contract_codes.items() if c.type == "telemint" and c.version == "gifts_v2")
+    v3_sale_code = next(h for h, c in reg.contract_codes.items() if c.type == "fixprice_sale" and c.version == "v3r3")
+    gg_fee = next(a for a, f in reg.fee_wallets.items() if f.marketplace == "Getgems" and f.confirmed)
+
+    is_contract = "0:" + "cc" * 32
+    nft_arb = "0:" + "71" * 32
+    nft_hold = "0:" + "72" * 32
+    nft_flip = "0:" + "73" * 32
+    nft_sold = "0:" + "74" * 32
+    sale_sold = "0:" + "75" * 32
+    nft_delist = "0:" + "76" * 32
+    sale_delist = "0:" + "77" * 32
+
+    good_bid = {
+        "marketplace": "Getgems",
+        "contract": is_contract,
+        "top_bid_nano": 17_110_000_000,
+        "instant_net_nano": 16_420_000_000,
+        "remaining_slots": 2,
+        "finish_at": NOW + 3600,
+    }
+
+    with PaperJournal(tmp_path / "syn_is.sqlite", starting_bankroll_gram=500) as j:
+        # 1. Unit checks on evaluate_synthetic_exits with store=None!
+        d_arb = j.record_decision(
+            action="buy", strategy="auction_instant_arb", entry_gram=13, target_exit_gram="17.11",
+            est_fee_gram="0.69", asset_address=nft_arb, collection=c_arb.name,
+            marketplace="Fragment", thesis="Won arb auction ready for Instant Sell", now_ts=NOW - 300,
+        )
+        d_hold = j.record_decision(
+            action="buy", strategy="rare_hold", entry_gram=14, target_exit_gram=30,
+            est_fee_gram="1.75", asset_address=nft_hold, collection=c_arb.name,
+            marketplace="Getgems", thesis="Rare hold target 30 must not exit on 17.11 instant bid", now_ts=NOW - 300,
+        )
+        d_flip = j.record_decision(
+            action="buy", strategy="fast_flip", entry_gram=12, target_exit_gram=17,
+            est_fee_gram="1.1", asset_address=nft_flip, collection=c_arb.name,
+            marketplace="Getgems", thesis="Fast flip target 17 (net 15.9 <= instant_net 16.42)", now_ts=NOW - 300,
+        )
+        # Filled collection_bid -> action='buy' with collection address as asset_address & acquired_at set!
+        d_cb = j.record_decision(
+            action="collection_bid", strategy="instant_sell", entry_gram=12, target_exit_gram=17,
+            est_fee_gram="1.1", asset_address=c_arb.address, collection=c_arb.name,
+            marketplace="Getgems", thesis="Collection bid filled without specific NFT", now_ts=NOW - 7200,
+        )
+        d_cb_filled = j.close_position(d_cb["id"], outcome="filled", actual_entry_gram=12, now_ts=NOW - 60)
+        assert d_cb_filled["action"] == "buy" and d_cb_filled["acquired_at"] is not None
+
+        # Reject expiring < 15m, zero slots, and unprofitable (net <= entry)
+        for bad_bid in (
+            {**good_bid, "finish_at": NOW + 600},
+            {**good_bid, "remaining_slots": 0},
+            {**good_bid, "top_bid_nano": 13_500_000_000, "instant_net_nano": 13_000_000_000},
+        ):
+            assert evaluate_synthetic_exits([d_arb], None, reg, state={}, ts=NOW, instant_sell_fn=lambda *a, b=bad_bid, **k: b) == []
+
+        # Good bid triggers d_arb, d_flip, AND d_cb_filled (collection asset -> nft=None & /collection/ link!),
+        # while NEVER prematurely triggering d_hold!
+        evs = evaluate_synthetic_exits(
+            [d_arb, d_hold, d_flip, d_cb_filled], None, reg, state={}, ts=NOW,
+            instant_sell_fn=lambda *a, **k: good_bid,
+        )
+        by_id = {ev.decision_id: ev for ev in evs}
+        assert set(by_id) == {d_arb["id"], d_flip["id"], d_cb_filled["id"]}
+        ev_a = by_id[d_arb["id"]]
+        assert ev_a.data["source"] == "instant_sell_bid"
+        assert ev_a.data["exit_gram"] == "17.11" and ev_a.data["est_fee_gram"] == "0.69"
+        assert ev_a.data["est_net_exit_gram"] == "16.42" and ev_a.data["est_pnl_gram"] == "3.42"
+        assert ev_a.data["instant_sell_contract"] == to_friendly(is_contract)
+
+        ev_cb = by_id[d_cb_filled["id"]]
+        assert ev_cb.nft is None and ev_cb.data["collection_address"] == to_friendly(c_arb.address)
+        tg_cb = format_telegram_messages({"as_of": "2027-01-02T15:00:00Z", "events": [ev_cb]})
+        assert f"/collection/{to_friendly(c_arb.address)}" in tg_cb[0]
+        assert f"/nft/{to_friendly(c_arb.address)}" not in tg_cb[0]
+        p_cb = build_focused_prompt("portfolio_events", (ev_cb,))
+        assert f"коллекция={to_friendly(c_arb.address)}" in p_cb and "NFT=—" not in p_cb
+
+        # Throttling check: fast_flip throttled within 900s, while auction_instant_arb STILL checks live immediately!
+        calls = {"n": 0}
+
+        def counted_is(*a, **k):
+            calls["n"] += 1
+            return good_bid
+
+        st_thr: dict = {}
+        assert len(evaluate_synthetic_exits([d_flip], None, reg, state=st_thr, ts=NOW, instant_sell_fn=counted_is)) == 1
+        assert calls["n"] == 1
+        # Within 900s, a second fast_flip check (different id) skips network via throttle:
+        d_flip2 = {**d_flip, "id": 999}
+        assert evaluate_synthetic_exits([d_flip2], None, reg, state=st_thr, ts=NOW + 300, instant_sell_fn=counted_is) == []
+        assert calls["n"] == 1
+        # Yet auction_instant_arb in SAME collection bypasses throttle and fires immediately!
+        assert len(evaluate_synthetic_exits([d_arb], None, reg, state=st_thr, ts=NOW + 300, instant_sell_fn=counted_is)) == 1
+        assert calls["n"] == 2
+
+        # Balanced Telegram card & accurate dispatcher prompt for instant_sell_bid
+        tg_msgs = format_telegram_messages({"as_of": "2027-01-02T15:00:00Z", "events": [ev_a, ev_cb]})
+        assert tg_msgs and "Мгновенный выход в Instant Sell" in tg_msgs[0] and to_friendly(is_contract) in tg_msgs[0]
+        for ch in tg_msgs:
+            p = _TagBalanceChecker()
+            p.feed(ch)
+            assert not p.errors and not p.stack
+        prompt = build_focused_prompt("portfolio_events", (ev_a,))
+        assert "source=instant_sell_bid" in prompt and "exit=17.11 GRAM" in prompt and "fee=0.69 GRAM" in prompt
+        assert to_friendly(is_contract) in prompt
+
+    # 2. End-to-end run_watch_cycle:
+    #    - AUCTION_WON on auction_instant_arb updates acquired_at AND triggers instant_sell_bid in SAME cycle
+    #    - BUY_LISTING_SOLD is NOT contradicted by SYNTHETIC_EXIT_REACHED in Cycle 1 OR Cycle 2!
+    #    - BUY_LISTING_DELISTED is NOT contradicted by SYNTHETIC_EXIT_REACHED in Cycle 1 OR Cycle 2!
+    with PaperJournal(tmp_path / "syn_e2e.sqlite", starting_bankroll_gram=500) as j2:
+        d_bid = j2.record_decision(
+            action="bid", strategy="auction_instant_arb", entry_gram="14.4", target_exit_gram="17.11",
+            est_fee_gram="0.69", asset_address=to_friendly(nft_arb), contract_address=to_friendly(nft_arb),
+            collection=c_arb.name, marketplace="Fragment", offer_checked=True,
+            thesis="Arb auction about to win at 12.5 -> conservative 13.125", now_ts=NOW - 7200,
+        )
+        d_sold = j2.record_decision(
+            action="buy", strategy="fast_flip", entry_gram=12, target_exit_gram=17,
+            est_fee_gram="1.1", asset_address=to_friendly(nft_sold), contract_address=to_friendly(sale_sold),
+            collection=c_arb.name, marketplace="Getgems", offer_checked=True,
+            thesis="Buy whose fixed listing just sold on-chain", now_ts=NOW - 3600,
+        )
+        d_delist = j2.record_decision(
+            action="buy", strategy="fast_flip", entry_gram=12, target_exit_gram=17,
+            est_fee_gram="1.1", asset_address=to_friendly(nft_delist), contract_address=to_friendly(sale_delist),
+            collection=c_arb.name, marketplace="Getgems", offer_checked=True,
+            thesis="Buy whose fixed listing was delisted without sale", now_ts=NOW - 3600,
+        )
+
+        def _v3_complete_boc(nft_a: str) -> str:
+            return base64.b64encode(
+                begin_cell()
+                .store_bit(1)  # is_complete = True
+                .store_uint(NOW - 3600, 32)
+                .store_address(Address(GETGEMS_MP))
+                .store_address(Address(nft_a))
+                .store_address(Address(W1))
+                .store_coins(12 * 10**9)
+                .store_ref(
+                    begin_cell()
+                    .store_address(Address(gg_fee))
+                    .store_coins(600_000_000)
+                    .store_address(Address(OTHER))
+                    .store_coins(0)
+                    .end_cell()
+                )
+                .end_cell()
+                .to_boc()
+            ).decode()
+
+        states = {
+            nft_arb: {"status": "active", "code_hash": tm_code, "data_boc": _teleitem_boc(c_arb.address, W2, has_auction=False)},
+            sale_sold: {"status": "active", "code_hash": v3_sale_code, "data_boc": _v3_complete_boc(nft_sold)},
+            sale_delist: {"status": "active", "code_hash": v3_sale_code, "data_boc": _v3_complete_boc(nft_delist)},
+        }
+
+        def fake_hist(addr, **kwargs):
+            if addr == nft_arb:
+                return {"sales": [{"kind": "sale", "time": "2026-12-23T06:00:00Z", "marketplace": "Fragment", "payment": [{"currency": GRAM, "exact": True, "minimal_units": 12_500_000_000}]}]}
+            if addr == nft_sold:
+                return {"sales": [{"kind": "sale", "time": "2026-12-23T07:30:00Z", "marketplace": "Getgems", "payment": [{"currency": GRAM, "exact": True, "minimal_units": 12 * 10**9}]}]}
+            return {"sales": []}
+
+        state_file = tmp_path / "syn_e2e_state.json"
+        res1 = run_watch_cycle(
+            client=_FakeToncenter(states), journal=j2, registry=reg,
+            config=MonitorConfig(auto_settle=True, scan_market=False, conservative_auction_fill=True, check_synthetic_exits=True),
+            state_path=state_file,
+            history_fn=fake_hist,
+            instant_sell_fn=lambda *a, **k: good_bid,
+            now=lambda: float(NOW),
+        )
+        ev_pairs1 = [(ev.kind, ev.decision_id) for ev in res1["events"]]
+        assert ("AUCTION_WON", d_bid["id"]) in ev_pairs1
+        assert ("SYNTHETIC_EXIT_REACHED", d_bid["id"]) in ev_pairs1
+        assert ("BUY_LISTING_SOLD", d_sold["id"]) in ev_pairs1
+        assert ("BUY_LISTING_DELISTED", d_delist["id"]) in ev_pairs1
+        assert ("SYNTHETIC_EXIT_REACHED", d_sold["id"]) not in ev_pairs1
+        assert ("SYNTHETIC_EXIT_REACHED", d_delist["id"]) not in ev_pairs1
+        # bid_won updated acquired_at to NOW (> original created_at)!
+        d_bid_now = j2.decisions_by_ids({d_bid["id"]})[0]
+        assert d_bid_now["acquired_at"] is not None and d_bid_now["acquired_at"] != d_bid_now["created_at"]
+
+        syn_ev = next(ev for ev in res1["events"] if ev.kind == "SYNTHETIC_EXIT_REACHED" and ev.decision_id == d_bid["id"])
+        assert syn_ev.data["source"] == "instant_sell_bid"
+        assert syn_ev.data["entry_gram"] == "13.125"
+        assert syn_ev.data["est_pnl_gram"] == "3.295"
+
+        # Cycle 2 (5m later, d_sold & d_delist still status='open' waiting for Hermes):
+        # buy_seen_complete MUST keep preventing SYNTHETIC_EXIT_REACHED on both!
+        res2 = run_watch_cycle(
+            client=_FakeToncenter(states), journal=j2, registry=reg,
+            config=MonitorConfig(auto_settle=True, scan_market=False, conservative_auction_fill=True, check_synthetic_exits=True),
+            state_path=state_file,
+            history_fn=fake_hist,
+            instant_sell_fn=lambda *a, **k: good_bid,
+            now=lambda: float(NOW + 300),
+        )
+        ev_pairs2 = [(ev.kind, ev.decision_id) for ev in res2["events"]]
+        assert ("SYNTHETIC_EXIT_REACHED", d_sold["id"]) not in ev_pairs2
+        assert ("SYNTHETIC_EXIT_REACHED", d_delist["id"]) not in ev_pairs2

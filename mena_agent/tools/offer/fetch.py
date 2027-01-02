@@ -622,6 +622,8 @@ def _trait_sales_30d(
     now_ts: int,
     cache: dict[tuple[str, str, str], dict | None] | None = None,
     sample_limit: int = TRAIT_SALES_SAMPLE,
+    min_updated_at: float | None = None,
+    require_recent_sales: bool = False,
 ) -> dict | None:
     """Measure real confirmed on-chain purchases of ONE specific trait/pattern over the last 30 days (ADR-0092).
 
@@ -632,16 +634,24 @@ def _trait_sales_30d(
     coll = collection_addr.lower()
     ckey = (coll, kind, value)
     if cache is not None and ckey in cache:
-        return cache[ckey]
+        cand = cache[ckey]
+        if cand is None or (
+            (min_updated_at is None or float(cand.get("updated_at") or now_ts) > min_updated_at)
+            and (not require_recent_sales or isinstance(cand.get("recent_sales"), list))
+        ):
+            return cand
 
     try:
         cached = store.get_trait_sales_30d(coll, kind, value, max_age_s=TRAIT_SALES_CACHE_TTL_S, now=(lambda: float(now_ts)))
     except Exception:
         cached = None
     if cached is not None:
-        if cache is not None:
-            cache[ckey] = cached
-        return cached
+        fresh_enough = min_updated_at is None or float(cached.get("updated_at") or 0.0) > min_updated_at
+        has_recent = (not require_recent_sales) or isinstance(cached.get("recent_sales"), list)
+        if fresh_enough and has_recent:
+            if cache is not None:
+                cache[ckey] = cached
+            return cached
 
     addrs, total = store.trait_sample_addresses(coll, kind=kind, value=value, limit=sample_limit)
     if not addrs:
@@ -766,6 +776,7 @@ def _trait_sales_30d(
         return bool(fw and fw.confirmed)
 
     sale_prices_nano: list[int] = []
+    sale_events: list[tuple[int, int]] = []
     last_sale_ts: int | None = None
     for ut, oo, no, ctype, ver in sale_exits:
         boc = boc_map.get(oo)
@@ -782,9 +793,12 @@ def _trait_sales_30d(
                 or sale_data.is_untrusted_marketplace(sd, ver, registry) is not None
             ):
                 continue
-            sale_prices_nano.append(int(sd.nano))
-            if ut and (last_sale_ts is None or ut > last_sale_ts):
-                last_sale_ts = ut
+            price_i = int(sd.nano)
+            sale_prices_nano.append(price_i)
+            if ut:
+                sale_events.append((int(ut), price_i))
+                if last_sale_ts is None or ut > last_sale_ts:
+                    last_sale_ts = ut
         elif ctype == "auction":
             ad = auction_data.details(boc, ver)
             if (
@@ -798,9 +812,12 @@ def _trait_sales_30d(
                 or not _is_trusted_mp(ad.fee_wallet, ad.marketplace, ad.owner)
             ):
                 continue
-            sale_prices_nano.append(int(ad.last_bid_nano))
-            if ut and (last_sale_ts is None or ut > last_sale_ts):
-                last_sale_ts = ut
+            price_i = int(ad.last_bid_nano)
+            sale_prices_nano.append(price_i)
+            if ut:
+                sale_events.append((int(ut), price_i))
+                if last_sale_ts is None or ut > last_sale_ts:
+                    last_sale_ts = ut
         elif ctype == "collection_offer":
             co = (
                 marketapp_data.collection_offer_details(boc)
@@ -816,10 +833,15 @@ def _trait_sales_30d(
                 or not _is_trusted_mp(co.fee_wallet, co.marketplace, co.buyer)
             ):
                 continue
-            sale_prices_nano.append(int(co.price_per_item_nano))
-            if ut and (last_sale_ts is None or ut > last_sale_ts):
-                last_sale_ts = ut
+            price_i = int(co.price_per_item_nano)
+            sale_prices_nano.append(price_i)
+            if ut:
+                sale_events.append((int(ut), price_i))
+                if last_sale_ts is None or ut > last_sale_ts:
+                    last_sale_ts = ut
 
+    sale_events.sort(key=lambda pair: (-pair[0], -pair[1]))
+    recent_sales = [[u, p] for u, p in sale_events[:50]]
     res: dict = {
         "trait": kind,
         "value": value,
@@ -834,6 +856,8 @@ def _trait_sales_30d(
         "p75_nano": None,
         "max_nano": None,
         "last_sale_ts": last_sale_ts,
+        "recent_sales": recent_sales,
+        "updated_at": float(now_ts),
         "cached": False,
     }
     if sale_prices_nano:

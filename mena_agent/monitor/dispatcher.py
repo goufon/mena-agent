@@ -174,12 +174,24 @@ def _format_event_bullet(ev: MonitorEvent) -> str:
         extra.append(f"decision_id=#{ev.decision_id}")
     if ev.nft:
         extra.append(f"NFT={ev.nft}")
+    elif d.get("collection_address"):
+        extra.append(f"коллекция={d['collection_address']}")
     if d.get("contract") and d.get("contract") != ev.nft:
         extra.append(f"контракт={d['contract']}")
     if d.get("strategy"):
         extra.append(f"strategy={d['strategy']}")
     if d.get("driver"):
         extra.append(f"драйвер={d['driver']}")
+    elif d.get("driver_kind") and d.get("driver_value"):
+        extra.append(f"драйвер={d['driver_kind']}={d['driver_value']}")
+    if d.get("source"):
+        extra.append(f"source={d['source']}")
+    if d.get("exit_gram"):
+        extra.append(f"exit={d['exit_gram']} GRAM")
+    if d.get("est_fee_gram"):
+        extra.append(f"fee={d['est_fee_gram']} GRAM")
+    if d.get("instant_sell_contract"):
+        extra.append(f"instant_sell={d['instant_sell_contract']}")
     if extra:
         parts.append("  (" + ", ".join(extra) + ")")
     return "\n".join(parts)
@@ -217,7 +229,7 @@ def build_focused_prompt(mode: str, events: tuple[MonitorEvent, ...]) -> str:
             + bullets
             + "\n\nПлан:\n"
             "1. Для `BUY_LISTING_SOLD`: проверь `ton_nft_history`. Если есть повторная ончейн-перепродажа дороже/дешевле входа → `sold` по реальной цене (`actual_fee = 5% + 0.25`); если выкуплен ровно по цене входа и ушёл в кошелёк/Telegram-шлюз без перепродажи → `cancelled` (`actual_fee = 0`, без фейкового PnL).\n"
-            "2. Для `SYNTHETIC_EXIT_REACHED`: фикс-флор ликвидной коллекции достиг или превысил `target_exit_gram` — проверь актуальный рынок и закрой позицию как `sold` по `target_exit_gram` с честной комиссией `5% + 0.25` (или обоснуй удержание).\n"
+            "2. Для `SYNTHETIC_EXIT_REACHED`: проверь источник события — при `source=instant_sell_bid` проверь живой контракт бида (`ton_check_offer` по `instant_sell`) и, если он активен/пополнен, закрой позицию как `sold` строго по `exit_gram` и `actual_fee_gram` из события (точная комиссия бида, а НЕ `5% + 0.25`); при `source=collection_floor` или `source=trait_floor_confirmed` (2-й лот модели/редкого фона/паттерна ≥ цели + ≥3 реальных 30д продаж с медианой ≥ цели И минимум 1 реальная сделка после входа ≥ цели) проверь рынок и закрой позицию как `sold` по `exit_gram` с комиссией `5% + 0.25` (или обоснуй удержание).\n"
             "3. Для `POSITION_TIME_STOP`: проверь `ton_nft_history` и живой флор коллекции — при отсутствии перепродажи закрой честно `mark_to_market` по фикс-флору или предложи уценку/`sell_offer`.\n"
             "4. Для `COLLECTION_BID_FILLED` / `AUCTION_OUTBID` → обнови статус позиции честно через `paper_close_position`.\n"
             "В конце дай короткий отчёт по фактам с полными `EQ…` адресами и новым балансом."

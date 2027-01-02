@@ -356,13 +356,49 @@ def _render_portfolio_card(ev) -> str:
         if d.get("sale_time"):
             body.append(f"🕒 {_fmt_msk(d.get('sale_time'))}")
     elif ev.kind == "SYNTHETIC_EXIT_REACHED":
-        head = f"🎯 <b>Достигнута цель выхода (синтетический сигнал) · {did} {coll}</b>"
+        src = str(d.get("source") or "collection_floor")
         tier = _esc(str(d.get("liquidity_tier") or "—").upper())
-        body = [
-            f"📈 Фикс-флор коллекции: <b>{_short_price(d.get('floor_gram'))} GRAM</b> ≥ наша цель <b>{_short_price(d.get('target_exit_gram'))} GRAM</b>",
-            f"💰 Вход: <b>{_short_price(d.get('entry_gram'))}</b> → оценка нетто PnL: <b>{_esc(d.get('est_pnl_gram') or '—')} GRAM</b> (ликв. <code>{tier}</code>)",
-            "💡 По реальному флору листинг на цели уже ушёл бы первым — можно зафиксировать выход.",
-        ]
+        if src == "instant_sell_bid":
+            mp_is = _esc(d.get("instant_sell_marketplace") or "Getgems")
+            pnl_s = str(d.get("est_pnl_gram") or "—")
+            pnl_pref = "+" if pnl_s[:1].isdigit() else ""
+            head = f"⚡ <b>Мгновенный выход в Instant Sell · {did} {coll}</b>"
+            body = [
+                f"💎 Живой бид ({mp_is}): <b>{_short_price(d.get('exit_gram') or d.get('floor_gram'))} GRAM</b> "
+                f"(нетто <b>{_short_price(d.get('est_net_exit_gram'))}</b>, комиссия <b>{_esc(d.get('est_fee_gram') or '—')} GRAM</b>)",
+                f"💰 Вход: <b>{_short_price(d.get('entry_gram'))}</b> → оценка нетто PnL: <b>{pnl_pref}{_esc(pnl_s)} GRAM</b>",
+            ]
+            if is_c := d.get("instant_sell_contract"):
+                body.append(f"📄 Контракт бида: <code>{_esc(is_c)}</code>")
+            body.append("💡 Бид пополнен и открыт прямо сейчас — можно честно зафиксировать выход по цене бида.")
+        elif src == "trait_floor_confirmed":
+            dk = _esc(d.get("driver_kind") or "trait")
+            dv = _esc(d.get("driver_value") or "—")
+            head = f"🎯 <b>Достигнута цель по драйверу (подтверждено после входа) · {did} {coll}</b>"
+            post_txt = (
+                f" · после входа: <b>{_short_price(d.get('post_entry_sale_gram'))} GRAM</b>"
+                if d.get("post_entry_sale_gram") else ""
+            )
+            body = [
+                f"📈 2-й лот <code>{dk}={dv}</code> ({_esc(d.get('driver_peers_on_sale', '—'))} шт.): "
+                f"<b>{_short_price(d.get('floor_gram'))} GRAM</b> ≥ цель <b>{_short_price(d.get('target_exit_gram'))} GRAM</b>",
+                f"✅ 30д ончейн-продажи: <b>{_esc(d.get('driver_sales_30d_count', '—'))}</b> сд., "
+                f"медиана <b>{_short_price(d.get('driver_sales_30d_median_gram'))} GRAM</b>{post_txt}",
+                f"💰 Вход: <b>{_short_price(d.get('entry_gram'))}</b> → оценка нетто PnL: "
+                f"<b>{_esc(d.get('est_pnl_gram') or '—')} GRAM</b> (ликв. <code>{tier}</code>)",
+                "💡 После нашего входа прошла реальная сделка ≥ цели и 2-й лот ≥ цели — можно честно зафиксировать выход.",
+            ]
+        else:
+            head = f"🎯 <b>Достигнута цель выхода (синтетический сигнал) · {did} {coll}</b>"
+            body = [
+                f"📈 Фикс-флор коллекции: <b>{_short_price(d.get('floor_gram'))} GRAM</b> ≥ наша цель <b>{_short_price(d.get('target_exit_gram'))} GRAM</b>",
+                f"💰 Вход: <b>{_short_price(d.get('entry_gram'))}</b> → оценка нетто PnL: <b>{_esc(d.get('est_pnl_gram') or '—')} GRAM</b> (ликв. <code>{tier}</code>)",
+                "💡 По реальному флору листинг на цели уже ушёл бы первым — можно зафиксировать выход.",
+            ]
+        if not nft and (caddr := d.get("collection_address")):
+            ec = _esc(caddr)
+            body.append(marketplace_links(caddr, marketplace=d.get("marketplace"), slug=d.get("fragment_slug"), is_collection=True))
+            body.append(f"<code>{ec}</code>")
     elif ev.kind == "P2P_OWNER_CHANGED":
         head = f"🤝 <b>Сменился владелец (P2P) · {did} {coll}</b>"
         body = [
