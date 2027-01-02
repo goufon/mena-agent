@@ -53,7 +53,7 @@ Many rare or mispriced gifts sit on wallets and are **not** listed on marketplac
 ## Channel 4 — On-Chain Instant Sell (`CollectionOffer` Market-Making Bids)
 Buy below the fixed-sale floor passively by placing competitive on-chain collection bids on **Getgems (`v1`/`v2`)** and **Marketapp (`marketapp_v1`)** — discovered 100% free via Toncenter v3 `/messages` (no paid API required):
 1. Scan active on-chain Instant Sell orderbooks:
-   - Call `ton_market_search(scope="instant_sell", limit=10)` for a market-wide view, OR `ton_market_search(scope="instant_sell", collection="<Collection Name>", limit=10)` for targeted high-liquidity collections (e.g. `Xmas Stockings`, `Snoop Doggs`, `Pet Snakes`, `Evil Eyes`, `Mirage Lamps`, `Swag Bags`, `Candy Canes`).
+   - Call `ton_market_search(scope="instant_sell", limit=10)` **only as a quick market-wide screening slice**, then ALWAYS call the full 500-deploy per-collection scan `ton_market_search(scope="instant_sell", collection="<Collection Name>", limit=10)` **without `max_price_gram` or `marketplace` filters** before recording any `collection_bid` (e.g. `Xmas Stockings`, `Snoop Doggs`, `Pet Snakes`, `Evil Eyes`, `Mirage Lamps`, `Swag Bags`, `Candy Canes`). MCP CaMeL blocks `collection_bid` without a complete unfiltered per-collection scan and requires `top_active_bid + 0.05 <= entry_gram <= max_safe_bid`.
 2. Read the card carefully for each collection:
    - Top active bid (`price_gram`, `filled_count/total_count`, `marketplace`, whether `trait_filtered` or collection-wide),
    - `fixed_floor_gram` (pure fixed-sale floor excluding auctions) & `spread_vs_floor_pct`,

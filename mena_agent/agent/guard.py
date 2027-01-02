@@ -206,4 +206,6 @@ def check_call(
             return None, "параметр deal_kind='swap' не применим для scope='underpriced' (используй 'sale', 'auction' или 'all')"
         if scope == "underpriced" and checked.get("marketplace") is not None:
             return None, "параметр marketplace не применим для scope='underpriced' (используй scope='listings' или 'deals')"
+        if scope == "instant_sell" and checked.get("marketplace") not in (None, "getgems", "marketapp"):
+            return None, "для scope='instant_sell' параметр marketplace может быть только 'getgems' или 'marketapp' (или опущен для полного стакана)"
     return checked, None

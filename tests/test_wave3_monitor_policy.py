@@ -894,17 +894,25 @@ def test_camel_mcp_provenance_blocks_unverified_mismatched_and_critical_trades(t
         }
 
     def fake_market_search(args: dict) -> dict:
-        return {
+        out = {
             "scope": "instant_sell", "as_of": "2026-12-27T00:00:00Z", "complete": True, "errors": [],
             "scan_summary": {"scanned_contracts": 5, "offers_found": 1, "active_offers": 1, "probed_collections": 1, "getgems_api_used": False},
             "items": [{
-                "collection_address": coll_is, "collection_name": "Hex Pots",
+                "collection_address": coll_is, "collection_name": "Evil Eyes",
                 "price_gram": "9.5", "active": True, "marketplace": "Getgems",
                 "filled_count": 0, "total_count": 2,
             }],
-            "collection": {"address": coll_is, "name": "Hex Pots", "in_registry": True},
             "signals": [], "roles": {},
         }
+        if args.get("collection"):
+            out["collection"] = {"address": coll_is, "name": "Evil Eyes", "in_registry": True}
+            out["collection_summary"] = {
+                "collection_name": "Evil Eyes",
+                "top_active_bid_gram": "9.5",
+                "max_safe_bid_gram": "12",
+                "recommended_bid_gram": "9.55",
+            }
+        return out
 
     with McpServer(
         include_journal=True,
@@ -994,16 +1002,37 @@ def test_camel_mcp_provenance_blocks_unverified_mismatched_and_critical_trades(t
         })
         assert r_p2p_ok["isError"] is False and not r_p2p_ok["structuredContent"].get("warnings")
 
-        # 8) collection_bid requires instant_sell scan provenance (HIGH #6)
+        # 8) collection_bid requires FULL per-collection instant_sell scan provenance & book bounds (#199)
         r_cb_pre = _mcp_call(srv, "paper_record_decision", {
             "action": "collection_bid", "entry_gram": 10, "asset_address": to_friendly(coll_is),
             "collection": "Evil Eyes", "thesis": "Instant sell bid before running instant_sell scan",
         })
         assert r_cb_pre["isError"] is True and "CaMeL" in r_cb_pre["content"][0]["text"]
+        # Partial market-wide scan (no collection arg) MUST NOT unlock collection_bid!
         assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell"})["isError"] is False
-        r_cb_ok = _mcp_call(srv, "paper_record_decision", {
+        r_cb_partial = _mcp_call(srv, "paper_record_decision", {
             "action": "collection_bid", "entry_gram": 10, "asset_address": to_friendly(coll_is),
-            "collection": "Evil Eyes", "thesis": "Instant sell bid after live instant_sell scan",
+            "collection": "Evil Eyes", "thesis": "Trying collection_bid after market-wide partial scan only",
+        })
+        assert r_cb_partial["isError"] is True and "полный стакан" in r_cb_partial["content"][0]["text"]
+        # Full per-collection scan enforces (top_active_bid + 0.05 <= entry_gram <= max_safe_bid)!
+        assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell", "collection": "Evil Eyes"})["isError"] is False
+        # Sub-nanoTON rounding & below minimum 0.05 GRAM step MUST fail closed!
+        for bad_entry in (9.5, 9.5000000004, 9.54, 0, -1, "not_a_number"):
+            r_cb_low = _mcp_call(srv, "paper_record_decision", {
+                "action": "collection_bid", "entry_gram": bad_entry, "asset_address": to_friendly(coll_is),
+                "collection": "Evil Eyes", "thesis": f"Trying invalid or under-step bid {bad_entry}",
+            })
+            assert r_cb_low["isError"] is True and "CaMeL" in r_cb_low["content"][0]["text"]
+        r_cb_high = _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 12.5, "asset_address": to_friendly(coll_is),
+            "collection": "Evil Eyes", "thesis": "Trying overbid > max_safe_bid 12",
+        })
+        assert r_cb_high["isError"] is True and "max_safe_bid" in r_cb_high["content"][0]["text"]
+        # Exact 0.05 GRAM step boundary (9.5 + 0.05 = 9.55) succeeds!
+        r_cb_ok = _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 9.55, "asset_address": to_friendly(coll_is),
+            "collection": "Evil Eyes", "thesis": "Instant sell bid at exact +0.05 step after full-book scan",
         })
         assert r_cb_ok["isError"] is False
 
@@ -1188,8 +1217,16 @@ def test_review_round2_alias_caps_swap_cap_auction_live_price_and_poison_pill(re
             "ton_market_search": lambda a: {
                 "scope": "instant_sell", "as_of": "2026-12-27T00:00:00Z", "complete": True, "errors": [],
                 "scan_summary": {"scanned_contracts": 5, "offers_found": 1, "active_offers": 1, "probed_collections": 1, "getgems_api_used": False},
-                "items": [{"collection_address": gift_coll.address, "collection_name": gift_coll.name, "price_gram": "12", "active": True, "marketplace": "Getgems", "filled_count": 0, "total_count": 2}],
-                "collection": {"address": gift_coll.address, "name": gift_coll.name, "in_registry": True},
+                "items": [{"collection_address": gift_coll.address, "collection_name": gift_coll.name, "price_gram": "11.5", "active": True, "marketplace": "Getgems", "filled_count": 0, "total_count": 2}],
+                **({
+                    "collection": {"address": gift_coll.address, "name": gift_coll.name, "in_registry": True},
+                    "collection_summary": {
+                        "collection_name": gift_coll.name,
+                        "top_active_bid_gram": "11.5",
+                        "max_safe_bid_gram": "15",
+                        "recommended_bid_gram": "11.55",
+                    },
+                } if a.get("collection") else {}),
                 "signals": [], "roles": {},
             },
         },
@@ -1203,26 +1240,191 @@ def test_review_round2_alias_caps_swap_cap_auction_live_price_and_poison_pill(re
         })
         assert r_exp_blocked["isError"] is True and "CaMeL" in r_exp_blocked["content"][0]["text"]
 
-        # 2) Our own new collection_bid on the SAME collection after instant_sell scan STILL succeeds!
+        # 2) Clean live CollectionOffer WITHOUT prior per-collection full-book scan MUST stay blocked!
+        assert _mcp_call(srv_co, "ton_check_offer", {"address": to_friendly(co_live)})["isError"] is False
+        r_live_pre = _mcp_call(srv_co, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 12, "asset_address": to_friendly(gift_coll.address),
+            "contract_address": to_friendly(co_live), "collection": gift_coll.name,
+            "thesis": "Passing contract_address must not bypass full-book collection scan",
+        })
+        assert r_live_pre["isError"] is True and "полный стакан" in r_live_pre["content"][0]["text"]
+
+        # 3) Partial market-wide scan stays blocked; per-collection scan on SAME collection unlocks valid bids!
         assert _mcp_call(srv_co, "ton_market_search", {"scope": "instant_sell"})["isError"] is False
+        assert _mcp_call(srv_co, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 12, "asset_address": to_friendly(gift_coll.address),
+            "collection": gift_coll.name, "thesis": "Market-wide slice must not unlock collection_bid",
+        })["isError"] is True
+        assert _mcp_call(srv_co, "ton_market_search", {"scope": "instant_sell", "collection": gift_coll.name})["isError"] is False
         r_own_ok = _mcp_call(srv_co, "paper_record_decision", {
             "action": "collection_bid", "entry_gram": 12, "asset_address": to_friendly(gift_coll.address),
             "collection": gift_coll.name, "thesis": "Own fresh collection_bid after inspecting expired competitor",
         })
         assert r_own_ok["isError"] is False
 
-        # 3) Clean live CollectionOffer checked via real ton_check_offer unlocks collection_bid with contract_address!
-        assert _mcp_call(srv_co, "ton_check_offer", {"address": to_friendly(co_live)})["isError"] is False
+        # 4) Even with contract_address=co_live verified, book bounds STILL apply (11.0 < 11.55 blocked, 12 allowed)!
+        r_live_low = _mcp_call(srv_co, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 11.0, "asset_address": to_friendly(gift_coll.address),
+            "contract_address": to_friendly(co_live), "collection": gift_coll.name,
+            "thesis": "Passing contract_address must not bypass top_active_bid bound",
+        })
+        assert r_live_low["isError"] is True and "11.5" in r_live_low["content"][0]["text"]
         r_live_ok = _mcp_call(srv_co, "paper_record_decision", {
             "action": "collection_bid", "entry_gram": 12, "asset_address": to_friendly(gift_coll.address),
             "contract_address": to_friendly(co_live), "collection": gift_coll.name,
-            "thesis": "Clean live CollectionOffer verified via real ton_check_offer",
+            "thesis": "Clean live CollectionOffer verified via real ton_check_offer + full book",
         })
         assert r_live_ok["isError"] is False
 
-        # 4) list_decisions(collection=alias) finds canonicalized rows!
+        # 5) list_decisions(collection=alias) finds canonicalized rows!
         if gift_coll.alias:
             assert len(srv_co._journal.list_decisions(collection=gift_coll.alias)) >= 2
+
+
+def test_instant_sell_camel_rejects_partial_venue_incomplete_unregistered_and_missing_ceiling(reg, tmp_path):
+    """PR #45 hardening: marketplace-filtered, incomplete, errored, unregistered, and missing-ceiling
+    instant_sell scans fail closed and never overwrite an earlier valid full-book scan; guard rejects
+    fragment/mena for scope='instant_sell'; empty active book allows entry <= max_safe_bid."""
+    from mena_agent.agent.guard import check_call
+
+    # 1. Guard rejects non-Instant-Sell marketplaces (fragment, mena) for scope='instant_sell'
+    for bad_mp in ("fragment", "mena"):
+        checked, reason = check_call(
+            "ton_market_search",
+            json.dumps({"scope": "instant_sell", "collection": "Evil Eyes", "marketplace": bad_mp}),
+            "",
+            require_in_question=False,
+        )
+        assert checked is None and reason and "instant_sell" in reason
+    for ok_mp in ("getgems", "marketapp"):
+        checked, reason = check_call(
+            "ton_market_search",
+            json.dumps({"scope": "instant_sell", "collection": "Evil Eyes", "marketplace": ok_mp}),
+            "",
+            require_in_question=False,
+        )
+        assert reason is None and checked["marketplace"] == ok_mp
+
+    c_main = reg.collection_by_name("Evil Eyes")
+    c_empty = reg.collection_by_name("Hex Pots")
+    c_no_ceil = reg.collection_by_name("Xmas Stockings")
+    assert c_main and c_empty and c_no_ceil
+    unreg_coll = "0:" + "77" * 32
+    mode = {"scenario": "filtered"}
+
+    def fake_market(args: dict) -> dict:
+        sc = mode["scenario"]
+        if sc == "filtered":
+            # Simulates marketplace='marketapp' returning an empty/partial book
+            return {
+                "scope": "instant_sell", "as_of": "2027-01-02T00:00:00Z", "complete": True, "errors": [],
+                "items": [], "collection": {"address": c_main.address, "name": c_main.name, "in_registry": True},
+                "collection_summary": {"collection_name": c_main.name, "top_active_bid_gram": None, "max_safe_bid_gram": "20"},
+                "signals": [], "roles": {},
+            }
+        if sc == "incomplete":
+            return {
+                "scope": "instant_sell", "as_of": "2027-01-02T00:00:00Z", "complete": False, "errors": ["toncenter 429"],
+                "items": [], "collection": {"address": c_main.address, "name": c_main.name, "in_registry": True},
+                "collection_summary": {"collection_name": c_main.name, "top_active_bid_gram": None, "max_safe_bid_gram": "20"},
+                "signals": [], "roles": {},
+            }
+        if sc == "unregistered":
+            return {
+                "scope": "instant_sell", "as_of": "2027-01-02T00:00:00Z", "complete": True, "errors": [],
+                "items": [], "collection": {"address": unreg_coll, "name": None, "in_registry": False},
+                "collection_summary": {"collection_name": None, "top_active_bid_gram": None, "max_safe_bid_gram": "20"},
+                "signals": [], "roles": {},
+            }
+        if sc == "unknown":
+            return {"unknown_collection": "NoSuchGift", "close_matches": []}
+        if sc == "full_main":
+            return {
+                "scope": "instant_sell", "as_of": "2027-01-02T00:00:00Z", "complete": True, "errors": [],
+                "items": [], "collection": {"address": c_main.address, "name": c_main.name, "in_registry": True},
+                "collection_summary": {"collection_name": c_main.name, "top_active_bid_gram": "18", "max_safe_bid_gram": "20"},
+                "signals": [], "roles": {},
+            }
+        if sc == "empty_book":
+            return {
+                "scope": "instant_sell", "as_of": "2027-01-02T00:00:00Z", "complete": True, "errors": [],
+                "items": [], "collection": {"address": c_empty.address, "name": c_empty.name, "in_registry": True},
+                "collection_summary": {"collection_name": c_empty.name, "top_active_bid_gram": None, "max_safe_bid_gram": "15"},
+                "signals": [], "roles": {},
+            }
+        if sc == "no_ceiling":
+            return {
+                "scope": "instant_sell", "as_of": "2027-01-02T00:00:00Z", "complete": True, "errors": [],
+                "items": [], "collection": {"address": c_no_ceil.address, "name": c_no_ceil.name, "in_registry": True},
+                "collection_summary": {"collection_name": c_no_ceil.name, "top_active_bid_gram": None, "max_safe_bid_gram": None},
+                "signals": [], "roles": {},
+            }
+        raise AssertionError(sc)
+
+    with McpServer(
+        include_journal=True,
+        journal_path=tmp_path / "is_camel_edge.sqlite",
+        ton_calls={"ton_market_search": fake_market},
+    ) as srv:
+        # 2. marketplace='marketapp', incomplete, unregistered, unknown MUST NOT unlock collection_bid!
+        assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell", "collection": c_main.name, "marketplace": "marketapp"})["isError"] is False
+        assert _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 10, "asset_address": to_friendly(c_main.address),
+            "collection": c_main.name, "thesis": "Marketapp-only scan must not unlock collection_bid",
+        })["isError"] is True
+
+        mode["scenario"] = "incomplete"
+        assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell", "collection": c_main.name})["isError"] is False
+        assert _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 10, "asset_address": to_friendly(c_main.address),
+            "collection": c_main.name, "thesis": "Incomplete scan with errors must not unlock collection_bid",
+        })["isError"] is True
+
+        mode["scenario"] = "unregistered"
+        assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell", "collection": to_friendly(unreg_coll)})["isError"] is False
+        assert _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 10, "asset_address": to_friendly(unreg_coll),
+            "collection": "Unregistered", "thesis": "Unregistered collection must not unlock collection_bid",
+        })["isError"] is True
+
+        mode["scenario"] = "unknown"
+        assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell", "collection": "NoSuchGift"})["isError"] is False
+
+        # 3. Valid full-book scan records top=18, max_safe=20; a later marketplace='marketapp' scan MUST NOT overwrite it!
+        mode["scenario"] = "full_main"
+        assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell", "collection": c_main.name})["isError"] is False
+        mode["scenario"] = "filtered"
+        assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell", "collection": c_main.name, "marketplace": "marketapp"})["isError"] is False
+        r_still_enforced = _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 15, "asset_address": to_friendly(c_main.address),
+            "collection": c_main.name, "thesis": "Stale filtered scan must not wipe prior top=18 bound",
+        })
+        assert r_still_enforced["isError"] is True and "18" in r_still_enforced["content"][0]["text"]
+        assert _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 18.05, "asset_address": to_friendly(c_main.address),
+            "collection": c_main.name, "thesis": "Valid bid above preserved top=18 bound",
+        })["isError"] is False
+
+        # 4. Empty active book (top=None, max_safe=15): 15 passes, 15.01 blocked!
+        mode["scenario"] = "empty_book"
+        assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell", "collection": c_empty.name})["isError"] is False
+        assert _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 15.01, "asset_address": to_friendly(c_empty.address),
+            "collection": c_empty.name, "thesis": "Overbid on empty active book > max_safe 15",
+        })["isError"] is True
+        assert _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 15, "asset_address": to_friendly(c_empty.address),
+            "collection": c_empty.name, "thesis": "Valid bid at max_safe=15 on empty active book",
+        })["isError"] is False
+
+        # 5. Missing ceiling (max_safe_bid_gram=None): MUST fail closed!
+        mode["scenario"] = "no_ceiling"
+        assert _mcp_call(srv, "ton_market_search", {"scope": "instant_sell", "collection": c_no_ceil.name})["isError"] is False
+        r_no_ceil = _mcp_call(srv, "paper_record_decision", {
+            "action": "collection_bid", "entry_gram": 10, "asset_address": to_friendly(c_no_ceil.address),
+            "collection": c_no_ceil.name, "thesis": "Collection without max_safe_bid must fail closed",
+        })
+        assert r_no_ceil["isError"] is True and "max_safe_bid" in r_no_ceil["content"][0]["text"]
 
 
 # --- 7. §3.1 & §3.3: Synthetic Exits, MTM Equity, and Statistical Significance ---

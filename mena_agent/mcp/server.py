@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import json
 import sys
+from fractions import Fraction
 from pathlib import Path
 from typing import Callable, TextIO
 
 from mena_agent.agent import guard
 from mena_agent.agent.labels import Labels
 from mena_agent.agent.tools import TOOLS, Tool
+from mena_agent.chain.units import GRAM_DECIMALS, fmt
 from mena_agent.journal import DEFAULT_PATH as DEFAULT_JOURNAL_PATH
 from mena_agent.journal import PaperJournal, build_journal_tools
 from mena_agent.redact import redact_secrets
@@ -478,7 +480,8 @@ class McpServer:
         self._enforce_offer_provenance = enforce_offer_provenance
         self._verified_offer_bundles: list[tuple[str, str | None, frozenset[str]]] = []
         self._history_checked_nfts: set[str] = set()
-        self._instant_sell_collections: set[str] = set()
+        # Verified full-book per-collection Instant Sell scans: coll_norm -> {"top_active_bid_nano": int|None, "max_safe_bid_nano": int|None}
+        self._instant_sell_collections: dict[str, dict[str, int | None]] = {}
         # (norm_addr, scope_kind_or_star) -> {source_key -> set[critical_code]}
         self._critical_sources: dict[tuple[str, str], dict[str, set[str]]] = {}
         self._gift_gateways: frozenset[str] = frozenset(load_registry().gift_gateways)
@@ -501,6 +504,22 @@ class McpServer:
             return normalize(raw.strip())
         except AddressError:
             return None
+
+    @staticmethod
+    def _parse_gram_nano(raw: object) -> int | None:
+        if raw is None or isinstance(raw, bool):
+            return None
+        s = str(raw).strip()
+        if not s:
+            return None
+        try:
+            return int(round(Fraction(s) * 10**GRAM_DECIMALS))
+        except (ValueError, ZeroDivisionError):
+            return None
+
+    @staticmethod
+    def _fmt_nano(nano: int) -> str:
+        return fmt(Fraction(nano, 10**GRAM_DECIMALS))
 
     def _set_critical(self, addr: str, scope: str, source: str, codes: set[str]) -> None:
         if not codes:
@@ -665,16 +684,27 @@ class McpServer:
             self._history_checked_nfts.add(addr)
 
         elif tool_name == "ton_market_search":
-            if checked_args.get("scope") != "instant_sell" or outcome.get("errors"):
+            if checked_args.get("scope") != "instant_sell":
+                return
+            # Fail closed: require complete, error-free, unfiltered per-collection scan on a verified registry collection;
+            # partial market-wide probes, venue-filtered scans, and unregistered addresses must NEVER unlock or overwrite provenance!
+            if outcome.get("complete") is not True or outcome.get("errors"):
+                return
+            if checked_args.get("marketplace") is not None:
+                return
+            if not str(checked_args.get("collection") or "").strip():
                 return
             coll_obj = outcome.get("collection")
-            if isinstance(coll_obj, dict):
-                if c_norm := self._norm_addr(coll_obj.get("address")):
-                    self._instant_sell_collections.add(c_norm)
-            for item in (outcome.get("items") or []):
-                if isinstance(item, dict):
-                    if c_norm := self._norm_addr(item.get("collection_address")):
-                        self._instant_sell_collections.add(c_norm)
+            if not isinstance(coll_obj, dict) or coll_obj.get("in_registry") is not True:
+                return
+            c_norm = self._norm_addr(coll_obj.get("address"))
+            if not c_norm:
+                return
+            cs = outcome.get("collection_summary") if isinstance(outcome.get("collection_summary"), dict) else {}
+            self._instant_sell_collections[c_norm] = {
+                "top_active_bid_nano": self._parse_gram_nano(cs.get("top_active_bid_gram")),
+                "max_safe_bid_nano": self._parse_gram_nano(cs.get("max_safe_bid_gram")),
+            }
 
     def _offer_bundle_verified(
         self,
@@ -754,18 +784,42 @@ class McpServer:
             return None, True
 
         if action == "collection_bid":
-            if contract_norm:
-                if not offer_verified:
-                    return (
-                        "CaMeL Policy Engine: перед записью collection_bid с contract_address "
-                        "нужно сначала вызвать ton_check_offer для этого CollectionOffer в текущей сессии"
-                    ), False
-                return None, True
-            is_verified = bool(asset_norm and asset_norm in self._instant_sell_collections)
-            if not (offer_verified or is_verified):
+            if contract_norm and not offer_verified:
                 return (
-                    "CaMeL Policy Engine: перед записью collection_bid нужно сначала вызвать "
-                    "ton_market_search(scope='instant_sell') (или ton_check_offer) для этой коллекции в текущей сессии"
+                    "CaMeL Policy Engine: перед записью collection_bid с contract_address "
+                    "нужно сначала вызвать ton_check_offer для этого CollectionOffer в текущей сессии"
+                ), False
+            book = self._instant_sell_collections.get(asset_norm) if asset_norm else None
+            if book is None:
+                return (
+                    "CaMeL Policy Engine: перед записью collection_bid нужно сначала вызвать полный стакан "
+                    "именно этой коллекции без фильтра marketplace: ton_market_search(scope='instant_sell', collection='<Имя>') "
+                    "(общий срез рынка без collection не открывает запись collection_bid)"
+                ), False
+            entry_nano = self._parse_gram_nano(args.get("entry_gram"))
+            if entry_nano is None or entry_nano <= 0:
+                return (
+                    "CaMeL Policy Engine: entry_gram для collection_bid должен быть положительным числом GRAM"
+                ), False
+            max_s_nano = book.get("max_safe_bid_nano")
+            if max_s_nano is None or max_s_nano <= 0:
+                return (
+                    "CaMeL Policy Engine: у коллекции нет подтверждённого безопасного потолка max_safe_bid "
+                    "(нет фикс-флора/продаж) — открывать collection_bid запрещено, используй action='skip'"
+                ), False
+            top_nano = book.get("top_active_bid_nano")
+            min_outbid_step_nano = 50_000_000  # 0.05 GRAM (matches analyze_instant_sell outbid_viable)
+            if top_nano is not None and entry_nano < top_nano + min_outbid_step_nano:
+                return (
+                    f"CaMeL Policy Engine: ставка collection_bid ({self._fmt_nano(entry_nano)} GRAM) "
+                    f"должна перебивать текущий верхний активный бид коллекции ({self._fmt_nano(top_nano)} GRAM) "
+                    "минимум на 0.05 GRAM — такой бид не исполнится; используй action='skip'"
+                ), False
+            if entry_nano > max_s_nano:
+                return (
+                    f"CaMeL Policy Engine: ставка collection_bid ({self._fmt_nano(entry_nano)} GRAM) "
+                    f"превышает безопасный потолок коллекции max_safe_bid ({self._fmt_nano(max_s_nano)} GRAM) — "
+                    "используй action='skip'"
                 ), False
             return None, True
 

@@ -543,5 +543,98 @@ def test_instant_sell_market_wide_auto_probes_liquid_collections_and_surfaces_vi
         text_out, _ = _format_ton_output(TOOLS[MARKET], res)
         assert to_friendly(c_viable.address, bounceable=True) in text_out
         assert to_friendly(c_tight.address, bounceable=True) in text_out
+        assert res["items"][0].get("partial_book") is True
+        assert "срез: проверь полный стакан с collection" in text_out
     finally:
         store.close()
+
+
+def test_max_price_filter_never_hides_higher_top_active_bid_on_collection(reg):
+    """Regression (#199 Snoop Cigars): filtering instant_sell with max_price_gram=25 MUST NOT hide
+    active 31.58/30 GRAM bids when computing `outbid_viable` or `collection_summary.top_active_bid_gram`,
+    on-chain trait-filtered offers cannot claim outbid_viable below a higher collection-wide bid,
+    and low-liquidity collections must not emit `recommended_bid_gram`."""
+    sc = reg.collection_by_name("Snoop Cigars") or reg.collection_by_name("Evil Eyes")
+    assert sc is not None
+    v2 = next(h for h, cc in reg.contract_codes.items() if cc.type == "collection_offer" and cc.version == "v2")
+    ma = next(h for h, cc in reg.contract_codes.items() if cc.type == "collection_offer" and cc.version == "marketapp_v1")
+    o_top = f"0:{0xa101:064x}"
+    o_low = f"0:{0xa102:064x}"
+    o_trait = f"0:{0xa103:064x}"
+    boc_top = _make_getgems_co_v2_boc(
+        collection=sc.address, price_nano=31_580_000_000, filled_count=0, total_count=1,
+    )
+    boc_low = _make_getgems_co_v2_boc(
+        collection=sc.address, price_nano=14_850_000_000, filled_count=0, total_count=1,
+    )
+    boc_trait = _make_marketapp_co_boc(
+        collection=sc.address, price_nano=14_000_000_000, filled_count=0,
+        whitelist_url="https://fra1.digitaloceanspaces.com/marketapp/orders/trait",
+    )
+    bundle = {
+        "fetched_at": NOW,
+        "collection_address": sc.address,
+        "api_used": False,
+        "unfilled_scanned": True,
+        "probed_collections": 1,
+        "scanned_contracts": 3,
+        "account_states": {
+            o_top: {"status": "active", "code_hash": v2, "data_boc": boc_top, "balance": str(35 * 10**9)},
+            o_low: {"status": "active", "code_hash": v2, "data_boc": boc_low, "balance": str(20 * 10**9)},
+            o_trait: {"status": "active", "code_hash": ma, "data_boc": boc_trait, "balance": str(20 * 10**9)},
+        },
+        "api_offers": [],
+        "fixed_floors": {sc.address: {"floor_nano": 29_950_000_000, "priced_count": 50}},
+        "liquidity_by_collection": {
+            sc.address: {"liquidity_tier": "high", "sales_per_day": 200.0, "recent_sale_median_nano": 28_280_000_000},
+        },
+        "offchain_floor": None,
+        "errors": [],
+    }
+    # 1. Market-wide filtered with max_price_nano=25 GRAM: only 14.85 (collection-wide) & 14 (trait_filtered)
+    #    match price filter, yet BOTH must have outbid_viable=False because real top bid is 31.58 > max_safe (24.038)!
+    res_mw = analyze_instant_sell(bundle, reg, collection_address=None, max_price_nano=25 * 10**9, limit=10)
+    assert len(res_mw["items"]) == 2
+    by_contract = {it["contract"]: it for it in res_mw["items"]}
+    assert by_contract[o_low]["price_gram"] == "14.85"
+    assert by_contract[o_low]["outbid_viable"] is False
+    assert by_contract[o_low]["partial_book"] is True
+    assert by_contract[o_trait]["trait_filtered"] is True
+    assert by_contract[o_trait]["outbid_viable"] is False
+    assert by_contract[o_trait]["partial_book"] is True
+
+    # 2. Per-collection filtered with max_price_nano=25 GRAM: collection_summary reports true top 31.58,
+    #    high liquidity, 28.28 recent median, 24.038 max_safe_bid, and NO recommended_bid!
+    res_col = analyze_instant_sell(bundle, reg, collection_address=sc.address, max_price_nano=25 * 10**9, limit=10)
+    assert len(res_col["items"]) == 2
+    assert all(it["outbid_viable"] is False and "partial_book" not in it for it in res_col["items"])
+    cs = res_col["collection_summary"]
+    assert cs["liquidity_tier"] == "high"
+    assert cs["recent_sale_median_gram"] == "28.28"
+    assert cs["max_safe_bid_gram"] == "24.038"
+    assert cs["top_active_bid_gram"] == "31.58"
+    assert cs["recommended_bid_gram"] is None
+
+    # 3. Removing o_top (31.58) makes o_low (14.85) & o_trait (14) viable again (14.85 + 0.05 = 14.9 <= 24.038)!
+    bundle_no_top = {
+        **bundle,
+        "account_states": {o_low: bundle["account_states"][o_low], o_trait: bundle["account_states"][o_trait]},
+    }
+    res_open = analyze_instant_sell(bundle_no_top, reg, collection_address=sc.address, limit=10)
+    assert all(it["outbid_viable"] is True for it in res_open["items"])
+    assert res_open["collection_summary"]["top_active_bid_gram"] == "14.85"
+    assert res_open["collection_summary"]["recommended_bid_gram"] == "14.9"
+
+    # 4. Low-liquidity collection must NOT emit recommended_bid_gram even when top bid < max_safe_bid!
+    bundle_low_liq = {
+        **bundle_no_top,
+        "liquidity_by_collection": {
+            sc.address: {"liquidity_tier": "low", "sales_per_day": 0.2, "recent_sale_median_nano": 28_280_000_000},
+        },
+    }
+    res_low_liq = analyze_instant_sell(bundle_low_liq, reg, collection_address=sc.address, limit=10)
+    assert all(it["outbid_viable"] is False for it in res_low_liq["items"])
+    assert res_low_liq["collection_summary"]["liquidity_tier"] == "low"
+    assert res_low_liq["collection_summary"]["max_safe_bid_gram"] == "24.038"
+    assert res_low_liq["collection_summary"]["recommended_bid_gram"] is None
+
