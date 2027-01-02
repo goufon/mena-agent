@@ -505,7 +505,9 @@ def test_h3_sqlite_wal_pragmas_user_version_migration_and_concurrent_journal_wri
     raw_con.close()
 
     with GiftStore(legacy_path) as gs:
-        assert gs._db.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert gs._db.execute("PRAGMA user_version").fetchone()[0] == GiftStore.SCHEMA_VERSION
+        ts30_cols = {r[1] for r in gs._db.execute("PRAGMA table_info(trait_sales_30d)")}
+        assert "recent_sales_json" in ts30_cols
         assert gs._db.execute("PRAGMA busy_timeout").fetchone()[0] >= 30_000
         assert gs._db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert str(gs._db.execute("PRAGMA journal_mode").fetchone()[0]).lower() == "wal"
@@ -524,10 +526,34 @@ def test_h3_sqlite_wal_pragmas_user_version_migration_and_concurrent_journal_wri
         assert gs._db.execute("SELECT value FROM sync_meta WHERE key='outer_ok'").fetchone() == ("1",)
         assert gs._db.execute("SELECT value FROM sync_meta WHERE key='inner_rolled_back'").fetchone() is None
 
+    # 1b. Upgrading an existing v3 GiftStore to v4 MUST preserve verified Fragment Buy-Now fixed_sale rows!
+    v3_path = tmp_path / "v3_gifts.sqlite"
+    c3 = sqlite3.connect(v3_path)
+    c3.executescript(
+        """
+        CREATE TABLE collection(id INTEGER PRIMARY KEY, address TEXT NOT NULL UNIQUE, synced_at REAL, gifts INTEGER, full_at REAL, max_lt INTEGER);
+        CREATE TABLE listing(address BLOB PRIMARY KEY, collection INTEGER NOT NULL, sale_contract TEXT, price_nano INTEGER, price_kind TEXT NOT NULL, updated_at REAL NOT NULL, auction_end_ts INTEGER, listing_kind TEXT NOT NULL DEFAULT 'fixed_sale') WITHOUT ROWID;
+        CREATE TABLE trait_sales_30d(collection INTEGER NOT NULL, trait_kind TEXT NOT NULL, trait_value TEXT NOT NULL, trait_total INTEGER NOT NULL, checked INTEGER NOT NULL, sampled INTEGER NOT NULL DEFAULT 0, transfers_30d INTEGER NOT NULL DEFAULT 0, sales_count INTEGER NOT NULL DEFAULT 0, min_nano INTEGER, median_nano INTEGER, p75_nano INTEGER, max_nano INTEGER, last_sale_ts INTEGER, updated_at REAL NOT NULL, PRIMARY KEY (collection, trait_kind, trait_value));
+        INSERT INTO listing VALUES (X'01', 1, NULL, 15000000000, 'priced', 100.0, NULL, 'fixed_sale');
+        INSERT INTO listing VALUES (X'02', 1, NULL, 8000000000, 'priced', 100.0, 9999999999, 'auction');
+        PRAGMA user_version = 3;
+        """
+    )
+    c3.commit()
+    c3.close()
+    with GiftStore(v3_path) as gs3:
+        assert gs3._db.execute("PRAGMA user_version").fetchone()[0] == GiftStore.SCHEMA_VERSION
+        ts30_cols3 = {r[1] for r in gs3._db.execute("PRAGMA table_info(trait_sales_30d)")}
+        assert "recent_sales_json" in ts30_cols3
+        kinds3 = dict(gs3._db.execute("SELECT address, listing_kind FROM listing").fetchall())
+        assert kinds3 == {b"\x01": "fixed_sale", b"\x02": "auction"}
+
     # 2. Concurrent PaperJournal writers (simulating watch_shadow + MCP) never exceed starting bankroll or throw SQLITE_BUSY
     jpath = tmp_path / "concurrent_journal.sqlite"
     with PaperJournal(jpath, starting_bankroll_gram=100) as j_init:
-        assert j_init._db.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert j_init._db.execute("PRAGMA user_version").fetchone()[0] == PaperJournal.SCHEMA_VERSION
+        dec_cols = {r["name"] for r in j_init._db.execute("PRAGMA table_info(decisions)")}
+        assert "acquired_at" in dec_cols
         assert j_init._db.execute("PRAGMA busy_timeout").fetchone()[0] >= 30_000
         assert j_init._db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 

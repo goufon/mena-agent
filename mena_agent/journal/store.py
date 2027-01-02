@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS decisions (
     thesis TEXT NOT NULL,
     signals_json TEXT NOT NULL DEFAULT '[]',
     strategy TEXT,
+    acquired_at TEXT,
     closed_at TEXT,
     outcome TEXT,
     exit_nano INTEGER,
@@ -319,6 +320,8 @@ def _row_to_decision(r: sqlite3.Row) -> dict:
         "thesis": r["thesis"],
         "signals": json.loads(r["signals_json"] or "[]"),
     }
+    if "acquired_at" in r.keys() and r["acquired_at"] is not None:
+        out["acquired_at"] = r["acquired_at"]
     if r["closed_at"] is not None:
         out["closed_at"] = r["closed_at"]
         out["outcome"] = r["outcome"]
@@ -372,7 +375,7 @@ def _row_to_lesson(r: sqlite3.Row) -> dict:
 class PaperJournal:
     """Two-level local Shadow Mode journal (L1 decisions + L2 lessons)."""
 
-    SCHEMA_VERSION = 2
+    SCHEMA_VERSION = 3
 
     def __init__(self, path: Path | str = DEFAULT_PATH, *, starting_bankroll_gram: int | float = DEFAULT_BANKROLL_GRAM) -> None:
         self.path = Path(path)
@@ -388,6 +391,11 @@ class PaperJournal:
                     cols = {r["name"] for r in self._db.execute("PRAGMA table_info(decisions)")}
                     if "strategy" not in cols:
                         self._db.execute("ALTER TABLE decisions ADD COLUMN strategy TEXT")
+                    if "acquired_at" not in cols:
+                        self._db.execute("ALTER TABLE decisions ADD COLUMN acquired_at TEXT")
+                        self._db.execute(
+                            "UPDATE decisions SET acquired_at = created_at WHERE action = 'buy' AND acquired_at IS NULL"
+                        )
                     self._db.execute(
                         "INSERT OR IGNORE INTO meta(key, value) VALUES('starting_bankroll_nano', ?)",
                         (str(bankroll_nano),),
@@ -646,14 +654,15 @@ class PaperJournal:
                     """INSERT INTO decisions(
                         created_at, action, status, asset_address, collection, marketplace,
                         contract_address, entry_nano, target_exit_nano, est_fee_nano,
-                        offer_checked, thesis, signals_json, strategy
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        offer_checked, thesis, signals_json, strategy, acquired_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         ts, action, status, asset_norm,
                         coll_canon,
                         (marketplace or "").strip() or None,
                         contract_norm, entry_nano, target_nano, fee_nano,
                         1 if offer_checked else 0, thesis_clean, json.dumps(sigs, ensure_ascii=False), strat_clean,
+                        ts if action == "buy" else None,
                     ),
                 )
                 row = self._db.execute("SELECT * FROM decisions WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -729,9 +738,9 @@ class PaperJournal:
                     updated_thesis = f"{updated_thesis} | Аукцион выигран за {_gram(actual_entry_nano)} GRAM ({ts[:10]}, потолок был {_gram(row['entry_nano'])} GRAM)"
                 self._db.execute(
                     """UPDATE decisions
-                       SET action = 'buy', entry_nano = ?, est_fee_nano = ?, thesis = ?
+                       SET action = 'buy', entry_nano = ?, est_fee_nano = ?, thesis = ?, acquired_at = ?
                        WHERE id = ?""",
-                    (actual_entry_nano, new_fee_nano, updated_thesis, decision_id),
+                    (actual_entry_nano, new_fee_nano, updated_thesis, ts, decision_id),
                 )
                 updated = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
                 avail_after = self.available_cash_nano()
@@ -778,9 +787,9 @@ class PaperJournal:
                     updated_thesis = f"{updated_thesis} | Instant Sell исполнен по {_gram(fill_nano)} GRAM ({ts[:10]})"
                 self._db.execute(
                     """UPDATE decisions
-                       SET action = 'buy', asset_address = ?, entry_nano = ?, est_fee_nano = ?, thesis = ?
+                       SET action = 'buy', asset_address = ?, entry_nano = ?, est_fee_nano = ?, thesis = ?, acquired_at = ?
                        WHERE id = ?""",
-                    (filled_asset, fill_nano, new_fee_nano, updated_thesis, decision_id),
+                    (filled_asset, fill_nano, new_fee_nano, updated_thesis, ts, decision_id),
                 )
                 updated = self._db.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
                 avail_after = self.available_cash_nano()

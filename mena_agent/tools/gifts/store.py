@@ -10,6 +10,7 @@ in the search index. The gift's name is not stored: it is the registry's gift na
 
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 from typing import Callable
@@ -89,6 +90,7 @@ CREATE TABLE IF NOT EXISTS trait_sales_30d(
     p75_nano INTEGER,
     max_nano INTEGER,
     last_sale_ts INTEGER,
+    recent_sales_json TEXT,
     updated_at REAL NOT NULL,
     PRIMARY KEY (collection, trait_kind, trait_value)
 );
@@ -100,7 +102,7 @@ CREATE TABLE IF NOT EXISTS sync_meta(
 
 
 class GiftStore:
-    SCHEMA_VERSION = 3
+    SCHEMA_VERSION = 4
 
     def __init__(self, path: Path = DEFAULT_PATH) -> None:
         self._db = open_sqlite(path)
@@ -124,16 +126,19 @@ class GiftStore:
                         self._db.execute("ALTER TABLE listing ADD COLUMN auction_end_ts INTEGER")
                     if "listing_kind" not in listing_cols:
                         self._db.execute("ALTER TABLE listing ADD COLUMN listing_kind TEXT NOT NULL DEFAULT 'fixed_sale'")
-                    # Fail-safe migration (v0/v1/v2 -> v3): legacy unverified Teleitem rows
+                    # Fail-safe migration (v0/v1/v2 -> v3 ONLY): legacy unverified Teleitem rows
                     # (`sale_contract IS NULL`) include unstarted Fragment auctions whose low starting
                     # bids would poison fixed floors; mark them `auction` until live-verified as
                     # `is_buy_now=True` by `backfill_auction_ends` / `sync_listings` / `update_listings`.
-                    self._db.execute(
-                        "UPDATE listing SET listing_kind = 'auction' "
-                        "WHERE auction_end_ts IS NOT NULL OR sale_contract IS NULL"
-                    )
+                    if cur_ver < 3:
+                        self._db.execute(
+                            "UPDATE listing SET listing_kind = 'auction' "
+                            "WHERE auction_end_ts IS NOT NULL OR sale_contract IS NULL"
+                        )
                     if "p75_nano" not in ts30_cols:
                         self._db.execute("ALTER TABLE trait_sales_30d ADD COLUMN p75_nano INTEGER")
+                    if "recent_sales_json" not in ts30_cols:
+                        self._db.execute("ALTER TABLE trait_sales_30d ADD COLUMN recent_sales_json TEXT")
                     set_user_version(self._db, self.SCHEMA_VERSION)
 
     def close(self) -> None:
@@ -1192,6 +1197,19 @@ class GiftStore:
         chosen = [all_addrs[int(i * total / limit)] for i in range(limit)]
         return chosen, total
 
+    def active_fixed_listing_nano(self, address: str | None) -> int | None:
+        """Return active indexed fixed-sale price in nanoTON for one gift, or None if not fixed-listed."""
+        key = self._addr_bytes(address)
+        if key is None:
+            return None
+        row = self._db.execute(
+            "SELECT price_nano FROM listing "
+            "WHERE address = ? AND price_kind = 'priced' AND price_nano IS NOT NULL "
+            "AND listing_kind = 'fixed_sale' AND auction_end_ts IS NULL",
+            (key,),
+        ).fetchone()
+        return int(row[0]) if (row is not None and row[0] is not None) else None
+
     def get_trait_sales_30d(
         self,
         collection: str,
@@ -1204,7 +1222,8 @@ class GiftStore:
         """Read cached 30-day confirmed on-chain sales stats for one `(collection, trait_kind, trait_value)`."""
         row = self._db.execute(
             "SELECT ts.trait_total, ts.checked, ts.sampled, ts.transfers_30d, ts.sales_count, "
-            "ts.min_nano, ts.median_nano, ts.p75_nano, ts.max_nano, ts.last_sale_ts, ts.updated_at "
+            "ts.min_nano, ts.median_nano, ts.p75_nano, ts.max_nano, ts.last_sale_ts, ts.updated_at, "
+            "ts.recent_sales_json "
             "FROM trait_sales_30d ts JOIN collection c ON c.id = ts.collection "
             "WHERE c.address = ? AND ts.trait_kind = ? AND ts.trait_value = ?",
             (collection, kind, value),
@@ -1216,6 +1235,14 @@ class GiftStore:
         sales_cnt = int(row[4])
         if sales_cnt >= 4 and row[7] is None:
             return None
+        recent_sales = None
+        if row[11]:
+            try:
+                parsed = json.loads(row[11])
+                if isinstance(parsed, list):
+                    recent_sales = parsed
+            except (TypeError, ValueError):
+                recent_sales = None
         return {
             "trait": kind,
             "value": value,
@@ -1230,6 +1257,7 @@ class GiftStore:
             "p75_nano": int(row[7]) if row[7] is not None else None,
             "max_nano": int(row[8]) if row[8] is not None else None,
             "last_sale_ts": int(row[9]) if row[9] is not None else None,
+            "recent_sales": recent_sales,
             "updated_at": float(row[10]),
             "cached": True,
         }
@@ -1248,12 +1276,15 @@ class GiftStore:
         if row is None:
             return
         cid = int(row[0])
+        rs = data.get("recent_sales")
+        rs_json = json.dumps(rs) if isinstance(rs, list) else None
         with write_tx(self._db):
             self._db.execute(
                 """INSERT INTO trait_sales_30d(
                        collection, trait_kind, trait_value, trait_total, checked, sampled,
-                       transfers_30d, sales_count, min_nano, median_nano, p75_nano, max_nano, last_sale_ts, updated_at
-                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       transfers_30d, sales_count, min_nano, median_nano, p75_nano, max_nano,
+                       last_sale_ts, recent_sales_json, updated_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(collection, trait_kind, trait_value) DO UPDATE SET
                        trait_total = excluded.trait_total,
                        checked = excluded.checked,
@@ -1265,6 +1296,7 @@ class GiftStore:
                        p75_nano = excluded.p75_nano,
                        max_nano = excluded.max_nano,
                        last_sale_ts = excluded.last_sale_ts,
+                       recent_sales_json = excluded.recent_sales_json,
                        updated_at = excluded.updated_at""",
                 (
                     cid,
@@ -1280,6 +1312,7 @@ class GiftStore:
                     data.get("p75_nano"),
                     data.get("max_nano"),
                     data.get("last_sale_ts"),
+                    rs_json,
                     float(now()),
                 ),
             )
