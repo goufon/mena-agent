@@ -513,6 +513,7 @@ class GiftStore:
                 "priced": priced_n,
                 "hidden": on_sale_n - priced_n,
                 "floor_nano": floor_nano,
+                "dropped_items": [],
                 "errors": [],
             }
         gateways = registry.gift_gateways
@@ -525,6 +526,7 @@ class GiftStore:
         errs = errs + extra_errs
         if extra_contracts:
             prices = {**prices, **extra_prices}
+        dropped_items: list[dict] = []
         with write_tx(self._db):
             self._put(collection, touched)
             for g in touched:
@@ -532,28 +534,39 @@ class GiftStore:
                 if key is None:
                     continue
                 addr = g["address"]
+                lrow = None
                 if addr in extra_contracts and extra_contracts[addr][1] not in gateways:
                     sale_addr, seller = extra_contracts[addr]
                     g_eff = {**g, "on_sale": True, "sale_contract": sale_addr, "real_owner": seller}
                     lrow = self._listing_row(g_eff, cid, prices.get(addr), ts)
-                    if lrow is not None:
-                        self._db.execute(
-                            "INSERT OR REPLACE INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts, listing_kind) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                            lrow,
-                        )
-                    else:
-                        self._db.execute("DELETE FROM listing WHERE address = ?", (key,))
                 elif g.get("on_sale") and (g.get("real_owner") or g.get("owner")) not in gateways:
                     lrow = self._listing_row(g, cid, prices.get(addr), ts)
-                    if lrow is not None:
-                        self._db.execute(
-                            "INSERT OR REPLACE INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts, listing_kind) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                            lrow,
-                        )
-                    else:
-                        self._db.execute("DELETE FROM listing WHERE address = ?", (key,))
+                if lrow is not None:
+                    if lrow[4] == "priced" and lrow[3] is not None and lrow[7] == "fixed_sale" and lrow[6] is None:
+                        old_l = self._db.execute(
+                            "SELECT price_nano, listing_kind, auction_end_ts FROM listing WHERE address = ?",
+                            (key,),
+                        ).fetchone()
+                        if (
+                            old_l is not None
+                            and old_l[0] is not None
+                            and old_l[1] == "fixed_sale"
+                            and old_l[2] is None
+                            and int(old_l[0]) > 0
+                            and 0 < int(lrow[3]) < int(old_l[0])
+                        ):
+                            dropped_items.append({
+                                "nft": addr,
+                                "contract": lrow[2],
+                                "old_nano": int(old_l[0]),
+                                "new_nano": int(lrow[3]),
+                                "ts": ts,
+                            })
+                    self._db.execute(
+                        "INSERT OR REPLACE INTO listing(address, collection, sale_contract, price_nano, price_kind, updated_at, auction_end_ts, listing_kind) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        lrow,
+                    )
                 else:
                     self._db.execute("DELETE FROM listing WHERE address = ?", (key,))
             on_sale_n, priced_n, floor_nano, hidden_n = self._record_snapshots(cid, ts)
@@ -573,6 +586,7 @@ class GiftStore:
             "priced": priced_n,
             "hidden": hidden_n,
             "floor_nano": floor_nano,
+            "dropped_items": dropped_items,
             "errors": errs,
         }
 
@@ -994,6 +1008,7 @@ class GiftStore:
         matched = 0
         updated = 0
         dropped = 0
+        dropped_items: list[dict] = []
         removed = 0
         rejected_unowned = 0
         touched_cids: set[int] = set()
@@ -1002,11 +1017,14 @@ class GiftStore:
             for nft_raw, blob, cid, caddr, sp in parsed_updates:
                 matched += 1
                 old_row = self._db.execute(
-                    "SELECT sale_contract, price_nano, price_kind FROM listing WHERE address = ?", (blob,),
+                    "SELECT sale_contract, price_nano, price_kind, listing_kind, auction_end_ts "
+                    "FROM listing WHERE address = ?",
+                    (blob,),
                 ).fetchone()
                 old_sc = old_row[0] if old_row else None
                 old_nano = int(old_row[1]) if (old_row and old_row[1] is not None) else None
                 old_pkind = old_row[2] if old_row else None
+                old_is_fixed = bool(old_row and old_row[3] == "fixed_sale" and old_row[4] is None)
 
                 if sp.complete:
                     # Only delete when the completed contract IS the currently active sale_contract.
@@ -1043,8 +1061,16 @@ class GiftStore:
                                 rejected_unowned += 1
                             continue
                     if old_nano != sp.nano or old_sc != caddr:
-                        if old_nano is not None and sp.nano < old_nano:
+                        if old_is_fixed and old_nano is not None and sp.nano < old_nano:
                             dropped += 1
+                            if old_nano > 0 and int(sp.nano) > 0:
+                                dropped_items.append({
+                                    "nft": nft_raw,
+                                    "contract": caddr,
+                                    "old_nano": old_nano,
+                                    "new_nano": int(sp.nano),
+                                    "ts": ts,
+                                })
                         updated += 1
                         touched_cids.add(cid)
                     self._db.execute(
@@ -1088,6 +1114,7 @@ class GiftStore:
             "gifts_matched": matched,
             "updated": updated,
             "dropped": dropped,
+            "dropped_items": dropped_items,
             "removed": removed,
             "rejected_unowned": rejected_unowned,
             "collections_touched": len(touched_cids),
@@ -1126,6 +1153,11 @@ class GiftStore:
         stale = [addr for addr, synced in rows if synced is None or (started - float(synced)) >= ttl_s]
         updated = 0
         failed = 0
+        dropped_by_nft: dict[str, dict] = {}
+        for item in (price_changes or {}).get("dropped_items") or []:
+            nft_k = item.get("nft")
+            if nft_k:
+                dropped_by_nft[nft_k] = dict(item)
         for addr in stale:
             if (float(now()) - started) >= budget_s:
                 break
@@ -1134,11 +1166,22 @@ class GiftStore:
                 failed += 1
             else:
                 updated += 1
+                for item in res.get("dropped_items") or []:
+                    nft_k = item.get("nft")
+                    if not nft_k:
+                        continue
+                    prev = dropped_by_nft.get(nft_k)
+                    if prev is None or int(item["new_nano"]) < int(prev["new_nano"]):
+                        merged = dict(item)
+                        if prev is not None and prev.get("contract") == item.get("contract"):
+                            merged["old_nano"] = max(int(prev["old_nano"]), int(item["old_nano"]))
+                        dropped_by_nft[nft_k] = merged
         out: dict = {
             "stale_before": len(stale),
             "updated": updated,
             "failed": failed,
             "elapsed_s": round(float(now()) - started, 1),
+            "dropped_items": list(dropped_by_nft.values()),
         }
         if price_changes is not None:
             out["price_changes"] = price_changes
